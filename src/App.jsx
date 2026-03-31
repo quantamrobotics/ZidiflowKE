@@ -7,89 +7,101 @@ export default function MpesaDemoLanding() {
   const [message, setMessage] = useState("Waiting for backend connection");
   const [messageType, setMessageType] = useState("idle");
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  setMessage("");
-  setMessageType("idle");
+    setMessage("");
+    setMessageType("idle");
 
-  if (!phone || !amount) {
-    setMessageType("error");
-    setMessage("Please enter both phone number and amount.");
-    return;
-  }
-
-  try {
-    setLoading(true);
-    setMessage("Sending payment prompt...");
-
-    const response = await fetch("https://zidiflowke.onrender.com/stkpush", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        phone,
-        amount: Number(amount),
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data?.details?.errorMessage ||
-        data?.details?.error ||
-        data?.error ||
-        "Failed to send payment prompt."
-      );
+    if (!phone || !amount) {
+      setMessageType("error");
+      setMessage("Please enter both phone number and amount.");
+      return;
     }
 
-    const checkoutRequestID = data.checkoutRequestID;
+    try {
+      setLoading(true);
+      setMessage("Sending payment prompt...");
 
-    setMessageType("idle");
-    setMessage("Waiting for payment confirmation...");
+      const response = await fetch("https://zidiflowke.onrender.com/stkpush", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone,
+          amount: Number(amount),
+        }),
+      });
 
-    const interval = setInterval(async () => {
-      try {
-        const statusResponse = await fetch(
-          `https://zidiflowke.onrender.com/status/${checkoutRequestID}`
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data?.details?.errorMessage ||
+            data?.details?.error ||
+            data?.error ||
+            "Failed to send payment prompt.",
         );
+      }
 
-        const statusData = await statusResponse.json();
+      const checkoutRequestID = data.checkoutRequestID;
 
-        if (!statusResponse.ok) {
-          throw new Error(statusData?.error || "Failed to fetch payment status.");
-        }
+      setMessageType("idle");
+      setMessage("Waiting for payment confirmation...");
 
-        if (statusData.status === "success") {
-          clearInterval(interval);
-          setLoading(false);
-          setMessageType("success");
-          setMessage(
-            `Payment successful. Receipt: ${statusData.mpesaReceiptNumber || "N/A"}`
+      const interval = setInterval(async () => {
+        try {
+          const statusResponse = await fetch(
+            `https://zidiflowke.onrender.com/status/${checkoutRequestID}`,
           );
-        }
 
-        if (statusData.status === "failed") {
+          const rawText = await statusResponse.text();
+          console.log("STATUS RAW RESPONSE:", rawText);
+
+          let statusData;
+          try {
+            statusData = JSON.parse(rawText);
+          } catch (err) {
+            throw new Error(
+              `Status endpoint did not return JSON. Raw response: ${rawText.slice(0, 200)}`,
+            );
+          }
+
+          if (!statusResponse.ok) {
+            throw new Error(
+              statusData?.error || "Failed to fetch payment status.",
+            );
+          }
+
+          if (statusData.status === "success") {
+            clearInterval(interval);
+            setLoading(false);
+            setMessageType("success");
+            setMessage(
+              `Payment successful. Receipt: ${statusData.mpesaReceiptNumber || "N/A"}`,
+            );
+          }
+
+          if (statusData.status === "failed") {
+            clearInterval(interval);
+            setLoading(false);
+            setMessageType("error");
+            setMessage(statusData.resultDesc || "Payment failed.");
+          }
+        } catch (err) {
           clearInterval(interval);
           setLoading(false);
           setMessageType("error");
-          setMessage(statusData.resultDesc || "Payment failed.");
+          setMessage(err.message);
         }
-      } catch (err) {
-        clearInterval(interval);
-        setLoading(false);
-        setMessageType("error");
-        setMessage(err.message);
-      }
-    }, 3000);
-  } catch (error) {
-    setLoading(false);
-    setMessageType("error");
-    setMessage(error.message || "Something went wrong.");
-  }
-};
+      }, 3000);
+    } catch (error) {
+      setLoading(false);
+      setMessageType("error");
+      setMessage(error.message || "Something went wrong.");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
@@ -103,8 +115,8 @@ const handleSubmit = async (e) => {
               M-Pesa Payment Prompt
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-emerald-50/80 sm:text-base">
-              A clean, modern React app for testing a simple STK push flow with just two inputs:
-              customer phone number and amount.
+              A clean, modern React app for testing a simple STK push flow with
+              just two inputs: customer phone number and amount.
             </p>
           </div>
 
@@ -125,8 +137,8 @@ const handleSubmit = async (e) => {
                   Prompt customers to pay in a way that feels polished.
                 </h2>
                 <p className="mt-5 max-w-2xl text-base leading-7 text-white/70 sm:text-lg">
-                  This version keeps the experience simple while preparing the frontend for a secure
-                  backend STK push integration.
+                  This version keeps the experience simple while preparing the
+                  frontend for a secure backend STK push integration.
                 </p>
               </div>
             </div>
@@ -150,8 +162,12 @@ const handleSubmit = async (e) => {
                   key={item.title}
                   className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/20 backdrop-blur-xl"
                 >
-                  <h3 className="text-lg font-semibold text-white">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-white/65">{item.desc}</p>
+                  <h3 className="text-lg font-semibold text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-white/65">
+                    {item.desc}
+                  </p>
                 </div>
               ))}
             </div>
@@ -162,8 +178,12 @@ const handleSubmit = async (e) => {
             <div className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-8">
               <div className="mb-6 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-emerald-200">Demo payment form</p>
-                  <h3 className="mt-1 text-2xl font-semibold text-white">Request STK Push</h3>
+                  <p className="text-sm font-medium text-emerald-200">
+                    Demo payment form
+                  </p>
+                  <h3 className="mt-1 text-2xl font-semibold text-white">
+                    Request STK Push
+                  </h3>
                 </div>
                 <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-100">
                   Sandbox flow
@@ -172,7 +192,9 @@ const handleSubmit = async (e) => {
 
               <form className="space-y-5" onSubmit={handleSubmit}>
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-white/85">Phone Number</label>
+                  <label className="mb-2 block text-sm font-medium text-white/85">
+                    Phone Number
+                  </label>
                   <input
                     type="tel"
                     value={phone}
@@ -183,7 +205,9 @@ const handleSubmit = async (e) => {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-white/85">Amount (KES)</label>
+                  <label className="mb-2 block text-sm font-medium text-white/85">
+                    Amount (KES)
+                  </label>
                   <input
                     type="number"
                     value={amount}
@@ -204,22 +228,28 @@ const handleSubmit = async (e) => {
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">Status</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                    Status
+                  </p>
                   <p
                     className={`mt-2 text-sm ${
                       messageType === "error"
                         ? "text-red-300"
                         : messageType === "success"
-                        ? "text-emerald-300"
-                        : "text-white/80"
+                          ? "text-emerald-300"
+                          : "text-white/80"
                     }`}
                   >
                     {message}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">Use case</p>
-                  <p className="mt-2 text-sm text-white/80">Ideal for sandbox collections and payment demos</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                    Use case
+                  </p>
+                  <p className="mt-2 text-sm text-white/80">
+                    Ideal for sandbox collections and payment demos
+                  </p>
                 </div>
               </div>
             </div>
@@ -227,7 +257,10 @@ const handleSubmit = async (e) => {
         </main>
 
         <footer className="flex flex-col gap-3 border-t border-white/10 pt-6 text-sm text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>Built with React and prepared for Firebase-powered backend integration.</p>
+          <p>
+            Built with React and prepared for Firebase-powered backend
+            integration.
+          </p>
           <p>Next step: connect this form to a secure STK push endpoint.</p>
         </footer>
       </div>
