@@ -1,9 +1,12 @@
 /*disable ESLint for this file as it is a simple Express server and may not follow all best practices*/
 /* eslint-disable no-undef */
+require("dotenv").config();
+
 const admin = require("firebase-admin");
 const express = require("express");
 const axios = require("axios");
 const cors = require("cors");
+
 const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 
 admin.initializeApp({
@@ -11,7 +14,6 @@ admin.initializeApp({
 });
 
 const db = admin.firestore();
-require("dotenv").config();
 
 const app = express();
 
@@ -226,6 +228,24 @@ app.get("/status/:id", async (req, res) => {
         return res.status(500).json({
             error: "Failed to fetch transaction status.",
             details: error.message,
+        });
+    }
+});
+
+app.get("/test-firestore", async (req, res) => {
+    try {
+        await db.collection("test").doc("ping").set({
+            message: "Firestore is working",
+            time: new Date().toISOString(),
+        });
+
+        return res.json({ success: true, message: "Firestore write successful" });
+    } catch (error) {
+        console.error("Firestore test error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error.message,
+            code: error.code || null,
         });
     }
 });
