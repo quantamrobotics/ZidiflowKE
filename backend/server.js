@@ -109,15 +109,24 @@ app.post("/stkpush", async (req, res) => {
     );
 
     return res.status(200).json({
-      message: "STK push request submitted.",
-      data: stkResponse.data,
-    });
+        message: stkResponse.data.CustomerMessage || "STK push request submitted.",
+        checkoutRequestID: stkResponse.data.CheckoutRequestID,
+        merchantRequestID: stkResponse.data.MerchantRequestID,
+        responseCode: stkResponse.data.ResponseCode,
+        responseDescription: stkResponse.data.ResponseDescription,
+        customerMessage: stkResponse.data.CustomerMessage,
+        raw: stkResponse.data,
+});
   } catch (error) {
     return res.status(500).json({
       error: "Failed to initiate STK push.",
       details: error.response?.data || error.message,
     });
   }
+});
+
+app.get("/callback", (req, res) => {
+  res.send("Callback endpoint is live");
 });
 
 app.post("/callback", (req, res) => {
