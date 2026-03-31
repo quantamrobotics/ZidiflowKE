@@ -61,6 +61,10 @@ export default function MpesaDemoLanding() {
     if (!statusResponse.ok) {
       throw new Error(statusData?.error || "Failed to fetch payment status.");
     }
+    if (statusData.status === "Pending") {
+      setMessageType("idle");
+      setMessage("Waiting for payment confirmation...");
+     }
 
     if (statusData.status === "Complete") {
       clearInterval(interval);
