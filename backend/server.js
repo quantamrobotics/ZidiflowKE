@@ -10,11 +10,11 @@ const cors = require("cors");
 const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 
 admin.initializeApp({
-  credential: admin.credential.cert({
-    projectId: serviceAccount.project_id,
-    clientEmail: serviceAccount.client_email,
-    privateKey: serviceAccount.private_key.replace(/\\n/g, "\n"),
-  }),
+    credential: admin.credential.cert({
+        projectId: serviceAccount.project_id,
+        clientEmail: serviceAccount.client_email,
+        privateKey: serviceAccount.private_key.replace(/\\n/g, "\n"),
+    }),
 });
 
 const db = admin.firestore();
@@ -125,16 +125,12 @@ app.post("/stkpush", async (req, res) => {
         const merchantRequestID = stkResponse.data.MerchantRequestID;
 
         await db.collection("transactions").doc(checkoutRequestID).set({
-            checkoutRequestID,
-            merchantRequestID,
-            phone: formattedPhone,
+            status: "Pending",
             amount: parsedAmount,
-            status: "pending",
-            resultCode: null,
-            resultDesc: "Waiting for customer to complete payment",
-            mpesaReceiptNumber: null,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            phone: formattedPhone,
+            mpesaCode: null,
+            date: null,
+            time: null,
         });
 
         return res.status(200).json({
@@ -179,35 +175,38 @@ app.post("/callback", async (req, res) => {
         if (resultCode === 0) {
             const metadata = callback.CallbackMetadata?.Item || [];
 
-            const amount = metadata.find((i) => i.Name === "Amount")?.Value ?? null;
-            const mpesaCode =
-                metadata.find((i) => i.Name === "MpesaReceiptNumber")?.Value ?? null;
-            const phone =
-                metadata.find((i) => i.Name === "PhoneNumber")?.Value ?? null;
-            const transactionDate =
-                metadata.find((i) => i.Name === "TransactionDate")?.Value ?? null;
+            const amount = metadata.find(i => i.Name === "Amount")?.Value ?? null;
+            const mpesaCode = metadata.find(i => i.Name === "MpesaReceiptNumber")?.Value ?? null;
+            const phone = metadata.find(i => i.Name === "PhoneNumber")?.Value ?? null;
+            const transactionDate = metadata.find(i => i.Name === "TransactionDate")?.Value ?? null;
 
-            updateData = {
-                ...updateData,
-                status: "success",
+            // Convert Safaricom timestamp → readable date/time
+            let date = null;
+            let time = null;
+
+            if (transactionDate) {
+                const str = String(transactionDate);
+                date = `${str.substring(0, 4)}-${str.substring(4, 6)}-${str.substring(6, 8)}`;
+                time = `${str.substring(8, 10)}:${str.substring(10, 12)}:${str.substring(12, 14)}`;
+            }
+
+            await db.collection("transactions").doc(checkoutRequestID).set({
+                status: "Complete",
                 amount,
                 phone,
-                mpesaReceiptNumber: mpesaCode,
-                transactionDate,
-                callbackRaw: callback,
-            };
+                mpesaCode,
+                date,
+                time,
+            }, { merge: true });
 
             console.log("✅ PAYMENT SUCCESS");
-            console.log({ amount, mpesaCode, phone });
-        } else {
-            updateData = {
-                ...updateData,
-                status: "failed",
-                callbackRaw: callback,
-            };
+        }
+        else {
+            await db.collection("transactions").doc(checkoutRequestID).set({
+                status: "Cancelled",
+            }, { merge: true });
 
             console.log("❌ PAYMENT FAILED");
-            console.log(resultDesc);
         }
 
         await db.collection("transactions").doc(checkoutRequestID).set(updateData, { merge: true });
