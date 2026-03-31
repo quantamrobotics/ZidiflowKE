@@ -51,51 +51,39 @@ export default function MpesaDemoLanding() {
       setMessage("Waiting for payment confirmation...");
 
       const interval = setInterval(async () => {
-        try {
-          const statusResponse = await fetch(
-            `https://zidiflowke.onrender.com/status/${checkoutRequestID}`,
-          );
+  try {
+    const statusResponse = await fetch(
+      `https://zidiflowke.onrender.com/status/${checkoutRequestID}`
+    );
 
-          const rawText = await statusResponse.text();
-          console.log("STATUS RAW RESPONSE:", rawText);
+    const statusData = await statusResponse.json();
 
-          let statusData;
-          try {
-            statusData = JSON.parse(rawText);
-          } catch (err) {
-            throw new Error(
-              `Status endpoint did not return JSON. Raw response: ${rawText.slice(0, 200)}`,
-            );
-          }
+    if (!statusResponse.ok) {
+      throw new Error(statusData?.error || "Failed to fetch payment status.");
+    }
 
-          if (!statusResponse.ok) {
-            throw new Error(
-              statusData?.error || "Failed to fetch payment status.",
-            );
-          }
+    if (statusData.status === "Complete") {
+      clearInterval(interval);
+      setLoading(false);
+      setMessageType("success");
+      setMessage(
+        `Payment successful. Receipt: ${statusData.mpesaCode || "N/A"}`
+      );
+    }
 
-          if (statusData.status === "Complete") {
-                clearInterval(interval);
-                setLoading(false);
-                setMessageType("success");
-                setMessage(
-                  `Payment successful. Receipt: ${statusData.mpesaCode || "N/A"}`
-                );
-              }
-
-              if (statusData.status === "Cancelled") {
-                clearInterval(interval);
-                setLoading(false);
-                setMessageType("error");
-                setMessage("Payment cancelled.");
-              }
-        } catch (err) {
-          clearInterval(interval);
-          setLoading(false);
-          setMessageType("error");
-          setMessage(err.message);
-        }
-      }, 3000);
+    if (statusData.status === "Cancelled") {
+      clearInterval(interval);
+      setLoading(false);
+      setMessageType("error");
+      setMessage("Payment cancelled.");
+    }
+  } catch (err) {
+    clearInterval(interval);
+    setLoading(false);
+    setMessageType("error");
+    setMessage(err.message);
+  }
+}, 3000);
     } catch (error) {
       setLoading(false);
       setMessageType("error");
