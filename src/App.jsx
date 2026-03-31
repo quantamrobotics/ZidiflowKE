@@ -74,21 +74,21 @@ export default function MpesaDemoLanding() {
             );
           }
 
-          if (statusData.status === "success") {
-            clearInterval(interval);
-            setLoading(false);
-            setMessageType("success");
-            setMessage(
-              `Payment successful. Receipt: ${statusData.mpesaReceiptNumber || "N/A"}`,
-            );
-          }
+          if (statusData.status === "Complete") {
+                clearInterval(interval);
+                setLoading(false);
+                setMessageType("success");
+                setMessage(
+                  `Payment successful. Receipt: ${statusData.mpesaCode || "N/A"}`
+                );
+              }
 
-          if (statusData.status === "failed") {
-            clearInterval(interval);
-            setLoading(false);
-            setMessageType("error");
-            setMessage(statusData.resultDesc || "Payment failed.");
-          }
+              if (statusData.status === "Cancelled") {
+                clearInterval(interval);
+                setLoading(false);
+                setMessageType("error");
+                setMessage("Payment cancelled.");
+              }
         } catch (err) {
           clearInterval(interval);
           setLoading(false);
