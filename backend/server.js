@@ -130,11 +130,35 @@ app.get("/callback", (req, res) => {
 });
 
 app.post("/callback", (req, res) => {
-  console.log("STK Callback:", JSON.stringify(req.body, null, 2));
-  return res.status(200).json({
-    ResultCode: 0,
-    ResultDesc: "Accepted",
-  });
+  try {
+    const callback = req.body.Body.stkCallback;
+
+    console.log("FULL CALLBACK:", JSON.stringify(callback, null, 2));
+
+    const resultCode = callback.ResultCode;
+    const resultDesc = callback.ResultDesc;
+
+    if (resultCode === 0) {
+      const metadata = callback.CallbackMetadata.Item;
+
+      const amount = metadata.find(i => i.Name === "Amount")?.Value;
+      const mpesaCode = metadata.find(i => i.Name === "MpesaReceiptNumber")?.Value;
+      const phone = metadata.find(i => i.Name === "PhoneNumber")?.Value;
+
+      console.log("✅ PAYMENT SUCCESS");
+      console.log({ amount, mpesaCode, phone });
+
+    } else {
+      console.log("❌ PAYMENT FAILED");
+      console.log(resultDesc);
+    }
+
+    res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+
+  } catch (error) {
+    console.log("Callback error:", error.message);
+    res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+  }
 });
 
 const PORT = process.env.PORT || 10000;

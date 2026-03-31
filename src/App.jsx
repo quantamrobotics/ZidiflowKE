@@ -23,7 +23,7 @@ export default function MpesaDemoLanding() {
       setMessageType("idle");
       setMessage("Sending payment prompt...");
 
-      const response = await fetch("https://your-render-service.onrender.com/stkpush", {
+      const response = await fetch("https://zidiflowke.onrender.com/stkpush", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
