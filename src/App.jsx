@@ -7,48 +7,89 @@ export default function MpesaDemoLanding() {
   const [message, setMessage] = useState("Waiting for backend connection");
   const [messageType, setMessageType] = useState("idle");
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    setMessage("");
+  setMessage("");
+  setMessageType("idle");
 
-    if (!phone || !amount) {
-      setMessageType("error");
-      setMessage("Please enter both phone number and amount.");
-      return;
+  if (!phone || !amount) {
+    setMessageType("error");
+    setMessage("Please enter both phone number and amount.");
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setMessage("Sending payment prompt...");
+
+    const response = await fetch("https://zidiflowke.onrender.com/stkpush", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        phone,
+        amount: Number(amount),
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.details?.errorMessage ||
+        data?.details?.error ||
+        data?.error ||
+        "Failed to send payment prompt."
+      );
     }
 
-    try {
-      setLoading(true);
-      setMessageType("idle");
-      setMessage("Sending payment prompt...");
+    const checkoutRequestID = data.checkoutRequestID;
 
-      const response = await fetch("https://zidiflowke.onrender.com/stkpush", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          phone,
-          amount: Number(amount),
-        }),
-      });
+    setMessageType("idle");
+    setMessage("Waiting for payment confirmation...");
 
-      const data = await response.json();
+    const interval = setInterval(async () => {
+      try {
+        const statusResponse = await fetch(
+          `https://zidiflowke.onrender.com/status/${checkoutRequestID}`
+        );
 
-      if (!response.ok) {
-        throw new Error(data?.error || "Failed to send payment prompt.");
+        const statusData = await statusResponse.json();
+
+        if (!statusResponse.ok) {
+          throw new Error(statusData?.error || "Failed to fetch payment status.");
+        }
+
+        if (statusData.status === "success") {
+          clearInterval(interval);
+          setLoading(false);
+          setMessageType("success");
+          setMessage(
+            `Payment successful. Receipt: ${statusData.mpesaReceiptNumber || "N/A"}`
+          );
+        }
+
+        if (statusData.status === "failed") {
+          clearInterval(interval);
+          setLoading(false);
+          setMessageType("error");
+          setMessage(statusData.resultDesc || "Payment failed.");
+        }
+      } catch (err) {
+        clearInterval(interval);
+        setLoading(false);
+        setMessageType("error");
+        setMessage(err.message);
       }
-
-      setMessageType("success");
-      setMessage(data?.message || "STK push request sent successfully.");
-    } catch (error) {
-      setMessageType("error");
-      setMessage(error.message || "Something went wrong.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    }, 3000);
+  } catch (error) {
+    setLoading(false);
+    setMessageType("error");
+    setMessage(error.message || "Something went wrong.");
+  }
+};
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
