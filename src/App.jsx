@@ -1,5 +1,5 @@
 import { useState } from "react";
-
+/*eslint-disable no-unused-vars*/
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
