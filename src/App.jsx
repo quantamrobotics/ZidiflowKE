@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initializeApp } from "firebase/app";
 import {
+  getAuth,
+  onAuthStateChanged,
+  signInAnonymously,
+} from "firebase/auth";
+import {
   collection,
   getFirestore,
   limit,
@@ -18,8 +23,8 @@ const firebaseConfig = {
   appId: "1:367516689185:web:8486692ba5fa74a95c1460"
 };
 
-
 const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
@@ -56,9 +61,31 @@ export default function MpesaDemoLanding() {
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [authReady, setAuthReady] = useState(false);
   const pollingRef = useRef(null);
 
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      try {
+        if (!user) {
+          await signInAnonymously(auth);
+          return;
+        }
+
+        setAuthReady(true);
+      } catch (error) {
+        setHistoryLoading(false);
+        setHistoryError(error.message || "Unable to sign in to Firebase.");
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return undefined;
+
     const transactionsQuery = query(
       collection(db, "transactions"),
       orderBy("date", "desc"),
@@ -71,15 +98,17 @@ export default function MpesaDemoLanding() {
       (snapshot) => {
         const rows = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         setTransactions(rows);
+        setHistoryError("");
         setHistoryLoading(false);
       },
-      () => {
+      (error) => {
         setHistoryLoading(false);
+        setHistoryError(error.message || "Unable to load transaction history.");
       },
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [authReady]);
 
   useEffect(() => {
     return () => {
@@ -302,7 +331,7 @@ export default function MpesaDemoLanding() {
                 </p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-white/70">
-                {historyLoading ? "Loading..." : `${transactions.length} records`}
+                {historyLoading ? "Loading..." : historyError ? "History unavailable" : `${transactions.length} records`}
               </div>
             </div>
 
@@ -319,6 +348,8 @@ export default function MpesaDemoLanding() {
               <div className="max-h-[480px] overflow-y-auto">
                 {historyLoading ? (
                   <div className="p-6 text-sm text-white/60">Loading transaction history...</div>
+                ) : historyError ? (
+                  <div className="p-6 text-sm text-red-200">{historyError}</div>
                 ) : transactions.length === 0 ? (
                   <div className="p-6 text-sm text-white/60">No transactions found yet.</div>
                 ) : (
