@@ -23,7 +23,7 @@ const firebaseConfig = {
   projectId: "zidiflowke",
   storageBucket: "zidiflowke.firebasestorage.app",
   messagingSenderId: "367516689185",
-  appId: "1:367516689185:web:8486692ba5fa74a95c1460"
+  appId: "1:367516689185:web:8486692ba5fa74a95c1460",
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -70,6 +70,7 @@ export default function MpesaDemoLanding() {
   const [authReady, setAuthReady] = useState(false);
   const [toast, setToast] = useState({ visible: false, text: "" });
   const [user, setUser] = useState(null);
+  const [selectedFilter, setSelectedFilter] = useState("Total");
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -126,8 +127,10 @@ export default function MpesaDemoLanding() {
     const unsubscribe = onSnapshot(
       transactionsQuery,
       (snapshot) => {
-        const rows = snapshot.docs
-          .map((doc) => ({ id: doc.id, ...doc.data() }))
+        const rows = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
 
         setTransactions(rows);
         setHistoryError("");
@@ -174,17 +177,33 @@ export default function MpesaDemoLanding() {
 
     if (successAudioRef.current) {
       successAudioRef.current.currentTime = 0;
-      successAudioRef.current.play().catch(() => { });
+      successAudioRef.current.play().catch(() => {});
     }
   };
 
   const summary = useMemo(() => {
     const total = transactions.length;
-    const completed = transactions.filter((item) => item.status === "Complete").length;
-    const cancelled = transactions.filter((item) => item.status === "Cancelled").length;
+    const completed = transactions.filter(
+      (item) => item.status === "Complete",
+    ).length;
+    const cancelled = transactions.filter(
+      (item) => item.status === "Cancelled",
+    ).length;
 
     return { total, completed, cancelled };
   }, [transactions]);
+
+  const filteredTransactions = useMemo(() => {
+    if (selectedFilter === "Complete") {
+      return transactions.filter((item) => item.status === "Complete");
+    }
+
+    if (selectedFilter === "Cancelled") {
+      return transactions.filter((item) => item.status === "Cancelled");
+    }
+
+    return transactions;
+  }, [transactions, selectedFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -217,7 +236,7 @@ export default function MpesaDemoLanding() {
         headers: {
           "Content-Type": "application/json",
         },
-        bbody: JSON.stringify({
+        body: JSON.stringify({
           phone,
           amount: Number(amount),
           userEmail: user.email,
@@ -229,9 +248,9 @@ export default function MpesaDemoLanding() {
       if (!response.ok) {
         throw new Error(
           data?.details?.errorMessage ||
-          data?.details?.error ||
-          data?.error ||
-          "Failed to send payment prompt.",
+            data?.details?.error ||
+            data?.error ||
+            "Failed to send payment prompt.",
         );
       }
 
@@ -249,7 +268,9 @@ export default function MpesaDemoLanding() {
           const statusData = await statusResponse.json();
 
           if (!statusResponse.ok) {
-            throw new Error(statusData?.error || "Failed to fetch payment status.");
+            throw new Error(
+              statusData?.error || "Failed to fetch payment status.",
+            );
           }
 
           if (statusData.status === "Pending") {
@@ -262,7 +283,9 @@ export default function MpesaDemoLanding() {
             clearInterval(pollingRef.current);
             setLoading(false);
             setMessageType("success");
-            setMessage(`Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`);
+            setMessage(
+              `Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`,
+            );
             showSuccessToast(statusData);
             setPhone("");
             setAmount("");
@@ -292,8 +315,11 @@ export default function MpesaDemoLanding() {
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
       <div
-        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${toast.visible ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0"
-          }`}
+        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${
+          toast.visible
+            ? "translate-y-0 opacity-100"
+            : "-translate-y-6 opacity-0"
+        }`}
       >
         <div className="rounded-3xl border border-white/20 bg-white/10 px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5">
           <div className="flex items-start gap-3">
@@ -304,7 +330,9 @@ export default function MpesaDemoLanding() {
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100/80">
                 Payment Received
               </p>
-              <p className="mt-1 text-sm leading-6 text-white/90">{toast.text}</p>
+              <p className="mt-1 text-sm leading-6 text-white/90">
+                {toast.text}
+              </p>
             </div>
           </div>
         </div>
@@ -320,50 +348,92 @@ export default function MpesaDemoLanding() {
               Payment Requests for Small Businesses
             </h1>
           </div>
-           <div className="flex items-center gap-3">
-            {user ? (
-              <>
-                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
-                  {user.email}
-                </div>
-                <button
-                  onClick={handleLogout}
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={handleGoogleSignIn}
-                className="rounded-2xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
-              >
-                Sign in with Google
-              </button>
-            )}
-          </div>
           <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 lg:w-auto">
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center backdrop-blur-xl">
-              <p className="text-xs uppercase tracking-[0.2em] text-white/45">Total</p>
-              <p className="mt-2 text-xl font-semibold text-white">{summary.total}</p>
-            </div>
-            <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 text-center backdrop-blur-xl">
-              <p className="text-xs uppercase tracking-[0.2em] text-emerald-200/80">Complete</p>
-              <p className="mt-2 text-xl font-semibold text-emerald-100">{summary.completed}</p>
-            </div>
-            <div className="rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-center backdrop-blur-xl">
-              <p className="text-xs uppercase tracking-[0.2em] text-red-200/80">Cancelled</p>
-              <p className="mt-2 text-xl font-semibold text-red-100">{summary.cancelled}</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedFilter("Total")}
+              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
+                selectedFilter === "Total"
+                  ? "border-white/30 bg-white/15"
+                  : "border-white/10 bg-white/5"
+              }`}
+            >
+              <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                Total
+              </p>
+              <p className="mt-2 text-xl font-semibold text-white">
+                {summary.total}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedFilter("Complete")}
+              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
+                selectedFilter === "Complete"
+                  ? "border-emerald-300/40 bg-emerald-400/20"
+                  : "border-emerald-400/20 bg-emerald-400/10"
+              }`}
+            >
+              <p className="text-xs uppercase tracking-[0.2em] text-emerald-200/80">
+                Complete
+              </p>
+              <p className="mt-2 text-xl font-semibold text-emerald-100">
+                {summary.completed}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedFilter("Cancelled")}
+              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
+                selectedFilter === "Cancelled"
+                  ? "border-red-300/40 bg-red-400/20"
+                  : "border-red-400/20 bg-red-400/10"
+              }`}
+            >
+              <p className="text-xs uppercase tracking-[0.2em] text-red-200/80">
+                Cancelled
+              </p>
+              <p className="mt-2 text-xl font-semibold text-red-100">
+                {summary.cancelled}
+              </p>
+            </button>
           </div>
         </header>
+        <div className="flex flex-col items-center justify-center gap-4 p-8">
+          {user ? (
+            <>
+              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
+                {user.email}
+              </div>
+              <button
+                onClick={handleLogout}
+                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={handleGoogleSignIn}
+              className="rounded-2xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
+            >
+              Sign in with Google
+            </button>
+          )}
+        </div>
 
         <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
           <section className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
             <div className="mb-8 flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-emerald-200">Payment request</p>
-                <h2 className="mt-1 text-2xl font-semibold text-white">M-Pesa STK Push</h2>
+                <p className="text-sm font-medium text-emerald-200">
+                  Payment request
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold text-white">
+                  M-Pesa STK Push
+                </h2>
               </div>
               <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
                 Live workflow
@@ -407,14 +477,17 @@ export default function MpesaDemoLanding() {
             </form>
 
             <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-              <p className="text-xs uppercase tracking-[0.2em] text-white/45">Status</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                Status
+              </p>
               <p
-                className={`mt-2 text-sm leading-6 ${messageType === "error"
+                className={`mt-2 text-sm leading-6 ${
+                  messageType === "error"
                     ? "text-red-300"
                     : messageType === "success"
                       ? "text-emerald-300"
                       : "text-white/80"
-                  }`}
+                }`}
               >
                 {message}
               </p>
@@ -424,11 +497,19 @@ export default function MpesaDemoLanding() {
           <section className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6">
             <div className="mb-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
               <div className="text-center sm:text-left">
-                <p className="text-sm font-medium text-emerald-200">Recent activity</p>
-                <h2 className="mt-1 text-2xl font-semibold text-white">Transaction History</h2>
+                <p className="text-sm font-medium text-emerald-200">
+                  Recent activity
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold text-white">
+                  Transaction History
+                </h2>
               </div>
               <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
-                {historyLoading ? "Loading..." : historyError ? "History unavailable" : `${transactions.length} records`}
+                {historyLoading
+                  ? "Loading..."
+                  : historyError
+                    ? "History unavailable"
+                    : `${transactions.length} records`}
               </div>
             </div>
 
@@ -444,24 +525,38 @@ export default function MpesaDemoLanding() {
 
               <div className="max-h-[480px] overflow-y-auto">
                 {historyLoading ? (
-                  <div className="p-6 text-sm text-white/60">Loading transaction history...</div>
+                  <div className="p-6 text-sm text-white/60">
+                    Loading transaction history...
+                  </div>
                 ) : historyError ? (
                   <div className="p-6 text-sm text-red-200">{historyError}</div>
                 ) : transactions.length === 0 ? (
-                  <div className="p-6 text-sm text-white/60">No transactions found yet.</div>
+                  <div className="p-6 text-sm text-white/60">
+                    No{" "}
+                    {selectedFilter === "Total"
+                      ? ""
+                      : selectedFilter.toLowerCase() + " "}
+                    transactions found.
+                  </div>
                 ) : (
                   <>
                     <div className="hidden lg:block">
-                      {transactions.map((item) => (
+                      {filteredTransactions.map((item) => (
                         <div
                           key={item.id}
                           className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
                         >
-                          <div className="text-white/70">{item.date || "—"}</div>
-                          <div className="text-white/70">{item.time || "—"}</div>
+                          <div className="text-white/70">
+                            {item.date || "—"}
+                          </div>
+                          <div className="text-white/70">
+                            {item.time || "—"}
+                          </div>
                           <div>{formatPhoneDisplay(item.phone)}</div>
                           <div>KES {formatAmount(item.amount)}</div>
-                          <div className="font-medium text-emerald-100">{item.mpesaCode || "—"}</div>
+                          <div className="font-medium text-emerald-100">
+                            {item.mpesaCode || "—"}
+                          </div>
                           <div>
                             <span
                               className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${statusClasses(item.status)}`}
@@ -474,19 +569,36 @@ export default function MpesaDemoLanding() {
                     </div>
 
                     <div className="space-y-3 lg:hidden p-2">
-                      {transactions.map((item) => (
-                        <article key={item.id} className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
-                          <div className="mb-1 text-xs uppercase tracking-wide text-white/50">{item.date || "—"} • {item.time || "—"}</div>
+                      {filteredTransactions.map((item) => (
+                        <article
+                          key={item.id}
+                          className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm"
+                        >
+                          <div className="mb-1 text-xs uppercase tracking-wide text-white/50">
+                            {item.date || "—"} • {item.time || "—"}
+                          </div>
                           <div className="grid grid-cols-2 gap-2 text-white/85">
-                            <div className="text-[11px] text-white/60">Phone</div>
+                            <div className="text-[11px] text-white/60">
+                              Phone
+                            </div>
                             <div>{formatPhoneDisplay(item.phone)}</div>
-                            <div className="text-[11px] text-white/60">Amount</div>
+                            <div className="text-[11px] text-white/60">
+                              Amount
+                            </div>
                             <div>KES {formatAmount(item.amount)}</div>
-                            <div className="text-[11px] text-white/60">M-Pesa Code</div>
-                            <div className="font-medium text-emerald-100">{item.mpesaCode || "—"}</div>
-                            <div className="text-[11px] text-white/60">Status</div>
+                            <div className="text-[11px] text-white/60">
+                              M-Pesa Code
+                            </div>
+                            <div className="font-medium text-emerald-100">
+                              {item.mpesaCode || "—"}
+                            </div>
+                            <div className="text-[11px] text-white/60">
+                              Status
+                            </div>
                             <div>
-                              <span className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${statusClasses(item.status)}`}>
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${statusClasses(item.status)}`}
+                              >
                                 {item.status || "Pending"}
                               </span>
                             </div>
