@@ -15,6 +15,8 @@ import {
   orderBy,
   query,
   where,
+  doc,
+  deleteDoc,
 } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -68,9 +70,10 @@ export default function MpesaDemoLanding() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
-  const [toast, setToast] = useState({ visible: false, text: "" });
+  const [toast, setToast] = useState({ visible: false, text: "", type: "success" });
   const [user, setUser] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("Total");
+  const [selectedDate, setSelectedDate] = useState("");
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -85,6 +88,16 @@ export default function MpesaDemoLanding() {
 
     return () => unsubscribe();
   }, []);
+
+  const handleDelete = async (id) => {
+  try {
+    await deleteDoc(doc(db, "transactions", id));
+    showDeleteToast();
+  } catch (error) {
+    console.error("Delete error:", error);
+    alert(error.message);
+  }
+};
 
   const handleGoogleSignIn = async () => {
     try {
@@ -181,6 +194,22 @@ export default function MpesaDemoLanding() {
     }
   };
 
+  const showDeleteToast = () => {
+  setToast({
+    visible: true,
+    text: "⛔ Transaction Deleted ⛔",
+    type: "delete",
+  });
+
+  if (toastTimeoutRef.current) {
+    clearTimeout(toastTimeoutRef.current);
+  }
+
+  toastTimeoutRef.current = setTimeout(() => {
+    setToast({ visible: false, text: "", type: "success" });
+  }, 1750);
+};
+
   const summary = useMemo(() => {
     const total = transactions.length;
     const completed = transactions.filter(
@@ -194,16 +223,20 @@ export default function MpesaDemoLanding() {
   }, [transactions]);
 
   const filteredTransactions = useMemo(() => {
+    let filtered = transactions;
+
     if (selectedFilter === "Complete") {
-      return transactions.filter((item) => item.status === "Complete");
+      filtered = filtered.filter((item) => item.status === "Complete");
+    } else if (selectedFilter === "Cancelled") {
+      filtered = filtered.filter((item) => item.status === "Cancelled");
     }
 
-    if (selectedFilter === "Cancelled") {
-      return transactions.filter((item) => item.status === "Cancelled");
+    if (selectedDate) {
+      filtered = filtered.filter((item) => item.date === selectedDate);
     }
 
-    return transactions;
-  }, [transactions, selectedFilter]);
+    return filtered;
+  }, [transactions, selectedFilter, selectedDate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -321,14 +354,20 @@ export default function MpesaDemoLanding() {
             : "-translate-y-6 opacity-0"
         }`}
       >
-        <div className="rounded-3xl border border-white/20 bg-white/10 px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5">
+        <div
+  className={`rounded-3xl border px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5 ${
+    toast.type === "delete"
+      ? "border-red-400/30 bg-red-500/20"
+      : "border-white/20 bg-white/10"
+  }`}
+>
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg text-emerald-100">
-              ✓
+              {toast.type === "delete" ? "⛔" : "✅"}
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100/80">
-                Payment Received
+                {toast.type === "delete" ? "Deleted" : "Payment Received"}
               </p>
               <p className="mt-1 text-sm leading-6 text-white/90">
                 {toast.text}
@@ -436,7 +475,7 @@ export default function MpesaDemoLanding() {
                 </h2>
               </div>
               <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
-                Live workflow
+                🟢 Live workflow
               </div>
             </div>
 
@@ -495,26 +534,52 @@ export default function MpesaDemoLanding() {
           </section>
 
           <section className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6">
-            <div className="mb-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
-              <div className="text-center sm:text-left">
-                <p className="text-sm font-medium text-emerald-200">
-                  Recent activity
-                </p>
-                <h2 className="mt-1 text-2xl font-semibold text-white">
-                  Transaction History
-                </h2>
+            <div className="mb-6 flex flex-col gap-3">
+              <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+                <div className="text-center sm:text-left">
+                  <p className="text-sm font-medium text-emerald-200">
+                    Recent activity
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold text-white">
+                    Transaction History
+                  </h2>
+                </div>
+                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
+                  {historyLoading
+                    ? "Loading..."
+                    : historyError
+                      ? "History unavailable"
+                      : `${filteredTransactions.length} records`}
+                </div>
               </div>
-              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
-                {historyLoading
-                  ? "Loading..."
-                  : historyError
-                    ? "History unavailable"
-                    : `${transactions.length} records`}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="w-full sm:w-auto">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                    Filter by date
+                  </label>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
+                  />
+                </div>
+
+                {selectedDate && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate("")}
+                    className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15"
+                  >
+                    Clear date filter
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
-              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_auto] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
                 <div>Date</div>
                 <div>Time</div>
                 <div>Phone</div>
@@ -530,13 +595,9 @@ export default function MpesaDemoLanding() {
                   </div>
                 ) : historyError ? (
                   <div className="p-6 text-sm text-red-200">{historyError}</div>
-                ) : transactions.length === 0 ? (
+                ) : filteredTransactions.length === 0 ? (
                   <div className="p-6 text-sm text-white/60">
-                    No{" "}
-                    {selectedFilter === "Total"
-                      ? ""
-                      : selectedFilter.toLowerCase() + " "}
-                    transactions found.
+                    No transactions found for the current filter.
                   </div>
                 ) : (
                   <>
@@ -601,6 +662,14 @@ export default function MpesaDemoLanding() {
                               >
                                 {item.status || "Pending"}
                               </span>
+                            </div>
+                            <div className="col-span-2 mt-2 flex justify-end">
+                              <button
+                                onClick={() => handleDelete(item.id)}
+                                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
+                              >
+                                🗑 Delete
+                              </button>
                             </div>
                           </div>
                         </article>
