@@ -28,6 +28,7 @@ const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
+const successSoundPath = "/success.mp3";
 
 function formatPhoneDisplay(phone) {
   if (!phone) return "—";
@@ -63,7 +64,11 @@ export default function MpesaDemoLanding() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
+  const [toast, setToast] = useState({ visible: false, text: "" });
+
   const pollingRef = useRef(null);
+  const toastTimeoutRef = useRef(null);
+  const successAudioRef = useRef(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -111,12 +116,40 @@ export default function MpesaDemoLanding() {
   }, [authReady]);
 
   useEffect(() => {
+    successAudioRef.current = new Audio(successSoundPath);
+    successAudioRef.current.preload = "auto";
+
     return () => {
       if (pollingRef.current) {
         clearInterval(pollingRef.current);
       }
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
     };
   }, []);
+
+  const showSuccessToast = (payload) => {
+    const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
+
+    setToast({
+      visible: true,
+      text: toastText,
+    });
+
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast({ visible: false, text: "" });
+    }, 4500);
+
+    if (successAudioRef.current) {
+      successAudioRef.current.currentTime = 0;
+      successAudioRef.current.play().catch(() => {});
+    }
+  };
 
   const summary = useMemo(() => {
     const total = transactions.length;
@@ -196,6 +229,7 @@ export default function MpesaDemoLanding() {
             setLoading(false);
             setMessageType("success");
             setMessage(`Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`);
+            showSuccessToast(statusData);
             setPhone("");
             setAmount("");
             return;
@@ -223,6 +257,26 @@ export default function MpesaDemoLanding() {
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
+      <div
+        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${
+          toast.visible ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0"
+        }`}
+      >
+        <div className="rounded-3xl border border-white/20 bg-white/10 px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg text-emerald-100">
+              ✓
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100/80">
+                Payment Received
+              </p>
+              <p className="mt-1 text-sm leading-6 text-white/90">{toast.text}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
         <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="w-full text-center lg:w-auto lg:text-left">
