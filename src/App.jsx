@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initializeApp } from "firebase/app";
 import {
+  GoogleAuthProvider,
   getAuth,
   onAuthStateChanged,
-  signInAnonymously,
+  signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import {
   collection,
@@ -12,6 +14,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  where,
 } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -25,6 +28,7 @@ const firebaseConfig = {
 
 const firebaseApp = initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
+const googleProvider = new GoogleAuthProvider();
 const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
@@ -65,43 +69,66 @@ export default function MpesaDemoLanding() {
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
   const [toast, setToast] = useState({ visible: false, text: "" });
+  const [user, setUser] = useState(null);
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
   const successAudioRef = useRef(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      try {
-        if (!user) {
-          await signInAnonymously(auth);
-          return;
-        }
-
-        setAuthReady(true);
-      } catch (error) {
-        setHistoryLoading(false);
-        setHistoryError(error.message || "Unable to sign in to Firebase.");
-      }
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser || null);
+      setAuthReady(true);
+      setHistoryLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(error.message || "Unable to sign in with Google.");
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setTransactions([]);
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(error.message || "Unable to sign out.");
+    }
+  };
+
   useEffect(() => {
     if (!authReady) return undefined;
 
+    if (!user?.email) {
+      setTransactions([]);
+      setHistoryLoading(false);
+      return undefined;
+    }
+
+    setHistoryLoading(true);
+
     const transactionsQuery = query(
       collection(db, "transactions"),
+      where("userEmail", "==", user.email), // ✅ FILTER AT DB LEVEL
       orderBy("date", "desc"),
       orderBy("time", "desc"),
-      limit(12),
+      limit(50),
     );
 
     const unsubscribe = onSnapshot(
       transactionsQuery,
       (snapshot) => {
-        const rows = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        const rows = snapshot.docs
+          .map((doc) => ({ id: doc.id, ...doc.data() }))
+
         setTransactions(rows);
         setHistoryError("");
         setHistoryLoading(false);
@@ -113,7 +140,7 @@ export default function MpesaDemoLanding() {
     );
 
     return () => unsubscribe();
-  }, [authReady]);
+  }, [authReady, user]);
 
   useEffect(() => {
     successAudioRef.current = new Audio(successSoundPath);
@@ -147,7 +174,7 @@ export default function MpesaDemoLanding() {
 
     if (successAudioRef.current) {
       successAudioRef.current.currentTime = 0;
-      successAudioRef.current.play().catch(() => {});
+      successAudioRef.current.play().catch(() => { });
     }
   };
 
@@ -179,14 +206,21 @@ export default function MpesaDemoLanding() {
       setLoading(true);
       setMessage("Sending payment prompt...");
 
+      if (!user?.email) {
+        setMessageType("error");
+        setMessage("Please sign in with Google first.");
+        return;
+      }
+
       const response = await fetch(`${backendBaseUrl}/stkpush`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
+        bbody: JSON.stringify({
           phone,
           amount: Number(amount),
+          userEmail: user.email,
         }),
       });
 
@@ -195,9 +229,9 @@ export default function MpesaDemoLanding() {
       if (!response.ok) {
         throw new Error(
           data?.details?.errorMessage ||
-            data?.details?.error ||
-            data?.error ||
-            "Failed to send payment prompt.",
+          data?.details?.error ||
+          data?.error ||
+          "Failed to send payment prompt.",
         );
       }
 
@@ -258,9 +292,8 @@ export default function MpesaDemoLanding() {
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
       <div
-        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${
-          toast.visible ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0"
-        }`}
+        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${toast.visible ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0"
+          }`}
       >
         <div className="rounded-3xl border border-white/20 bg-white/10 px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5">
           <div className="flex items-start gap-3">
@@ -279,6 +312,28 @@ export default function MpesaDemoLanding() {
 
       <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
         <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex items-center gap-3">
+            {user ? (
+              <>
+                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
+                  {user.email}
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={handleGoogleSignIn}
+                className="rounded-2xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
+              >
+                Sign in with Google
+              </button>
+            )}
+          </div>
           <div className="w-full text-center lg:w-auto lg:text-left">
             <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
               ZidiFLowKE
@@ -355,13 +410,12 @@ export default function MpesaDemoLanding() {
             <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
               <p className="text-xs uppercase tracking-[0.2em] text-white/45">Status</p>
               <p
-                className={`mt-2 text-sm leading-6 ${
-                  messageType === "error"
+                className={`mt-2 text-sm leading-6 ${messageType === "error"
                     ? "text-red-300"
                     : messageType === "success"
                       ? "text-emerald-300"
                       : "text-white/80"
-                }`}
+                  }`}
               >
                 {message}
               </p>
@@ -379,7 +433,7 @@ export default function MpesaDemoLanding() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl"> 
+            <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
               <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
                 <div>Date</div>
                 <div>Time</div>

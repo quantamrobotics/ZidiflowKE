@@ -55,10 +55,10 @@ app.get("/", (req, res) => {
 
 app.post("/stkpush", async (req, res) => {
     try {
-        const { phone, amount } = req.body;
+        const { phone, amount, userEmail } = req.body;
 
-        if (!phone || !amount) {
-            return res.status(400).json({ error: "Phone and amount are required." });
+        if (!phone || !amount || !userEmail) {
+            return res.status(400).json({ error: "Phone, amount, and user email are required." });
         }
 
         const formattedPhone = formatPhone(phone);
@@ -125,6 +125,7 @@ app.post("/stkpush", async (req, res) => {
         const merchantRequestID = stkResponse.data.MerchantRequestID;
 
         await db.collection("transactions").doc(checkoutRequestID).set({
+            userEmail,
             status: "Pending",
             amount: parsedAmount,
             phone: formattedPhone,
