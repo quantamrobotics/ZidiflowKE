@@ -312,7 +312,15 @@ export default function MpesaDemoLanding() {
 
       <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
         <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex items-center gap-3">
+          <div className="w-full text-center lg:w-auto lg:text-left">
+            <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
+              ZidiFLowKE
+            </div>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl lg:text-5xl break-words">
+              Payment Requests for Small Businesses
+            </h1>
+          </div>
+           <div className="flex items-center gap-3">
             {user ? (
               <>
                 <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
@@ -334,15 +342,6 @@ export default function MpesaDemoLanding() {
               </button>
             )}
           </div>
-          <div className="w-full text-center lg:w-auto lg:text-left">
-            <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
-              ZidiFLowKE
-            </div>
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl lg:text-5xl break-words">
-              Payment Requests for Small Businesses
-            </h1>
-          </div>
-
           <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 lg:w-auto">
             <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center backdrop-blur-xl">
               <p className="text-xs uppercase tracking-[0.2em] text-white/45">Total</p>
