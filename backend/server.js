@@ -1,5 +1,7 @@
+/* eslint-disable no-unused-vars */
 /*disable ESLint for this file as it is a simple Express server and may not follow all best practices*/
 /* eslint-disable no-undef */
+
 require("dotenv").config();
 
 const admin = require("firebase-admin");
