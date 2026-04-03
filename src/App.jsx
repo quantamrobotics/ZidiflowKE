@@ -38,9 +38,12 @@ const successSoundPath = "/success.mp3";
 
 function formatPhoneDisplay(phone) {
   if (!phone) return "—";
+
   const value = String(phone);
+
   if (value.length < 12) return value;
-  return `${value.slice(0, 4)} ${value.slice(4, 7)} ${value.slice(7, 10)} ${value.slice(10)}`;
+
+  return `+${value.slice(0, 5)}****${value.slice(-3)}`;
 }
 
 function formatAmount(amount) {
