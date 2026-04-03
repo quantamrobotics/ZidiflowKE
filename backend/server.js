@@ -55,6 +55,10 @@ app.get("/", (req, res) => {
     res.send("Render backend is running");
 });
 
+app.get("/healthz", (req, res) => {
+  res.status(200).json({ ok: true, service: "zidiflowke-backend" });
+});
+
 app.post("/stkpush", async (req, res) => {
     try {
         const { phone, amount, userEmail } = req.body;
