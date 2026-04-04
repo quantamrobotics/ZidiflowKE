@@ -114,7 +114,7 @@ app.post("/stkpush", async (req, res) => {
             PartyB: shortcode,
             PhoneNumber: formattedPhone,
             CallBackURL: callbackUrl,
-            AccountReference: "DemoTest",
+            AccountReference: "ZidiFlowKE",
             TransactionDesc: "Demo STK Push",
         };
 
