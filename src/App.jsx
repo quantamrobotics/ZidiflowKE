@@ -81,6 +81,17 @@ export default function MpesaDemoLanding() {
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
   const successAudioRef = useRef(null);
+  const historyRef = useRef(null);
+
+  const scrollToHistory = () => {
+  const yOffset = -20; // tweak if needed
+  const y =
+    historyRef.current.getBoundingClientRect().top +
+    window.pageYOffset +
+    yOffset;
+
+  window.scrollTo({ top: y, behavior: "smooth" });
+};
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -393,7 +404,10 @@ export default function MpesaDemoLanding() {
           <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 lg:w-auto">
             <button
               type="button"
-              onClick={() => setSelectedFilter("Total")}
+              onClick={() => {
+                setSelectedFilter("Total");
+                scrollToHistory();
+              }}
               className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
                 selectedFilter === "Total"
                   ? "border-white/30 bg-white/15"
@@ -410,7 +424,10 @@ export default function MpesaDemoLanding() {
 
             <button
               type="button"
-              onClick={() => setSelectedFilter("Complete")}
+              onClick={() => {
+                setSelectedFilter("Complete");
+                scrollToHistory();
+              }}
               className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
                 selectedFilter === "Complete"
                   ? "border-emerald-300/40 bg-emerald-400/20"
@@ -427,7 +444,10 @@ export default function MpesaDemoLanding() {
 
             <button
               type="button"
-              onClick={() => setSelectedFilter("Cancelled")}
+              onClick={() => {
+                setSelectedFilter("Cancelled");
+                scrollToHistory();
+              }}
               className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
                 selectedFilter === "Cancelled"
                   ? "border-red-300/40 bg-red-400/20"
@@ -536,7 +556,7 @@ export default function MpesaDemoLanding() {
             </div>
           </section>
 
-          <section className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6">
+          <section ref={historyRef} className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6">
             <div className="mb-6 flex flex-col gap-3">
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <div className="text-center sm:text-left">
