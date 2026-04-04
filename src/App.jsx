@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initializeApp } from "firebase/app";
 import {
-  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
   getAuth,
+  isSignInWithEmailLink,
   onAuthStateChanged,
-  signInWithPopup,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
   signOut,
 } from "firebase/auth";
 import {
@@ -30,7 +32,6 @@ const firebaseConfig = {
 
 const firebaseApp = initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
-const googleProvider = new GoogleAuthProvider();
 const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
@@ -63,6 +64,11 @@ function statusClasses(status) {
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
 }
 
+const actionCodeSettings = {
+  url: window.location.origin,
+  handleCodeInApp: true,
+};
+
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -73,10 +79,18 @@ export default function MpesaDemoLanding() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
-  const [toast, setToast] = useState({ visible: false, text: "", type: "success" });
+  const [toast, setToast] = useState({
+    visible: false,
+    text: "",
+    type: "success",
+  });
   const [user, setUser] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("Total");
   const [selectedDate, setSelectedDate] = useState("");
+  const [authMode, setAuthMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -84,14 +98,74 @@ export default function MpesaDemoLanding() {
   const historyRef = useRef(null);
 
   const scrollToHistory = () => {
-  const yOffset = -20; // tweak if needed
-  const y =
-    historyRef.current.getBoundingClientRect().top +
-    window.pageYOffset +
-    yOffset;
+    const yOffset = -20; // tweak if needed
+    const y =
+      historyRef.current.getBoundingClientRect().top +
+      window.pageYOffset +
+      yOffset;
 
-  window.scrollTo({ top: y, behavior: "smooth" });
-};
+    window.scrollTo({ top: y, behavior: "smooth" });
+  };
+
+  const handleSignUp = async (e) => {
+    e.preventDefault();
+
+    if (!email || !password) {
+      setAuthMessage("Please enter both email and password.");
+      return;
+    }
+
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+      setAuthMessage("Account created successfully.");
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to create account.");
+    }
+  };
+
+  const handleSendLoginLink = async (e) => {
+    e.preventDefault();
+
+    if (!email) {
+      setAuthMessage("Please enter your email address.");
+      return;
+    }
+
+    try {
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem("emailForSignIn", email);
+      setAuthMessage("Login link sent. Check your email.");
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to send login link.");
+    }
+  };
+
+  useEffect(() => {
+    const completeEmailLinkSignIn = async () => {
+      try {
+        if (!isSignInWithEmailLink(auth, window.location.href)) return;
+
+        let storedEmail = window.localStorage.getItem("emailForSignIn");
+
+        if (!storedEmail) {
+          storedEmail = window.prompt("Please confirm your email for login");
+        }
+
+        if (!storedEmail) {
+          setAuthMessage("Email confirmation is required to complete login.");
+          return;
+        }
+
+        await signInWithEmailLink(auth, storedEmail, window.location.href);
+        window.localStorage.removeItem("emailForSignIn");
+        setAuthMessage("Logged in successfully.");
+      } catch (error) {
+        setAuthMessage(error.message || "Unable to complete email login.");
+      }
+    };
+
+    completeEmailLinkSignIn();
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -104,23 +178,23 @@ export default function MpesaDemoLanding() {
   }, []);
 
   const handleDelete = async (id) => {
-  try {
-    await deleteDoc(doc(db, "transactions", id));
-    showDeleteToast();
-  } catch (error) {
-    console.error("Delete error:", error);
-    alert(error.message);
-  }
-};
-
-  const handleGoogleSignIn = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
-      setHistoryError("");
+      await deleteDoc(doc(db, "transactions", id));
+      showDeleteToast();
     } catch (error) {
-      setHistoryError(error.message || "Unable to sign in with Google.");
+      console.error("Delete error:", error);
+      alert(error.message);
     }
   };
+
+  // const handleGoogleSignIn = async () => {
+  //   try {
+  //     await signInWithPopup(auth, googleProvider);
+  //     setHistoryError("");
+  //   } catch (error) {
+  //     setHistoryError(error.message || "Unable to sign in with Google.");
+  //   }
+  // };
 
   const handleLogout = async () => {
     try {
@@ -209,20 +283,20 @@ export default function MpesaDemoLanding() {
   };
 
   const showDeleteToast = () => {
-  setToast({
-    visible: true,
-    text: "⛔ Transaction Deleted ⛔",
-    type: "delete",
-  });
+    setToast({
+      visible: true,
+      text: "⛔ Transaction Deleted ⛔",
+      type: "delete",
+    });
 
-  if (toastTimeoutRef.current) {
-    clearTimeout(toastTimeoutRef.current);
-  }
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
 
-  toastTimeoutRef.current = setTimeout(() => {
-    setToast({ visible: false, text: "", type: "success" });
-  }, 1750);
-};
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast({ visible: false, text: "", type: "success" });
+    }, 1750);
+  };
 
   const summary = useMemo(() => {
     const total = transactions.length;
@@ -369,12 +443,12 @@ export default function MpesaDemoLanding() {
         }`}
       >
         <div
-  className={`rounded-3xl border px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5 ${
-    toast.type === "delete"
-      ? "border-red-400/30 bg-red-500/20"
-      : "border-white/20 bg-white/10"
-  }`}
->
+          className={`rounded-3xl border px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5 ${
+            toast.type === "delete"
+              ? "border-red-400/30 bg-red-500/20"
+              : "border-white/20 bg-white/10"
+          }`}
+        >
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg text-emerald-100">
               {toast.type === "delete" ? "⛔" : "✅"}
@@ -477,12 +551,76 @@ export default function MpesaDemoLanding() {
               </button>
             </>
           ) : (
-            <button
-              onClick={handleGoogleSignIn}
-              className="rounded-2xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
-            >
-              Sign in with Google
-            </button>
+            <div className="flex w-full max-w-md flex-col gap-3">
+              <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthMessage("");
+                  }}
+                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                    authMode === "login"
+                      ? "bg-white text-slate-900"
+                      : "text-white/75"
+                  }`}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("signup");
+                    setAuthMessage("");
+                  }}
+                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                    authMode === "signup"
+                      ? "bg-white text-slate-900"
+                      : "text-white/75"
+                  }`}
+                >
+                  Sign up
+                </button>
+              </div>
+
+              <form
+                onSubmit={
+                  authMode === "signup" ? handleSignUp : handleSendLoginLink
+                }
+                className="flex flex-col gap-3"
+              >
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
+                />
+
+                {authMode === "signup" && (
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
+                  />
+                )}
+
+                <button
+                  type="submit"
+                  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
+                >
+                  {authMode === "signup" ? "Create account" : "Send login link"}
+                </button>
+              </form>
+
+              {authMessage && (
+                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white/80 backdrop-blur-xl">
+                  {authMessage}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -556,7 +694,10 @@ export default function MpesaDemoLanding() {
             </div>
           </section>
 
-          <section ref={historyRef} className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6">
+          <section
+            ref={historyRef}
+            className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6"
+          >
             <div className="mb-6 flex flex-col gap-3">
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <div className="text-center sm:text-left">
