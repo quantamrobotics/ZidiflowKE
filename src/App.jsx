@@ -124,21 +124,41 @@ export default function MpesaDemoLanding() {
   };
 
   const handleSendLoginLink = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!email) {
-      setAuthMessage("Please enter your email address.");
+  if (!email) {
+    setHistoryError("Please enter your email address.");
+    return;
+  }
+
+  try {
+    const checkResponse = await fetch(`${backendBaseUrl}/auth/check-user`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email }),
+    });
+
+    const checkData = await checkResponse.json();
+
+    if (!checkResponse.ok) {
+      throw new Error(checkData?.error || "Unable to verify user.");
+    }
+
+    if (!checkData.exists) {
+      setHistoryError("No account exists with that email. Please sign up first.");
       return;
     }
 
-    try {
-      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-      window.localStorage.setItem("emailForSignIn", email);
-      setAuthMessage("Login link sent. Check your email.");
-    } catch (error) {
-      setAuthMessage(error.message || "Unable to send login link.");
-    }
-  };
+    await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+    window.localStorage.setItem("emailForSignIn", email);
+    setHistoryError("");
+    setMessage("Login link sent. Check your email.");
+  } catch (error) {
+    setHistoryError(error.message || "Unable to send login link.");
+  }
+};
 
   useEffect(() => {
     const completeEmailLinkSignIn = async () => {

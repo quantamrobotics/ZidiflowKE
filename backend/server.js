@@ -59,6 +59,32 @@ app.get("/healthz", (req, res) => {
   res.status(200).json({ ok: true, service: "zidiflowke-backend" });
 });
 
+app.post("/auth/check-user", async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: "Email is required." });
+    }
+
+    const userRecord = await admin.auth().getUserByEmail(email);
+
+    return res.status(200).json({
+      exists: true,
+      email: userRecord.email,
+    });
+  } catch (error) {
+    if (error.code === "auth/user-not-found") {
+      return res.status(200).json({ exists: false });
+    }
+
+    return res.status(500).json({
+      error: "Failed to check user.",
+      details: error.message,
+    });
+  }
+});
+
 app.post("/stkpush", async (req, res) => {
     try {
         const { phone, amount, userEmail } = req.body;
