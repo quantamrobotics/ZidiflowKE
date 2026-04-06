@@ -103,6 +103,7 @@ export default function MpesaDemoLanding() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -189,95 +190,95 @@ export default function MpesaDemoLanding() {
   };
 
   const handleSignUp = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!email || !password) {
-    showToast("Please enter both email and password.", "error");
-    return;
-  }
+    if (!email || !password) {
+      showToast("Please enter both email and password.", "error");
+      return;
+    }
 
-  try {
-    setAuthLoading(true);
+    try {
+      setAuthLoading(true);
 
-    const userCredential = await createUserWithEmailAndPassword(
-      auth,
-      email,
-      password,
-    );
-    await claimSessionLock(userCredential.user);
-    setAuthMessage("");
-    showToast("Account created successfully.", "success");
-  } catch (error) {
-    setAuthMessage(error.message || "Unable to create account.");
-    showToast(error.message || "Unable to create account.", "error");
-  } finally {
-    setAuthLoading(false);
-  }
-};
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password,
+      );
+      await claimSessionLock(userCredential.user);
+      setAuthMessage("");
+      showToast("Account created successfully.", "success");
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to create account.");
+      showToast(error.message || "Unable to create account.", "error");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const handleLogin = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!email || !password) {
-    showToast("Please enter both email and password.", "error");
-    return;
-  }
+    if (!email || !password) {
+      showToast("Please enter both email and password.", "error");
+      return;
+    }
 
-  try {
-    setAuthLoading(true);
+    try {
+      setAuthLoading(true);
 
-    const deviceSessionId = getOrCreateDeviceSessionId();
+      const deviceSessionId = getOrCreateDeviceSessionId();
 
-    const sessionCheckResponse = await fetch(
-      `${backendBaseUrl}/auth/check-session`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const sessionCheckResponse = await fetch(
+        `${backendBaseUrl}/auth/check-session`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email,
+            deviceSessionId,
+          }),
         },
-        body: JSON.stringify({
-          email,
-          deviceSessionId,
-        }),
-      },
-    );
-
-    const sessionCheckData = await sessionCheckResponse.json();
-
-    if (!sessionCheckResponse.ok) {
-      throw new Error(sessionCheckData?.error || "Unable to verify session.");
-    }
-
-    if (!sessionCheckData.exists) {
-      showToast(
-        "No account exists with that email. Please sign up first.",
-        "error",
       );
-      return;
-    }
 
-    if (sessionCheckData.blocked) {
-      showToast(
-        "User is already Logged in into another device, please log out and try again.",
-        "error",
+      const sessionCheckData = await sessionCheckResponse.json();
+
+      if (!sessionCheckResponse.ok) {
+        throw new Error(sessionCheckData?.error || "Unable to verify session.");
+      }
+
+      if (!sessionCheckData.exists) {
+        showToast(
+          "No account exists with that email. Please sign up first.",
+          "error",
+        );
+        return;
+      }
+
+      if (sessionCheckData.blocked) {
+        showToast(
+          "User is already Logged in into another device, please log out and try again.",
+          "error",
+        );
+        return;
+      }
+
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        email,
+        password,
       );
-      return;
+      await claimSessionLock(userCredential.user);
+      setAuthMessage("");
+      showToast("Logged in successfully.", "success");
+    } catch (error) {
+      showToast(error.message || "Unable to log in.", "error");
+    } finally {
+      setAuthLoading(false);
     }
-
-    const userCredential = await signInWithEmailAndPassword(
-      auth,
-      email,
-      password,
-    );
-    await claimSessionLock(userCredential.user);
-    setAuthMessage("");
-    showToast("Logged in successfully.", "success");
-  } catch (error) {
-    showToast(error.message || "Unable to log in.", "error");
-  } finally {
-    setAuthLoading(false);
-  }
-};
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -354,24 +355,24 @@ export default function MpesaDemoLanding() {
     }
   };
 
-const handleLogout = async () => {
-  try {
-    setAuthLoading(true);
+  const handleLogout = async () => {
+    try {
+      setAuthLoading(true);
 
-    await clearSessionLock(user);
-    localStorage.removeItem("deviceSessionId");
-    await signOut(auth);
-    setTransactions([]);
-    setHistoryError("");
-    setAuthMessage("");
-    showToast("Logged out successfully.", "success");
-  } catch (error) {
-    setHistoryError(error.message || "Unable to sign out.");
-    showToast(error.message || "Unable to sign out.", "error");
-  } finally {
-    setAuthLoading(false);
-  }
-};
+      await clearSessionLock(user);
+      localStorage.removeItem("deviceSessionId");
+      await signOut(auth);
+      setTransactions([]);
+      setHistoryError("");
+      setAuthMessage("");
+      showToast("Logged out successfully.", "success");
+    } catch (error) {
+      setHistoryError(error.message || "Unable to sign out.");
+      showToast(error.message || "Unable to sign out.", "error");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -477,9 +478,9 @@ const handleLogout = async () => {
     await unlockSuccessAudio();
 
     if (pollingRef.current) {
-    clearInterval(pollingRef.current);
-    pollingRef.current = null;
-  }
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
 
     setMessageType("idle");
     setMessage("");
@@ -641,53 +642,53 @@ const handleLogout = async () => {
                 {user.email}
               </div>
               <button
-  onClick={handleLogout}
-  disabled={authLoading}
-  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
->
-  {authLoading ? (
-    <span className="inline-flex items-center gap-2">
-      <Spinner />
-      Signing out...
-    </span>
-  ) : (
-    "Sign out"
-  )}
-</button>
+                onClick={handleLogout}
+                disabled={authLoading}
+                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {authLoading ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Spinner />
+                    Signing out...
+                  </span>
+                ) : (
+                  "Sign out"
+                )}
+              </button>
             </>
           ) : (
             <div className="flex w-full max-w-md flex-col gap-3">
               <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
                 <button
-  type="button"
-  disabled={authLoading}
-  onClick={() => {
-    setAuthMode("login");
-    setAuthMessage("");
-  }}
-  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-    authMode === "login"
-      ? "bg-white text-slate-900"
-      : "text-white/75"
-  }`}
->
-  Log in
-</button>
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthMessage("");
+                  }}
+                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                    authMode === "login"
+                      ? "bg-white text-slate-900"
+                      : "text-white/75"
+                  }`}
+                >
+                  Log in
+                </button>
                 <button
-  type="button"
-  disabled={authLoading}
-  onClick={() => {
-    setAuthMode("signup");
-    setAuthMessage("");
-  }}
-  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-    authMode === "signup"
-      ? "bg-white text-slate-900"
-      : "text-white/75"
-  }`}
->
-  Sign up
-</button>
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => {
+                    setAuthMode("signup");
+                    setAuthMessage("");
+                  }}
+                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                    authMode === "signup"
+                      ? "bg-white text-slate-900"
+                      : "text-white/75"
+                  }`}
+                >
+                  Sign up
+                </button>
               </div>
 
               <form
@@ -695,37 +696,90 @@ const handleLogout = async () => {
                 className="flex flex-col gap-3"
               >
                 <input
-  type="email"
-  value={email}
-  onChange={(e) => setEmail(e.target.value)}
-  placeholder="Email address"
-  disabled={authLoading}
-  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
-/>
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  disabled={authLoading}
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+                />
 
-               <input
-  type="password"
-  value={password}
-  onChange={(e) => setPassword(e.target.value)}
-  placeholder="Password"
-  disabled={authLoading}
-  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
-/>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    disabled={authLoading}
+                    className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white transition"
+                  >
+                    {showPassword ? (
+                      // 👁️ Open eye
+                      <svg width="18" height="18" viewBox="0 0 24 24">
+                        <path
+                          d="M1.5 12s4-7.5 10.5-7.5S22.5 12 22.5 12s-4 7.5-10.5 7.5S1.5 12 1.5 12Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                        />
+                      </svg>
+                    ) : (
+                      // 🚫 Eye off (slashed)
+                      <svg width="18" height="18" viewBox="0 0 24 24">
+                        <path
+                          d="M2 2l20 20"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M10.7 6.3A9.7 9.7 0 0 1 12 6c6.5 0 10.5 6 10.5 6a17.7 17.7 0 0 1-4.2 4.7"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                        />
+                        <path
+                          d="M6.1 6.1A17.7 17.7 0 0 0 1.5 12s4 7.5 10.5 7.5c1.5 0 2.9-.3 4.1-.8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                </div>
 
                 <button
-  type="submit"
-  disabled={authLoading}
-  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
->
-  {authLoading ? (
-    <span className="inline-flex items-center gap-2">
-      <Spinner />
-      {authMode === "signup" ? "Creating account..." : "Logging in..."}
-    </span>
-  ) : (
-    authMode === "signup" ? "Create account" : "Log in"
-  )}
-</button>
+                  type="submit"
+                  disabled={authLoading}
+                  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {authLoading ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Spinner />
+                      {authMode === "signup"
+                        ? "Creating account..."
+                        : "Logging in..."}
+                    </span>
+                  ) : authMode === "signup" ? (
+                    "Create account"
+                  ) : (
+                    "Log in"
+                  )}
+                </button>
               </form>
 
               {authMessage && (
