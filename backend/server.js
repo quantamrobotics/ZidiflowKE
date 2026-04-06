@@ -56,33 +56,83 @@ app.get("/", (req, res) => {
 });
 
 app.get("/healthz", (req, res) => {
-  res.status(200).json({ ok: true, service: "zidiflowke-backend" });
+    res.status(200).json({ ok: true, service: "zidiflowke-backend" });
 });
 
 app.post("/auth/check-user", async (req, res) => {
-  try {
-    const { email } = req.body;
+    try {
+        const { email } = req.body;
 
-    if (!email) {
-      return res.status(400).json({ error: "Email is required." });
+        if (!email) {
+            return res.status(400).json({ error: "Email is required." });
+        }
+
+        const userRecord = await admin.auth().getUserByEmail(email);
+
+        return res.status(200).json({
+            exists: true,
+            email: userRecord.email,
+        });
+    } catch (error) {
+        if (error.code === "auth/user-not-found") {
+            return res.status(200).json({ exists: false });
+        }
+
+        return res.status(500).json({
+            error: "Failed to check user.",
+            details: error.message,
+        });
     }
+});
 
-    const userRecord = await admin.auth().getUserByEmail(email);
+app.post("/auth/check-session", async (req, res) => {
+    try {
+        const { email, deviceSessionId } = req.body;
 
-    return res.status(200).json({
-      exists: true,
-      email: userRecord.email,
-    });
-  } catch (error) {
-    if (error.code === "auth/user-not-found") {
-      return res.status(200).json({ exists: false });
+        if (!email) {
+            return res.status(400).json({ error: "Email is required." });
+        }
+
+        const userRecord = await admin.auth().getUserByEmail(email);
+        const userRef = db.collection("users").doc(userRecord.uid);
+        const userSnap = await userRef.get();
+
+        if (!userSnap.exists) {
+            return res.status(200).json({
+                exists: true,
+                blocked: false,
+                uid: userRecord.uid,
+            });
+        }
+
+        const data = userSnap.data();
+        const activeSession = data?.activeSession || null;
+
+        if (activeSession && activeSession !== deviceSessionId) {
+            return res.status(200).json({
+                exists: true,
+                blocked: true,
+            });
+        }
+
+        return res.status(200).json({
+            exists: true,
+            blocked: false,
+            uid: userRecord.uid,
+        });
+    } catch (error) {
+        if (error.code === "auth/user-not-found") {
+            return res.status(200).json({
+                exists: false,
+                blocked: false,
+            });
+        }
+
+        return res.status(500).json({
+            error: "Failed to check session.",
+            details: error.message,
+        });
     }
-
-    return res.status(500).json({
-      error: "Failed to check user.",
-      details: error.message,
-    });
-  }
 });
 
 app.post("/stkpush", async (req, res) => {

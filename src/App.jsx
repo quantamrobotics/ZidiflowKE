@@ -5,10 +5,8 @@ import { initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
   getAuth,
-  isSignInWithEmailLink,
   onAuthStateChanged,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
+  signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
 
@@ -75,11 +73,6 @@ function statusClasses(status) {
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
 }
 
-const actionCodeSettings = {
-  url: window.location.origin,
-  handleCodeInApp: true,
-};
-
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -110,7 +103,7 @@ export default function MpesaDemoLanding() {
   const historyRef = useRef(null);
   const sessionMismatchHandledRef = useRef(false);
 
-   const showToast = (text, type = "success") => {
+  const showToast = (text, type = "success") => {
     setToast({
       visible: true,
       text,
@@ -131,24 +124,20 @@ export default function MpesaDemoLanding() {
   };
 
   const claimSessionLock = async (currentUser) => {
-    const existingSessionId = localStorage.getItem("deviceSessionId");
-    const sessionId = existingSessionId || generateSessionId();
+  const sessionId = getOrCreateDeviceSessionId();
+  const userRef = doc(db, "users", currentUser.uid);
 
-    localStorage.setItem("deviceSessionId", sessionId);
+  await setDoc(
+    userRef,
+    {
+      email: currentUser.email || null,
+      activeSession: sessionId,
+    },
+    { merge: true },
+  );
 
-    const userRef = doc(db, "users", currentUser.uid);
-
-    await setDoc(
-      userRef,
-      {
-        email: currentUser.email || null,
-        activeSession: sessionId,
-      },
-      { merge: true },
-    );
-
-    sessionMismatchHandledRef.current = false;
-  };
+  sessionMismatchHandledRef.current = false;
+};
 
   const clearSessionLock = async (currentUser) => {
     if (!currentUser?.uid) return;
@@ -180,7 +169,18 @@ export default function MpesaDemoLanding() {
     window.scrollTo({ top: y, behavior: "smooth" });
   };
 
- 
+  const getOrCreateDeviceSessionId = () => {
+  const existingSessionId = localStorage.getItem("deviceSessionId");
+
+  if (existingSessionId) {
+    return existingSessionId;
+  }
+
+  const newSessionId = generateSessionId();
+  localStorage.setItem("deviceSessionId", newSessionId);
+  return newSessionId;
+};
+
   const handleSignUp = async (e) => {
     e.preventDefault();
 
@@ -203,131 +203,106 @@ export default function MpesaDemoLanding() {
       showToast(error.message || "Unable to create account.", "error");
     }
   };
+  const handleLogin = async (e) => {
+  e.preventDefault();
 
-  const handleSendLoginLink = async (e) => {
-    e.preventDefault();
+  if (!email || !password) {
+    showToast("Please enter both email and password.", "error");
+    return;
+  }
 
-    if (!email) {
-      showToast("Please enter your email address.", "error");
+  try {
+    const deviceSessionId = getOrCreateDeviceSessionId();
+
+    const sessionCheckResponse = await fetch(`${backendBaseUrl}/auth/check-session`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        deviceSessionId,
+      }),
+    });
+
+    const sessionCheckData = await sessionCheckResponse.json();
+
+    if (!sessionCheckResponse.ok) {
+      throw new Error(sessionCheckData?.error || "Unable to verify session.");
+    }
+
+    if (!sessionCheckData.exists) {
+      showToast("No account exists with that email. Please sign up first.", "error");
       return;
     }
 
-    try {
-      const checkResponse = await fetch(`${backendBaseUrl}/auth/check-user`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email }),
-      });
-
-      const checkData = await checkResponse.json();
-
-      if (!checkResponse.ok) {
-        throw new Error(checkData?.error || "Unable to verify user.");
-      }
-
-      if (!checkData.exists) {
-        showToast(
-          "No account exists with that email. Please sign up first.",
-          "error",
-        );
-        return;
-      }
-
-      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-      window.localStorage.setItem("emailForSignIn", email);
-      setHistoryError("");
-      // setMessage("Login link sent. Check your email.");
-      showToast("Login link sent to your email.", "success");
-    } catch (error) {
-      showToast(error.message || "Unable to send login link.", "error");
+    if (sessionCheckData.blocked) {
+      showToast(
+        "User is already Logged in into another device, please log out and try again.",
+        "error",
+      );
+      return;
     }
-  };
+
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    await claimSessionLock(userCredential.user);
+    setAuthMessage("");
+    showToast("Logged in successfully.", "success");
+  } catch (error) {
+    showToast(error.message || "Unable to log in.", "error");
+  }
+};
 
   useEffect(() => {
-    const completeEmailLinkSignIn = async () => {
-      try {
-        if (!isSignInWithEmailLink(auth, window.location.href)) return;
+  const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    setUser(currentUser || null);
+    setAuthReady(true);
+    setHistoryLoading(false);
 
-        let storedEmail = window.localStorage.getItem("emailForSignIn");
+    if (!currentUser) {
+      sessionMismatchHandledRef.current = false;
+    }
+  });
 
-        if (!storedEmail) {
-          storedEmail = window.prompt("Please confirm your email for login");
-        }
-
-        if (!storedEmail) {
-          setAuthMessage("Email confirmation is required to complete login.");
-          return;
-        }
-
-        const userCredential = await signInWithEmailLink(
-          auth,
-          storedEmail,
-          window.location.href,
-        );
-        await claimSessionLock(userCredential.user);
-        window.localStorage.removeItem("emailForSignIn");
-        setAuthMessage("");
-        showToast("Logged in successfully.", "success");
-      } catch (error) {
-        setAuthMessage(error.message || "Unable to complete email login.");
-        showToast(error.message || "Unable to complete email login.", "error");
-      }
-    };
-
-    completeEmailLinkSignIn();
-  }, []);
+  return () => unsubscribe();
+}, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser || null);
-      setAuthReady(true);
-      setHistoryLoading(false);
+  if (!user?.uid) return undefined;
 
-      if (!currentUser) {
-        sessionMismatchHandledRef.current = false;
-      }
-    });
+  const userRef = doc(db, "users", user.uid);
 
-    return () => unsubscribe();
-  }, []);
+  const unsubscribe = onSnapshot(userRef, (userSnap) => {
+    if (!userSnap.exists()) return;
 
-  useEffect(() => {
-    if (!user?.uid) return undefined;
+    const data = userSnap.data();
+    const currentSessionId = localStorage.getItem("deviceSessionId");
 
-    const userRef = doc(db, "users", user.uid);
+    if (
+      data.activeSession &&
+      currentSessionId &&
+      data.activeSession !== currentSessionId &&
+      !sessionMismatchHandledRef.current
+    ) {
+      sessionMismatchHandledRef.current = true;
 
-    const unsubscribe = onSnapshot(userRef, (userSnap) => {
-      if (!userSnap.exists()) return;
+      showToast(
+        "User is already Logged in into another device, please log out and try again.",
+        "error",
+      );
 
-      const data = userSnap.data();
-      const currentSessionId = localStorage.getItem("deviceSessionId");
+      localStorage.removeItem("deviceSessionId");
+      setTransactions([]);
+      setAuthMessage("");
 
-      if (
-        data.activeSession &&
-        currentSessionId &&
-        data.activeSession !== currentSessionId &&
-        !sessionMismatchHandledRef.current
-      ) {
-        sessionMismatchHandledRef.current = true;
+      setTimeout(() => {
+        signOut(auth).catch(() => {});
+      }, 1200);
+    }
+  });
 
-        showToast(
-          "User is already Logged in into another device, please log out and try again.",
-          "error",
-        );
-
-        localStorage.removeItem("deviceSessionId");
-        setTransactions([]);
-
-        setTimeout(() => {
-          signOut(auth).catch(() => {});
-        }, 1200);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [user]);
+  return () => unsubscribe();
+}, [user]);
 
   const handleDelete = async (id) => {
     try {
@@ -344,7 +319,7 @@ export default function MpesaDemoLanding() {
       if (!successAudioRef.current) return;
 
       successAudioRef.current.muted = true;
-      await successAudioRef.current.play();
+      await successAudioRef.current?.play()?.catch(() => {});
       successAudioRef.current.pause();
       successAudioRef.current.currentTime = 0;
       successAudioRef.current.muted = false;
@@ -466,6 +441,11 @@ export default function MpesaDemoLanding() {
 
     return filtered;
   }, [transactions, selectedFilter, selectedDate]);
+
+if (pollingRef.current) {
+  clearInterval(pollingRef.current);
+  pollingRef.current = null;
+}
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -736,9 +716,7 @@ export default function MpesaDemoLanding() {
               </div>
 
               <form
-                onSubmit={
-                  authMode === "signup" ? handleSignUp : handleSendLoginLink
-                }
+                onSubmit={authMode === "signup" ? handleSignUp : handleLogin}
                 className="flex flex-col gap-3"
               >
                 <input
@@ -749,21 +727,19 @@ export default function MpesaDemoLanding() {
                   className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
                 />
 
-                {authMode === "signup" && (
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
-                    className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
-                  />
-                )}
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
+                />
 
                 <button
                   type="submit"
                   className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
                 >
-                  {authMode === "signup" ? "Create account" : "Send login link"}
+                  {authMode === "signup" ? "Create account" : "Log in"}
                 </button>
               </form>
 
@@ -895,7 +871,7 @@ export default function MpesaDemoLanding() {
             </div>
 
             <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
-              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_auto] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
                 <div>Date</div>
                 <div>Time</div>
                 <div>Phone</div>
@@ -979,14 +955,14 @@ export default function MpesaDemoLanding() {
                                 {item.status || "Pending"}
                               </span>
                             </div>
-                            <div className="col-span-2 mt-2 flex justify-end">
-                              <button
-                                onClick={() => handleDelete(item.id)}
-                                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
-                              >
-                                🗑 Delete
-                              </button>
-                            </div>
+                            <div className="flex justify-end">
+                                  <button
+                                    onClick={() => handleDelete(item.id)}
+                                    className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
+                                  >
+                                    🗑
+                                  </button>
+                                </div>
                           </div>
                         </article>
                       ))}
