@@ -1,3 +1,5 @@
+/* eslint-disable no-unused-vars */
+// /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { initializeApp } from "firebase/app";
 import {
@@ -9,6 +11,7 @@ import {
   signInWithEmailLink,
   signOut,
 } from "firebase/auth";
+
 import {
   collection,
   getFirestore,
@@ -19,6 +22,10 @@ import {
   where,
   doc,
   deleteDoc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  deleteField,
 } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -36,6 +43,10 @@ const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
+
+const generateSessionId = () => {
+  return Math.random().toString(36).substring(2) + Date.now();
+};
 
 function formatPhoneDisplay(phone) {
   if (!phone) return "—";
@@ -84,6 +95,7 @@ export default function MpesaDemoLanding() {
     text: "",
     type: "success",
   });
+
   const [user, setUser] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("Total");
   const [selectedDate, setSelectedDate] = useState("");
@@ -96,6 +108,67 @@ export default function MpesaDemoLanding() {
   const toastTimeoutRef = useRef(null);
   const successAudioRef = useRef(null);
   const historyRef = useRef(null);
+  const sessionMismatchHandledRef = useRef(false);
+
+   const showToast = (text, type = "success") => {
+    setToast({
+      visible: true,
+      text,
+      type,
+    });
+
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast({
+        visible: false,
+        text: "",
+        type: "success",
+      });
+    }, 3000);
+  };
+
+  const claimSessionLock = async (currentUser) => {
+    const existingSessionId = localStorage.getItem("deviceSessionId");
+    const sessionId = existingSessionId || generateSessionId();
+
+    localStorage.setItem("deviceSessionId", sessionId);
+
+    const userRef = doc(db, "users", currentUser.uid);
+
+    await setDoc(
+      userRef,
+      {
+        email: currentUser.email || null,
+        activeSession: sessionId,
+      },
+      { merge: true },
+    );
+
+    sessionMismatchHandledRef.current = false;
+  };
+
+  const clearSessionLock = async (currentUser) => {
+    if (!currentUser?.uid) return;
+
+    const currentSessionId = localStorage.getItem("deviceSessionId");
+    if (!currentSessionId) return;
+
+    const userRef = doc(db, "users", currentUser.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) return;
+
+    const data = userSnap.data();
+
+    if (data.activeSession === currentSessionId) {
+      await updateDoc(userRef, {
+        activeSession: deleteField(),
+      });
+    }
+  };
 
   const scrollToHistory = () => {
     const yOffset = -20; // tweak if needed
@@ -107,58 +180,70 @@ export default function MpesaDemoLanding() {
     window.scrollTo({ top: y, behavior: "smooth" });
   };
 
+ 
   const handleSignUp = async (e) => {
     e.preventDefault();
 
     if (!email || !password) {
-      setAuthMessage("Please enter both email and password.");
+      showToast("Please enter both email and password.", "error");
       return;
     }
 
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password,
+      );
+      await claimSessionLock(userCredential.user);
       setAuthMessage("Account created successfully.");
+      showToast("Account created successfully.", "success");
     } catch (error) {
       setAuthMessage(error.message || "Unable to create account.");
+      showToast(error.message || "Unable to create account.", "error");
     }
   };
 
   const handleSendLoginLink = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!email) {
-    setHistoryError("Please enter your email address.");
-    return;
-  }
-
-  try {
-    const checkResponse = await fetch(`${backendBaseUrl}/auth/check-user`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email }),
-    });
-
-    const checkData = await checkResponse.json();
-
-    if (!checkResponse.ok) {
-      throw new Error(checkData?.error || "Unable to verify user.");
-    }
-
-    if (!checkData.exists) {
-      setHistoryError("No account exists with that email. Please sign up first.");
+    if (!email) {
+      showToast("Please enter your email address.", "error");
       return;
     }
 
-    await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-    window.localStorage.setItem("emailForSignIn", email);
-    setHistoryError("");
-    setMessage("Login link sent. Check your email.");
-  } catch (error) {
-    setHistoryError(error.message || "Unable to send login link.");
-  }
-};
+    try {
+      const checkResponse = await fetch(`${backendBaseUrl}/auth/check-user`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const checkData = await checkResponse.json();
+
+      if (!checkResponse.ok) {
+        throw new Error(checkData?.error || "Unable to verify user.");
+      }
+
+      if (!checkData.exists) {
+        showToast(
+          "No account exists with that email. Please sign up first.",
+          "error",
+        );
+        return;
+      }
+
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem("emailForSignIn", email);
+      setHistoryError("");
+      // setMessage("Login link sent. Check your email.");
+      showToast("Login link sent to your email.", "success");
+    } catch (error) {
+      showToast(error.message || "Unable to send login link.", "error");
+    }
+  };
 
   useEffect(() => {
     const completeEmailLinkSignIn = async () => {
@@ -176,11 +261,18 @@ export default function MpesaDemoLanding() {
           return;
         }
 
-        await signInWithEmailLink(auth, storedEmail, window.location.href);
+        const userCredential = await signInWithEmailLink(
+          auth,
+          storedEmail,
+          window.location.href,
+        );
+        await claimSessionLock(userCredential.user);
         window.localStorage.removeItem("emailForSignIn");
-        setAuthMessage("Logged in successfully.");
+        setAuthMessage("");
+        showToast("Logged in successfully.", "success");
       } catch (error) {
         setAuthMessage(error.message || "Unable to complete email login.");
+        showToast(error.message || "Unable to complete email login.", "error");
       }
     };
 
@@ -192,10 +284,50 @@ export default function MpesaDemoLanding() {
       setUser(currentUser || null);
       setAuthReady(true);
       setHistoryLoading(false);
+
+      if (!currentUser) {
+        sessionMismatchHandledRef.current = false;
+      }
     });
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+
+    const userRef = doc(db, "users", user.uid);
+
+    const unsubscribe = onSnapshot(userRef, (userSnap) => {
+      if (!userSnap.exists()) return;
+
+      const data = userSnap.data();
+      const currentSessionId = localStorage.getItem("deviceSessionId");
+
+      if (
+        data.activeSession &&
+        currentSessionId &&
+        data.activeSession !== currentSessionId &&
+        !sessionMismatchHandledRef.current
+      ) {
+        sessionMismatchHandledRef.current = true;
+
+        showToast(
+          "User is already Logged in into another device, please log out and try again.",
+          "error",
+        );
+
+        localStorage.removeItem("deviceSessionId");
+        setTransactions([]);
+
+        setTimeout(() => {
+          signOut(auth).catch(() => {});
+        }, 1200);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   const handleDelete = async (id) => {
     try {
@@ -203,26 +335,36 @@ export default function MpesaDemoLanding() {
       showDeleteToast();
     } catch (error) {
       console.error("Delete error:", error);
-      alert(error.message);
+      showToast(error.message || "Unable to delete transaction.", "error");
     }
   };
 
-  // const handleGoogleSignIn = async () => {
-  //   try {
-  //     await signInWithPopup(auth, googleProvider);
-  //     setHistoryError("");
-  //   } catch (error) {
-  //     setHistoryError(error.message || "Unable to sign in with Google.");
-  //   }
-  // };
+  const unlockSuccessAudio = async () => {
+    try {
+      if (!successAudioRef.current) return;
+
+      successAudioRef.current.muted = true;
+      await successAudioRef.current.play();
+      successAudioRef.current.pause();
+      successAudioRef.current.currentTime = 0;
+      successAudioRef.current.muted = false;
+    } catch (error) {
+      // ignore unlock errors
+    }
+  };
 
   const handleLogout = async () => {
     try {
+      await clearSessionLock(user);
+      localStorage.removeItem("deviceSessionId");
       await signOut(auth);
       setTransactions([]);
       setHistoryError("");
+      setAuthMessage("");
+      showToast("Logged out successfully.", "success");
     } catch (error) {
       setHistoryError(error.message || "Unable to sign out.");
+      showToast(error.message || "Unable to sign out.", "error");
     }
   };
 
@@ -283,39 +425,18 @@ export default function MpesaDemoLanding() {
   const showSuccessToast = (payload) => {
     const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
 
-    setToast({
-      visible: true,
-      text: toastText,
-    });
-
-    if (toastTimeoutRef.current) {
-      clearTimeout(toastTimeoutRef.current);
-    }
-
-    toastTimeoutRef.current = setTimeout(() => {
-      setToast({ visible: false, text: "" });
-    }, 4500);
+    showToast(toastText, "success");
 
     if (successAudioRef.current) {
       successAudioRef.current.currentTime = 0;
-      successAudioRef.current.play().catch(() => {});
+      successAudioRef.current.play().catch((error) => {
+        console.error("Audio play failed:", error);
+      });
     }
   };
 
   const showDeleteToast = () => {
-    setToast({
-      visible: true,
-      text: "⛔ Transaction Deleted ⛔",
-      type: "delete",
-    });
-
-    if (toastTimeoutRef.current) {
-      clearTimeout(toastTimeoutRef.current);
-    }
-
-    toastTimeoutRef.current = setTimeout(() => {
-      setToast({ visible: false, text: "", type: "success" });
-    }, 1750);
+    showToast("⛔ Transaction Deleted ⛔", "delete");
   };
 
   const summary = useMemo(() => {
@@ -348,6 +469,7 @@ export default function MpesaDemoLanding() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    await unlockSuccessAudio();
 
     if (pollingRef.current) {
       clearInterval(pollingRef.current);
@@ -368,7 +490,7 @@ export default function MpesaDemoLanding() {
 
       if (!user?.email) {
         setMessageType("error");
-        setMessage("Please sign in with Google first.");
+        setMessage("You must be logged in to send a payment prompt.");
         return;
       }
 
@@ -466,16 +588,26 @@ export default function MpesaDemoLanding() {
           className={`rounded-3xl border px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5 ${
             toast.type === "delete"
               ? "border-red-400/30 bg-red-500/20"
-              : "border-white/20 bg-white/10"
+              : toast.type === "error"
+                ? "border-red-400/30 bg-red-500/15"
+                : "border-white/20 bg-white/10"
           }`}
         >
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg text-emerald-100">
-              {toast.type === "delete" ? "⛔" : "✅"}
+              {toast.type === "delete"
+                ? "⛔"
+                : toast.type === "error"
+                  ? "⚠️"
+                  : "✅"}
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100/80">
-                {toast.type === "delete" ? "Deleted" : "Payment Received"}
+                {toast.type === "delete"
+                  ? "Deleted"
+                  : toast.type === "error"
+                    ? "Error"
+                    : "SUCCESS"}
               </p>
               <p className="mt-1 text-sm leading-6 text-white/90">
                 {toast.text}
