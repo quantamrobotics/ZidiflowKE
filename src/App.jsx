@@ -73,6 +73,12 @@ function statusClasses(status) {
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
 }
 
+function Spinner() {
+  return (
+    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" />
+  );
+}
+
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -88,6 +94,7 @@ export default function MpesaDemoLanding() {
     text: "",
     type: "success",
   });
+  const [authLoading, setAuthLoading] = useState(false);
 
   const [user, setUser] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("Total");
@@ -124,20 +131,20 @@ export default function MpesaDemoLanding() {
   };
 
   const claimSessionLock = async (currentUser) => {
-  const sessionId = getOrCreateDeviceSessionId();
-  const userRef = doc(db, "users", currentUser.uid);
+    const sessionId = getOrCreateDeviceSessionId();
+    const userRef = doc(db, "users", currentUser.uid);
 
-  await setDoc(
-    userRef,
-    {
-      email: currentUser.email || null,
-      activeSession: sessionId,
-    },
-    { merge: true },
-  );
+    await setDoc(
+      userRef,
+      {
+        email: currentUser.email || null,
+        activeSession: sessionId,
+      },
+      { merge: true },
+    );
 
-  sessionMismatchHandledRef.current = false;
-};
+    sessionMismatchHandledRef.current = false;
+  };
 
   const clearSessionLock = async (currentUser) => {
     if (!currentUser?.uid) return;
@@ -170,39 +177,44 @@ export default function MpesaDemoLanding() {
   };
 
   const getOrCreateDeviceSessionId = () => {
-  const existingSessionId = localStorage.getItem("deviceSessionId");
+    const existingSessionId = localStorage.getItem("deviceSessionId");
 
-  if (existingSessionId) {
-    return existingSessionId;
-  }
+    if (existingSessionId) {
+      return existingSessionId;
+    }
 
-  const newSessionId = generateSessionId();
-  localStorage.setItem("deviceSessionId", newSessionId);
-  return newSessionId;
-};
+    const newSessionId = generateSessionId();
+    localStorage.setItem("deviceSessionId", newSessionId);
+    return newSessionId;
+  };
 
   const handleSignUp = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!email || !password) {
-      showToast("Please enter both email and password.", "error");
-      return;
-    }
+  if (!email || !password) {
+    showToast("Please enter both email and password.", "error");
+    return;
+  }
 
-    try {
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password,
-      );
-      await claimSessionLock(userCredential.user);
-      setAuthMessage("Account created successfully.");
-      showToast("Account created successfully.", "success");
-    } catch (error) {
-      setAuthMessage(error.message || "Unable to create account.");
-      showToast(error.message || "Unable to create account.", "error");
-    }
-  };
+  try {
+    setAuthLoading(true);
+
+    const userCredential = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password,
+    );
+    await claimSessionLock(userCredential.user);
+    setAuthMessage("");
+    showToast("Account created successfully.", "success");
+  } catch (error) {
+    setAuthMessage(error.message || "Unable to create account.");
+    showToast(error.message || "Unable to create account.", "error");
+  } finally {
+    setAuthLoading(false);
+  }
+};
+
   const handleLogin = async (e) => {
   e.preventDefault();
 
@@ -212,18 +224,23 @@ export default function MpesaDemoLanding() {
   }
 
   try {
+    setAuthLoading(true);
+
     const deviceSessionId = getOrCreateDeviceSessionId();
 
-    const sessionCheckResponse = await fetch(`${backendBaseUrl}/auth/check-session`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    const sessionCheckResponse = await fetch(
+      `${backendBaseUrl}/auth/check-session`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          deviceSessionId,
+        }),
       },
-      body: JSON.stringify({
-        email,
-        deviceSessionId,
-      }),
-    });
+    );
 
     const sessionCheckData = await sessionCheckResponse.json();
 
@@ -232,7 +249,10 @@ export default function MpesaDemoLanding() {
     }
 
     if (!sessionCheckData.exists) {
-      showToast("No account exists with that email. Please sign up first.", "error");
+      showToast(
+        "No account exists with that email. Please sign up first.",
+        "error",
+      );
       return;
     }
 
@@ -244,65 +264,71 @@ export default function MpesaDemoLanding() {
       return;
     }
 
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const userCredential = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password,
+    );
     await claimSessionLock(userCredential.user);
     setAuthMessage("");
     showToast("Logged in successfully.", "success");
   } catch (error) {
     showToast(error.message || "Unable to log in.", "error");
+  } finally {
+    setAuthLoading(false);
   }
 };
 
   useEffect(() => {
-  const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-    setUser(currentUser || null);
-    setAuthReady(true);
-    setHistoryLoading(false);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser || null);
+      setAuthReady(true);
+      setHistoryLoading(false);
 
-    if (!currentUser) {
-      sessionMismatchHandledRef.current = false;
-    }
-  });
+      if (!currentUser) {
+        sessionMismatchHandledRef.current = false;
+      }
+    });
 
-  return () => unsubscribe();
-}, []);
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
-  if (!user?.uid) return undefined;
+    if (!user?.uid) return undefined;
 
-  const userRef = doc(db, "users", user.uid);
+    const userRef = doc(db, "users", user.uid);
 
-  const unsubscribe = onSnapshot(userRef, (userSnap) => {
-    if (!userSnap.exists()) return;
+    const unsubscribe = onSnapshot(userRef, (userSnap) => {
+      if (!userSnap.exists()) return;
 
-    const data = userSnap.data();
-    const currentSessionId = localStorage.getItem("deviceSessionId");
+      const data = userSnap.data();
+      const currentSessionId = localStorage.getItem("deviceSessionId");
 
-    if (
-      data.activeSession &&
-      currentSessionId &&
-      data.activeSession !== currentSessionId &&
-      !sessionMismatchHandledRef.current
-    ) {
-      sessionMismatchHandledRef.current = true;
+      if (
+        data.activeSession &&
+        currentSessionId &&
+        data.activeSession !== currentSessionId &&
+        !sessionMismatchHandledRef.current
+      ) {
+        sessionMismatchHandledRef.current = true;
 
-      showToast(
-        "User is already Logged in into another device, please log out and try again.",
-        "error",
-      );
+        showToast(
+          "User is already Logged in into another device, please log out and try again.",
+          "error",
+        );
 
-      localStorage.removeItem("deviceSessionId");
-      setTransactions([]);
-      setAuthMessage("");
+        localStorage.removeItem("deviceSessionId");
+        setTransactions([]);
+        setAuthMessage("");
 
-      setTimeout(() => {
-        signOut(auth).catch(() => {});
-      }, 1200);
-    }
-  });
+        setTimeout(() => {
+          signOut(auth).catch(() => {});
+        }, 1200);
+      }
+    });
 
-  return () => unsubscribe();
-}, [user]);
+    return () => unsubscribe();
+  }, [user]);
 
   const handleDelete = async (id) => {
     try {
@@ -328,20 +354,24 @@ export default function MpesaDemoLanding() {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await clearSessionLock(user);
-      localStorage.removeItem("deviceSessionId");
-      await signOut(auth);
-      setTransactions([]);
-      setHistoryError("");
-      setAuthMessage("");
-      showToast("Logged out successfully.", "success");
-    } catch (error) {
-      setHistoryError(error.message || "Unable to sign out.");
-      showToast(error.message || "Unable to sign out.", "error");
-    }
-  };
+const handleLogout = async () => {
+  try {
+    setAuthLoading(true);
+
+    await clearSessionLock(user);
+    localStorage.removeItem("deviceSessionId");
+    await signOut(auth);
+    setTransactions([]);
+    setHistoryError("");
+    setAuthMessage("");
+    showToast("Logged out successfully.", "success");
+  } catch (error) {
+    setHistoryError(error.message || "Unable to sign out.");
+    showToast(error.message || "Unable to sign out.", "error");
+  } finally {
+    setAuthLoading(false);
+  }
+};
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -442,18 +472,14 @@ export default function MpesaDemoLanding() {
     return filtered;
   }, [transactions, selectedFilter, selectedDate]);
 
-if (pollingRef.current) {
-  clearInterval(pollingRef.current);
-  pollingRef.current = null;
-}
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     await unlockSuccessAudio();
 
     if (pollingRef.current) {
-      clearInterval(pollingRef.current);
-    }
+    clearInterval(pollingRef.current);
+    pollingRef.current = null;
+  }
 
     setMessageType("idle");
     setMessage("");
@@ -607,67 +633,6 @@ if (pollingRef.current) {
               Payment Requests for Small Businesses
             </h1>
           </div>
-          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 lg:w-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFilter("Total");
-                scrollToHistory();
-              }}
-              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
-                selectedFilter === "Total"
-                  ? "border-white/30 bg-white/15"
-                  : "border-white/10 bg-white/5"
-              }`}
-            >
-              <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                Total
-              </p>
-              <p className="mt-2 text-xl font-semibold text-white">
-                {summary.total}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFilter("Complete");
-                scrollToHistory();
-              }}
-              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
-                selectedFilter === "Complete"
-                  ? "border-emerald-300/40 bg-emerald-400/20"
-                  : "border-emerald-400/20 bg-emerald-400/10"
-              }`}
-            >
-              <p className="text-xs uppercase tracking-[0.2em] text-emerald-200/80">
-                Complete
-              </p>
-              <p className="mt-2 text-xl font-semibold text-emerald-100">
-                {summary.completed}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFilter("Cancelled");
-                scrollToHistory();
-              }}
-              className={`rounded-2xl border px-4 py-3 text-center backdrop-blur-xl transition ${
-                selectedFilter === "Cancelled"
-                  ? "border-red-300/40 bg-red-400/20"
-                  : "border-red-400/20 bg-red-400/10"
-              }`}
-            >
-              <p className="text-xs uppercase tracking-[0.2em] text-red-200/80">
-                Cancelled
-              </p>
-              <p className="mt-2 text-xl font-semibold text-red-100">
-                {summary.cancelled}
-              </p>
-            </button>
-          </div>
         </header>
         <div className="flex flex-col items-center justify-center gap-4 p-8">
           {user ? (
@@ -676,43 +641,53 @@ if (pollingRef.current) {
                 {user.email}
               </div>
               <button
-                onClick={handleLogout}
-                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15"
-              >
-                Sign out
-              </button>
+  onClick={handleLogout}
+  disabled={authLoading}
+  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+>
+  {authLoading ? (
+    <span className="inline-flex items-center gap-2">
+      <Spinner />
+      Signing out...
+    </span>
+  ) : (
+    "Sign out"
+  )}
+</button>
             </>
           ) : (
             <div className="flex w-full max-w-md flex-col gap-3">
               <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
                 <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthMessage("");
-                  }}
-                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                    authMode === "login"
-                      ? "bg-white text-slate-900"
-                      : "text-white/75"
-                  }`}
-                >
-                  Log in
-                </button>
+  type="button"
+  disabled={authLoading}
+  onClick={() => {
+    setAuthMode("login");
+    setAuthMessage("");
+  }}
+  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+    authMode === "login"
+      ? "bg-white text-slate-900"
+      : "text-white/75"
+  }`}
+>
+  Log in
+</button>
                 <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode("signup");
-                    setAuthMessage("");
-                  }}
-                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                    authMode === "signup"
-                      ? "bg-white text-slate-900"
-                      : "text-white/75"
-                  }`}
-                >
-                  Sign up
-                </button>
+  type="button"
+  disabled={authLoading}
+  onClick={() => {
+    setAuthMode("signup");
+    setAuthMessage("");
+  }}
+  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+    authMode === "signup"
+      ? "bg-white text-slate-900"
+      : "text-white/75"
+  }`}
+>
+  Sign up
+</button>
               </div>
 
               <form
@@ -720,27 +695,37 @@ if (pollingRef.current) {
                 className="flex flex-col gap-3"
               >
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address"
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
-                />
+  type="email"
+  value={email}
+  onChange={(e) => setEmail(e.target.value)}
+  placeholder="Email address"
+  disabled={authLoading}
+  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+/>
 
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl"
-                />
+               <input
+  type="password"
+  value={password}
+  onChange={(e) => setPassword(e.target.value)}
+  placeholder="Password"
+  disabled={authLoading}
+  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+/>
 
                 <button
-                  type="submit"
-                  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01]"
-                >
-                  {authMode === "signup" ? "Create account" : "Log in"}
-                </button>
+  type="submit"
+  disabled={authLoading}
+  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+>
+  {authLoading ? (
+    <span className="inline-flex items-center gap-2">
+      <Spinner />
+      {authMode === "signup" ? "Creating account..." : "Logging in..."}
+    </span>
+  ) : (
+    authMode === "signup" ? "Create account" : "Log in"
+  )}
+</button>
               </form>
 
               {authMessage && (
@@ -845,26 +830,58 @@ if (pollingRef.current) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="w-full sm:w-auto">
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                    Filter by date
-                  </label>
-                  <input
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
-                  />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="w-full sm:w-auto">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                      Filter by status
+                    </label>
+                    <select
+                      value={selectedFilter}
+                      onChange={(e) => setSelectedFilter(e.target.value)}
+                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[180px]"
+                    >
+                      <option value="Total" className="bg-slate-900 text-white">
+                        Total
+                      </option>
+                      <option
+                        value="Complete"
+                        className="bg-slate-900 text-white"
+                      >
+                        Complete
+                      </option>
+                      <option
+                        value="Cancelled"
+                        className="bg-slate-900 text-white"
+                      >
+                        Cancelled
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="w-full sm:w-auto">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                      Filter by date
+                    </label>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
+                    />
+                  </div>
                 </div>
 
-                {selectedDate && (
+                {(selectedDate || selectedFilter !== "Total") && (
                   <button
                     type="button"
-                    onClick={() => setSelectedDate("")}
+                    onClick={() => {
+                      setSelectedDate("");
+                      setSelectedFilter("Total");
+                    }}
                     className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15"
                   >
-                    Clear date filter
+                    Clear filters
                   </button>
                 )}
               </div>
@@ -955,14 +972,14 @@ if (pollingRef.current) {
                                 {item.status || "Pending"}
                               </span>
                             </div>
-                            <div className="flex justify-end">
-                                  <button
-                                    onClick={() => handleDelete(item.id)}
-                                    className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
-                                  >
-                                    🗑
-                                  </button>
-                                </div>
+                            <div className="col-span-2 mt-2 flex justify-end">
+                              <button
+                                onClick={() => handleDelete(item.id)}
+                                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
+                              >
+                                🗑 Delete
+                              </button>
+                            </div>
                           </div>
                         </article>
                       ))}
