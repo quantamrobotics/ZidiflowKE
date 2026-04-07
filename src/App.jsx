@@ -104,6 +104,7 @@ export default function MpesaDemoLanding() {
   const [password, setPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -189,11 +190,21 @@ export default function MpesaDemoLanding() {
     return newSessionId;
   };
 
+  const passwordMismatch =
+    authMode === "signup" &&
+    confirmPassword.length > 0 &&
+    password !== confirmPassword;
+
   const handleSignUp = async (e) => {
     e.preventDefault();
 
     if (!email || !password) {
       showToast("Please enter both email and password.", "error");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      showToast("Passwords do not match.", "error");
       return;
     }
 
@@ -583,7 +594,7 @@ export default function MpesaDemoLanding() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
+    <div className="min-h-screen select-none bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
       <div
         className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${
           toast.visible
@@ -665,6 +676,7 @@ export default function MpesaDemoLanding() {
                   onClick={() => {
                     setAuthMode("login");
                     setAuthMessage("");
+                    setConfirmPassword("");
                   }}
                   className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "login"
@@ -680,6 +692,7 @@ export default function MpesaDemoLanding() {
                   onClick={() => {
                     setAuthMode("signup");
                     setAuthMessage("");
+                    setConfirmPassword("");
                   }}
                   className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "signup"
@@ -701,7 +714,7 @@ export default function MpesaDemoLanding() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
                   disabled={authLoading}
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+                  className="select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
                 />
 
                 <div className="relative">
@@ -711,17 +724,26 @@ export default function MpesaDemoLanding() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Password"
                     disabled={authLoading}
-                    className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+                    className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
+                      passwordMismatch
+                        ? "border border-red-400/60 focus:border-red-400"
+                        : "border border-white/20 focus:border-emerald-400/40"
+                    }`}
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white transition"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
+                    title={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? (
-                      // 👁️ Open eye
-                      <svg width="18" height="18" viewBox="0 0 24 24">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
                         <path
                           d="M1.5 12s4-7.5 10.5-7.5S22.5 12 22.5 12s-4 7.5-10.5 7.5S1.5 12 1.5 12Z"
                           fill="none"
@@ -737,8 +759,12 @@ export default function MpesaDemoLanding() {
                         />
                       </svg>
                     ) : (
-                      // 🚫 Eye off (slashed)
-                      <svg width="18" height="18" viewBox="0 0 24 24">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
                         <path
                           d="M2 2l20 20"
                           stroke="currentColor"
@@ -761,6 +787,85 @@ export default function MpesaDemoLanding() {
                     )}
                   </button>
                 </div>
+
+                {authMode === "signup" && (
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm password"
+                      disabled={authLoading}
+                      className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
+                        passwordMismatch
+                          ? "border border-red-400/60 focus:border-red-400"
+                          : "border border-white/20 focus:border-emerald-400/40"
+                      }`}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
+                      title={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? (
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M1.5 12s4-7.5 10.5-7.5S22.5 12 22.5 12s-4 7.5-10.5 7.5S1.5 12 1.5 12Z"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                          />
+                        </svg>
+                      ) : (
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M2 2l20 20"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M10.7 6.3A9.7 9.7 0 0 1 12 6c6.5 0 10.5 6 10.5 6a17.7 17.7 0 0 1-4.2 4.7"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                          />
+                          <path
+                            d="M6.1 6.1A17.7 17.7 0 0 0 1.5 12s4 7.5 10.5 7.5c1.5 0 2.9-.3 4.1-.8"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {authMode === "signup" && passwordMismatch && (
+                  <p className="text-sm text-red-300">
+                    Passwords do not match.
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -817,7 +922,7 @@ export default function MpesaDemoLanding() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="254712345678"
-                  className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                  className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
                 />
               </div>
 
@@ -830,7 +935,7 @@ export default function MpesaDemoLanding() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="100"
-                  className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                  className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
                 />
               </div>
 
@@ -921,7 +1026,7 @@ export default function MpesaDemoLanding() {
                       type="date"
                       value={selectedDate}
                       onChange={(e) => setSelectedDate(e.target.value)}
-                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
+                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
                     />
                   </div>
                 </div>
