@@ -7,6 +7,7 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  sendEmailVerification,
   signOut,
 } from "firebase/auth";
 
@@ -79,6 +80,47 @@ function Spinner() {
   );
 }
 
+function getFriendlyFirebaseError(error, mode = "general") {
+  const code = error?.code || "";
+
+  const messages = {
+    "auth/invalid-credential":
+      "Invalid Email or Password, Please check and try again.",
+    "auth/invalid-email":
+      "Invalid Email address, Please check and try again.",
+    "auth/user-not-found":
+      "No account exists with that Email address. Please Sign Up first.",
+    "auth/wrong-password":
+      "Invalid Email or Password, Please check and try again.",
+    "auth/email-already-in-use":
+      "Email already in use, Please Log in or Sign Up with a different Email address.",
+    "auth/weak-password":
+      "Password is too weak. Please use a stronger password.",
+    "auth/missing-password":
+      "Please enter your Password.",
+    "auth/missing-email":
+      "Please enter your Email address.",
+    "auth/too-many-requests":
+      "Too many attempts. Please wait a moment and try again.",
+    "auth/network-request-failed":
+      "Network error. Please check your internet connection and try again.",
+  };
+
+  if (messages[code]) {
+    return messages[code];
+  }
+
+  if (mode === "login") {
+    return "Unable to Log in right now. Please try again.";
+  }
+
+  if (mode === "signup") {
+    return "Unable to Create account right now. Please try again.";
+  }
+
+  return "Something went wrong. Please try again.";
+}
+
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -129,7 +171,7 @@ export default function MpesaDemoLanding() {
         text: "",
         type: "success",
       });
-    }, 3000);
+    }, 5500);
   };
 
   const claimSessionLock = async (currentUser) => {
@@ -216,12 +258,26 @@ export default function MpesaDemoLanding() {
         email,
         password,
       );
-      await claimSessionLock(userCredential.user);
-      setAuthMessage("");
-      showToast("Account created successfully.", "success");
+      await sendEmailVerification(userCredential.user);
+
+      await signOut(auth);
+
+setAuthMode("login");
+setEmail("");
+setPassword("");
+setConfirmPassword("");
+setShowPassword(false);
+setAuthMessage("");
+
+showToast(
+  "Account created. Please check your email and verify before logging in.",
+  "success"
+);
+
     } catch (error) {
-      setAuthMessage(error.message || "Unable to create account.");
-      showToast(error.message || "Unable to create account.", "error");
+   const friendlyMessage = getFriendlyFirebaseError(error, "signup");
+setAuthMessage(friendlyMessage);
+showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
     }
@@ -281,11 +337,28 @@ export default function MpesaDemoLanding() {
         email,
         password,
       );
-      await claimSessionLock(userCredential.user);
+      
+      if (!userCredential.user.emailVerified) {
+  await signOut(auth);
+
+  showToast(
+    "Please verify your email address before logging in.",
+    "error"
+  );
+  return;
+}
+      if (!userCredential.user.emailVerified) {
+  await signOut(auth);
+  showToast("Please verify your email first.", "error");
+  return;
+}
+
+await claimSessionLock(userCredential.user);
       setAuthMessage("");
       showToast("Logged in successfully.", "success");
     } catch (error) {
-      showToast(error.message || "Unable to log in.", "error");
+      const friendlyMessage = getFriendlyFirebaseError(error, "login");
+showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
     }
@@ -375,11 +448,14 @@ export default function MpesaDemoLanding() {
       await signOut(auth);
       setTransactions([]);
       setHistoryError("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
       setAuthMessage("");
       showToast("Logged out successfully.", "success");
     } catch (error) {
-      setHistoryError(error.message || "Unable to sign out.");
-      showToast(error.message || "Unable to sign out.", "error");
+      showToast("Unable to Sign out right now. Please try again.", "error");
     } finally {
       setAuthLoading(false);
     }
@@ -660,10 +736,10 @@ export default function MpesaDemoLanding() {
                 {authLoading ? (
                   <span className="inline-flex items-center gap-2">
                     <Spinner />
-                    Signing out...
+                    Log out
                   </span>
                 ) : (
-                  "Sign out"
+                  "Log out"
                 )}
               </button>
             </>
@@ -675,8 +751,11 @@ export default function MpesaDemoLanding() {
                   disabled={authLoading}
                   onClick={() => {
                     setAuthMode("login");
-                    setAuthMessage("");
+                    setEmail("");
+                    setPassword("");
                     setConfirmPassword("");
+                    setShowPassword(false);
+                    setAuthMessage("");
                   }}
                   className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "login"
@@ -691,8 +770,11 @@ export default function MpesaDemoLanding() {
                   disabled={authLoading}
                   onClick={() => {
                     setAuthMode("signup");
-                    setAuthMessage("");
+                    setEmail("");
+                    setPassword("");
                     setConfirmPassword("");
+                    setShowPassword(false);
+                    setAuthMessage("");
                   }}
                   className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "signup"
