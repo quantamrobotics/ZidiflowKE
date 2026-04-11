@@ -42,6 +42,24 @@ const db = getFirestore(firebaseApp);
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
+const emptyMpesaSettings = {
+  businessName: "",
+  shortcode: "",
+  consumerKey: "",
+  consumerSecret: "",
+  passkey: "",
+  defaultAccountReference: "",
+  defaultTransactionDesc: "",
+  environment: "production",
+};
+const emptyMpesaSettingsMeta = {
+  configured: false,
+  hasConsumerSecret: false,
+  hasPasskey: false,
+  lastTestStatus: "idle",
+  lastTestMessage: "",
+  lastTestedAt: "",
+};
 
 const generateSessionId = () => {
   return Math.random().toString(36).substring(2) + Date.now();
@@ -60,6 +78,21 @@ function formatPhoneDisplay(phone) {
 function formatAmount(amount) {
   if (amount === null || amount === undefined || amount === "") return "—";
   return new Intl.NumberFormat("en-KE").format(Number(amount));
+}
+
+function formatDateTimeLabel(value) {
+  if (!value) return "Never tested";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
 function statusClasses(status) {
@@ -144,6 +177,14 @@ export default function MpesaDemoLanding() {
   const [authMessage, setAuthMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [mpesaSettings, setMpesaSettings] = useState(emptyMpesaSettings);
+  const [mpesaSettingsMeta, setMpesaSettingsMeta] = useState(
+    emptyMpesaSettingsMeta,
+  );
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsTesting, setSettingsTesting] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState("");
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -233,6 +274,220 @@ export default function MpesaDemoLanding() {
     authMode === "signup" &&
     confirmPassword.length > 0 &&
     password !== confirmPassword;
+  const hasSavedSecrets =
+    mpesaSettingsMeta.hasConsumerSecret && mpesaSettingsMeta.hasPasskey;
+  const hasPaymentConfig = mpesaSettingsMeta.configured;
+
+  const hasAnyMpesaInput = Object.values(mpesaSettings).some((value) =>
+    String(value || "").trim(),
+  );
+
+  const updateMpesaField = (field, value) => {
+    setMpesaSettings((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const getMpesaPayload = () => ({
+    businessName: mpesaSettings.businessName.trim(),
+    shortcode: mpesaSettings.shortcode.trim(),
+    consumerKey: mpesaSettings.consumerKey.trim(),
+    consumerSecret: mpesaSettings.consumerSecret.trim(),
+    passkey: mpesaSettings.passkey.trim(),
+    defaultAccountReference: mpesaSettings.defaultAccountReference.trim(),
+    defaultTransactionDesc: mpesaSettings.defaultTransactionDesc.trim(),
+    environment: mpesaSettings.environment,
+  });
+
+  const validateMpesaPayload = ({ allowStoredSecrets = false } = {}) => {
+    const payload = getMpesaPayload();
+
+    if (!payload.businessName) {
+      return "Business name is required.";
+    }
+
+    if (!payload.shortcode) {
+      return "Shortcode is required.";
+    }
+
+    if (!payload.consumerKey) {
+      return "Consumer Key is required.";
+    }
+
+    if (!payload.consumerSecret && !(allowStoredSecrets && hasSavedSecrets)) {
+      return "Consumer Secret is required.";
+    }
+
+    if (!payload.passkey && !(allowStoredSecrets && hasSavedSecrets)) {
+      return "Passkey is required.";
+    }
+
+    return "";
+  };
+
+  const createAuthorizedHeaders = async (currentUser = auth.currentUser) => {
+    if (!currentUser) {
+      throw new Error("You must be logged in to manage payment settings.");
+    }
+
+    const token = await currentUser.getIdToken();
+
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  };
+
+  const applyLoadedMpesaSettings = (settings) => {
+    if (!settings) return;
+
+    setMpesaSettings((current) => ({
+      ...current,
+      businessName: settings.businessName || "",
+      shortcode: settings.shortcode || "",
+      consumerKey: settings.consumerKey || "",
+      consumerSecret: "",
+      passkey: "",
+      defaultAccountReference: settings.defaultAccountReference || "",
+      defaultTransactionDesc: settings.defaultTransactionDesc || "",
+      environment: settings.environment || "production",
+    }));
+    setMpesaSettingsMeta({
+      configured: Boolean(settings.configured),
+      hasConsumerSecret: Boolean(settings.hasConsumerSecret),
+      hasPasskey: Boolean(settings.hasPasskey),
+      lastTestStatus: settings.lastTestStatus || "idle",
+      lastTestMessage: settings.lastTestMessage || "",
+      lastTestedAt: settings.lastTestedAt || "",
+    });
+  };
+
+  const loadMpesaSettings = async (currentUser = auth.currentUser) => {
+    if (!currentUser) return;
+
+    try {
+      setSettingsLoading(true);
+      const headers = await createAuthorizedHeaders(currentUser);
+      const response = await fetch(`${backendBaseUrl}/settings/mpesa`, {
+        headers,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to load payment settings.");
+      }
+
+      applyLoadedMpesaSettings(data.settings);
+      setSettingsMessage("");
+    } catch (error) {
+      setSettingsMessage(error.message || "Unable to load payment settings.");
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const saveMpesaSettings = async (
+    currentUser = auth.currentUser,
+    { showSuccessToast: shouldShowSuccessToast = true } = {},
+  ) => {
+    const validationError = validateMpesaPayload({
+      allowStoredSecrets: currentUser?.uid === user?.uid,
+    });
+
+    if (validationError) {
+      throw new Error(validationError);
+    }
+
+    const headers = await createAuthorizedHeaders(currentUser);
+    const response = await fetch(`${backendBaseUrl}/settings/mpesa`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(getMpesaPayload()),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.details || data?.error || "Unable to save payment settings.",
+      );
+    }
+
+    applyLoadedMpesaSettings(data.settings);
+    setSettingsMessage(data.message || "Payment settings saved.");
+
+    if (shouldShowSuccessToast) {
+      showToast("M-Pesa settings saved successfully.", "success");
+    }
+
+    return data;
+  };
+
+  const testMpesaSettings = async (
+    currentUser = auth.currentUser,
+    { showSuccessToast: shouldShowSuccessToast = true } = {},
+  ) => {
+    const validationError = validateMpesaPayload({
+      allowStoredSecrets: currentUser?.uid === user?.uid,
+    });
+
+    if (validationError) {
+      throw new Error(validationError);
+    }
+
+    const headers = await createAuthorizedHeaders(currentUser);
+    const response = await fetch(`${backendBaseUrl}/settings/mpesa/test`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(getMpesaPayload()),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.details || data?.error || "Unable to test payment settings.",
+      );
+    }
+
+    await loadMpesaSettings(currentUser);
+    setSettingsMessage(data.message || "Connection successful.");
+
+    if (shouldShowSuccessToast) {
+      showToast(data.message || "M-Pesa connection successful.", "success");
+    }
+
+    return data;
+  };
+
+  const handleSaveSettings = async () => {
+    try {
+      setSettingsSaving(true);
+      setSettingsMessage("");
+      await saveMpesaSettings(auth.currentUser);
+    } catch (error) {
+      const messageText =
+        error.message || "Unable to save payment settings right now.";
+      setSettingsMessage(messageText);
+      showToast(messageText, "error");
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const handleTestSettings = async () => {
+    try {
+      setSettingsTesting(true);
+      setSettingsMessage("");
+      await testMpesaSettings(auth.currentUser);
+    } catch (error) {
+      const messageText =
+        error.message || "Unable to test payment settings right now.";
+      setSettingsMessage(messageText);
+      showToast(messageText, "error");
+    } finally {
+      setSettingsTesting(false);
+    }
+  };
 
   const handleSignUp = async (e) => {
     e.preventDefault();
@@ -247,6 +502,15 @@ export default function MpesaDemoLanding() {
       return;
     }
 
+    if (hasAnyMpesaInput) {
+      const paymentValidationError = validateMpesaPayload();
+
+      if (paymentValidationError) {
+        showToast(paymentValidationError, "error");
+        return;
+      }
+    }
+
     try {
       setAuthLoading(true);
 
@@ -255,6 +519,25 @@ export default function MpesaDemoLanding() {
         email,
         password,
       );
+
+      let paymentSetupMessage = "";
+
+      if (hasAnyMpesaInput) {
+        try {
+          await saveMpesaSettings(userCredential.user, {
+            showSuccessToast: false,
+          });
+          const testResult = await testMpesaSettings(userCredential.user, {
+            showSuccessToast: false,
+          });
+          paymentSetupMessage = testResult.message;
+        } catch (paymentError) {
+          paymentSetupMessage = `Account created, but payment connection needs review: ${
+            paymentError.message || "connection test failed"
+          }`;
+        }
+      }
+
       await sendEmailVerification(userCredential.user);
 
       await signOut(auth);
@@ -264,14 +547,20 @@ export default function MpesaDemoLanding() {
       setPassword("");
       setConfirmPassword("");
       setShowPassword(false);
-      setAuthMessage("");
+      setAuthMessage(
+        paymentSetupMessage
+          ? `Verify your email, then log in to continue. ${paymentSetupMessage}`
+          : "",
+      );
 
       showToast(
         "Account created. Please check your email and verify before logging in.",
         "success",
       );
     } catch (error) {
-      const friendlyMessage = getFriendlyFirebaseError(error, "signup");
+      const friendlyMessage = error?.code
+        ? getFriendlyFirebaseError(error, "signup")
+        : error.message || "Unable to Create account right now. Please try again.";
       setAuthMessage(friendlyMessage);
       showToast(friendlyMessage, "error");
     } finally {
@@ -344,6 +633,7 @@ export default function MpesaDemoLanding() {
       }
 
       await claimSessionLock(userCredential.user);
+      await loadMpesaSettings(userCredential.user);
       setAuthMessage("");
       showToast("Logged in successfully.", "success");
     } catch (error) {
@@ -362,6 +652,9 @@ export default function MpesaDemoLanding() {
 
       if (!currentUser) {
         sessionMismatchHandledRef.current = false;
+        setMpesaSettings(emptyMpesaSettings);
+        setMpesaSettingsMeta(emptyMpesaSettingsMeta);
+        setSettingsMessage("");
       }
     });
 
@@ -455,20 +748,20 @@ export default function MpesaDemoLanding() {
     if (!authReady) return undefined;
 
     if (!user?.uid) {
-  setTransactions([]);
-  setHistoryLoading(false);
-  return undefined;
-}
+      setTransactions([]);
+      setHistoryLoading(false);
+      return undefined;
+    }
 
     setHistoryLoading(true);
 
     const transactionsQuery = query(
-  collection(db, "transactions"),
-  where("uid", "==", user.uid),
-  orderBy("date", "desc"),
-  orderBy("time", "desc"),
-  limit(50),
-);
+      collection(db, "transactions"),
+      where("uid", "==", user.uid),
+      orderBy("date", "desc"),
+      orderBy("time", "desc"),
+      limit(50),
+    );
 
     const unsubscribe = onSnapshot(
       transactionsQuery,
@@ -489,6 +782,48 @@ export default function MpesaDemoLanding() {
     );
 
     return () => unsubscribe();
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady || !user?.uid) return;
+
+    let cancelled = false;
+
+    const syncSettings = async () => {
+      try {
+        setSettingsLoading(true);
+        const headers = await createAuthorizedHeaders(user);
+        const response = await fetch(`${backendBaseUrl}/settings/mpesa`, {
+          headers,
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data?.error || "Unable to load payment settings.");
+        }
+
+        if (!cancelled) {
+          applyLoadedMpesaSettings(data.settings);
+          setSettingsMessage("");
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSettingsMessage(
+            error.message || "Unable to load payment settings.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSettingsLoading(false);
+        }
+      }
+    };
+
+    syncSettings();
+
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, user]);
 
   useEffect(() => {
@@ -578,15 +913,22 @@ export default function MpesaDemoLanding() {
         return;
       }
 
+      if (!hasPaymentConfig) {
+        setMessageType("error");
+        setMessage(
+          "Complete your M-Pesa settings first, then test the connection before requesting payment.",
+        );
+        return;
+      }
+
+      const headers = await createAuthorizedHeaders(user);
+
       const response = await fetch(`${backendBaseUrl}/stkpush`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify({
           phone,
           amount: Number(amount),
-          uid: user.uid,
         }),
       });
 
@@ -610,6 +952,7 @@ export default function MpesaDemoLanding() {
         try {
           const statusResponse = await fetch(
             `${backendBaseUrl}/status/${checkoutRequestID}`,
+            { headers },
           );
 
           const statusData = await statusResponse.json();
@@ -939,6 +1282,140 @@ export default function MpesaDemoLanding() {
                   </p>
                 )}
 
+                {authMode === "signup" && (
+                  <div className="space-y-4 rounded-[1.6rem] border border-white/15 bg-black/20 p-4 backdrop-blur-xl">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
+                          Live Payments Setup
+                        </p>
+                        <h3 className="mt-1 text-base font-semibold text-white">
+                          Configure M-Pesa during sign up
+                        </h3>
+                      </div>
+                      <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-white/60">
+                        Optional
+                      </span>
+                    </div>
+
+                    <p className="text-sm leading-6 text-white/70">
+                      Add your Daraja production credentials now, or leave this
+                      blank and finish it later in Settings after you log in.
+                    </p>
+
+                    <input
+                      type="text"
+                      value={mpesaSettings.businessName}
+                      onChange={(e) =>
+                        updateMpesaField("businessName", e.target.value)
+                      }
+                      placeholder="Business name"
+                      disabled={authLoading}
+                      className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                    />
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <select
+                        value={mpesaSettings.environment}
+                        onChange={(e) =>
+                          updateMpesaField("environment", e.target.value)
+                        }
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
+                      >
+                        <option value="production" className="bg-slate-950">
+                          Production (Live)
+                        </option>
+                        <option value="sandbox" className="bg-slate-950">
+                          Sandbox (Test)
+                        </option>
+                      </select>
+
+                      <input
+                        type="text"
+                        value={mpesaSettings.shortcode}
+                        onChange={(e) =>
+                          updateMpesaField("shortcode", e.target.value)
+                        }
+                        placeholder="PayBill / Till shortcode"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+                    </div>
+
+                    <input
+                      type="text"
+                      value={mpesaSettings.consumerKey}
+                      onChange={(e) =>
+                        updateMpesaField("consumerKey", e.target.value)
+                      }
+                      placeholder="Consumer Key"
+                      disabled={authLoading}
+                      className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                    />
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input
+                        type="password"
+                        value={mpesaSettings.consumerSecret}
+                        onChange={(e) =>
+                          updateMpesaField("consumerSecret", e.target.value)
+                        }
+                        placeholder="Consumer Secret"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+
+                      <input
+                        type="password"
+                        value={mpesaSettings.passkey}
+                        onChange={(e) =>
+                          updateMpesaField("passkey", e.target.value)
+                        }
+                        placeholder="LNM Passkey"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={mpesaSettings.defaultAccountReference}
+                        onChange={(e) =>
+                          updateMpesaField(
+                            "defaultAccountReference",
+                            e.target.value,
+                          )
+                        }
+                        placeholder="Default account reference"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+
+                      <input
+                        type="text"
+                        value={mpesaSettings.defaultTransactionDesc}
+                        onChange={(e) =>
+                          updateMpesaField(
+                            "defaultTransactionDesc",
+                            e.target.value,
+                          )
+                        }
+                        placeholder="Default transaction description"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+                    </div>
+
+                    <p className="text-xs leading-5 text-white/55">
+                      Find these keys in the Daraja portal after creating a Lipa
+                      Na M-Pesa app. Secrets stay on the server and are stored
+                      encrypted.
+                    </p>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={authLoading}
@@ -969,6 +1446,264 @@ export default function MpesaDemoLanding() {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
+          <section className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
+            <div className="mb-8 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-emerald-200">Settings</p>
+                <h2 className="mt-1 text-2xl font-semibold text-white">
+                  Live Payments Configuration
+                </h2>
+              </div>
+              <div
+                className={`rounded-2xl border px-3 py-2 text-xs font-medium ${
+                  hasPaymentConfig
+                    ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
+                    : "border-amber-300/20 bg-amber-400/10 text-amber-100"
+                }`}
+              >
+                {hasPaymentConfig ? "Configured" : "Needs setup"}
+              </div>
+            </div>
+
+            {user ? (
+              <div className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                      Last Connection Test
+                    </p>
+                    <p className="mt-2 text-sm text-white/85">
+                      {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}
+                    </p>
+                    <p
+                      className={`mt-2 text-sm ${
+                        mpesaSettingsMeta.lastTestStatus === "success"
+                          ? "text-emerald-300"
+                          : mpesaSettingsMeta.lastTestStatus === "error"
+                            ? "text-red-300"
+                            : "text-white/55"
+                      }`}
+                    >
+                      {mpesaSettingsMeta.lastTestMessage ||
+                        "Run a connection test after saving your credentials."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                      Security
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-white/80">
+                      Consumer Secret and Passkey are masked in the UI and stored
+                      encrypted on the server.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Business Name
+                    </label>
+                    <input
+                      type="text"
+                      value={mpesaSettings.businessName}
+                      onChange={(e) =>
+                        updateMpesaField("businessName", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder="ZidiFlowKE Limited"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Environment
+                    </label>
+                    <select
+                      value={mpesaSettings.environment}
+                      onChange={(e) =>
+                        updateMpesaField("environment", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    >
+                      <option value="production" className="bg-slate-950">
+                        Production (Live)
+                      </option>
+                      <option value="sandbox" className="bg-slate-950">
+                        Sandbox (Test)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Shortcode
+                    </label>
+                    <input
+                      type="text"
+                      value={mpesaSettings.shortcode}
+                      onChange={(e) =>
+                        updateMpesaField("shortcode", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder="174379"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Consumer Key
+                    </label>
+                    <input
+                      type="text"
+                      value={mpesaSettings.consumerKey}
+                      onChange={(e) =>
+                        updateMpesaField("consumerKey", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder="Consumer Key"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Consumer Secret
+                    </label>
+                    <input
+                      type="password"
+                      value={mpesaSettings.consumerSecret}
+                      onChange={(e) =>
+                        updateMpesaField("consumerSecret", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder={
+                        mpesaSettingsMeta.hasConsumerSecret
+                          ? "Saved securely. Enter only to replace."
+                          : "Consumer Secret"
+                      }
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      LNM Passkey
+                    </label>
+                    <input
+                      type="password"
+                      value={mpesaSettings.passkey}
+                      onChange={(e) =>
+                        updateMpesaField("passkey", e.target.value)
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder={
+                        mpesaSettingsMeta.hasPasskey
+                          ? "Saved securely. Enter only to replace."
+                          : "LNM Passkey"
+                      }
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Default Account Reference
+                    </label>
+                    <input
+                      type="text"
+                      value={mpesaSettings.defaultAccountReference}
+                      onChange={(e) =>
+                        updateMpesaField(
+                          "defaultAccountReference",
+                          e.target.value,
+                        )
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder="Invoice / Business reference"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-white/85">
+                      Default Transaction Description
+                    </label>
+                    <input
+                      type="text"
+                      value={mpesaSettings.defaultTransactionDesc}
+                      onChange={(e) =>
+                        updateMpesaField(
+                          "defaultTransactionDesc",
+                          e.target.value,
+                        )
+                      }
+                      disabled={settingsLoading || settingsSaving || settingsTesting}
+                      placeholder="Customer payment"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
+                  Create your app in the Daraja portal, choose Lipa Na M-Pesa,
+                  then paste the credentials here. Use production for live
+                  money, or sandbox while testing your flow.
+                </div>
+
+                {settingsMessage && (
+                  <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+                    {settingsMessage}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleSaveSettings}
+                    disabled={settingsLoading || settingsSaving || settingsTesting}
+                    className="flex-1 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {settingsSaving ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner />
+                        Saving...
+                      </span>
+                    ) : (
+                      "Save Settings"
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTestSettings}
+                    disabled={settingsLoading || settingsSaving || settingsTesting}
+                    className="flex-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {settingsTesting ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner />
+                        Testing...
+                      </span>
+                    ) : (
+                      "Test Connection"
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
+                Sign up or log in to save your own PayBill or till credentials,
+                validate them with Daraja, and use them for live payment
+                requests.
+              </div>
+            )}
+          </section>
+
           <section className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
             <div className="mb-8 flex items-start justify-between gap-4">
               <div>
@@ -1013,7 +1748,7 @@ export default function MpesaDemoLanding() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !user || !hasPaymentConfig}
                 className="mt-3 flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {loading ? "Processing..." : "Request Payment"}
@@ -1021,6 +1756,12 @@ export default function MpesaDemoLanding() {
             </form>
 
             <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+              {!hasPaymentConfig && (
+                <p className="mb-3 text-sm leading-6 text-amber-200">
+                  Save and test your M-Pesa settings before sending the first
+                  payment prompt.
+                </p>
+              )}
               <p className="text-xs uppercase tracking-[0.2em] text-white/45">
                 Status
               </p>
@@ -1040,7 +1781,7 @@ export default function MpesaDemoLanding() {
 
           <section
             ref={historyRef}
-            className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6"
+            className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 lg:col-span-2"
           >
             <div className="mb-6 flex flex-col gap-3">
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">

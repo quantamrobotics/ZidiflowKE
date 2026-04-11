@@ -1,9 +1,9 @@
 /* eslint-disable no-unused-vars */
-/*disable ESLint for this file as it is a simple Express server and may not follow all best practices*/
 /* eslint-disable no-undef */
 
 require("dotenv").config();
 
+const crypto = require("crypto");
 const admin = require("firebase-admin");
 const express = require("express");
 const axios = require("axios");
@@ -20,8 +20,28 @@ admin.initializeApp({
 });
 
 const db = admin.firestore();
-
 const app = express();
+
+const mpesaSettingsCollection = db.collection("mpesaSettings");
+const callbackUrl = process.env.DARAJA_CALLBACK_URL;
+const encryptionSecret =
+    process.env.MPESA_SETTINGS_ENCRYPTION_KEY ||
+    process.env.SETTINGS_ENCRYPTION_KEY ||
+    "";
+
+const mpesaEndpoints = {
+    production: {
+        oauthUrl:
+            "https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials",
+        stkPushUrl: "https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest",
+    },
+    sandbox: {
+        oauthUrl:
+            "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials",
+        stkPushUrl:
+            "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest",
+    },
+};
 
 app.use(cors());
 app.use(express.json());
@@ -49,6 +69,195 @@ function getTimestamp() {
     const seconds = String(now.getSeconds()).padStart(2, "0");
 
     return `${year}${month}${day}${hours}${minutes}${seconds}`;
+}
+
+function getEncryptionKey() {
+    if (!encryptionSecret) {
+        throw new Error(
+            "Missing MPESA_SETTINGS_ENCRYPTION_KEY or SETTINGS_ENCRYPTION_KEY.",
+        );
+    }
+
+    return crypto.createHash("sha256").update(encryptionSecret).digest();
+}
+
+function encryptSecret(value) {
+    const iv = crypto.randomBytes(12);
+    const key = getEncryptionKey();
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const encrypted = Buffer.concat([
+        cipher.update(String(value), "utf8"),
+        cipher.final(),
+    ]);
+    const tag = cipher.getAuthTag();
+
+    return `${iv.toString("base64")}:${tag.toString("base64")}:${encrypted.toString(
+        "base64",
+    )}`;
+}
+
+function decryptSecret(payload) {
+    const [ivBase64, tagBase64, encryptedBase64] = String(payload || "").split(":");
+
+    if (!ivBase64 || !tagBase64 || !encryptedBase64) {
+        throw new Error("Encrypted credential format is invalid.");
+    }
+
+    const key = getEncryptionKey();
+    const decipher = crypto.createDecipheriv(
+        "aes-256-gcm",
+        key,
+        Buffer.from(ivBase64, "base64"),
+    );
+
+    decipher.setAuthTag(Buffer.from(tagBase64, "base64"));
+
+    const decrypted = Buffer.concat([
+        decipher.update(Buffer.from(encryptedBase64, "base64")),
+        decipher.final(),
+    ]);
+
+    return decrypted.toString("utf8");
+}
+
+function normalizeEnvironment(environment) {
+    return environment === "sandbox" ? "sandbox" : "production";
+}
+
+function sanitizeSettingsInput(payload = {}) {
+    return {
+        businessName: String(payload.businessName || "").trim(),
+        shortcode: String(payload.shortcode || "").trim(),
+        consumerKey: String(payload.consumerKey || "").trim(),
+        consumerSecret: String(payload.consumerSecret || "").trim(),
+        passkey: String(payload.passkey || "").trim(),
+        defaultAccountReference: String(
+            payload.defaultAccountReference || "",
+        ).trim(),
+        defaultTransactionDesc: String(
+            payload.defaultTransactionDesc || "",
+        ).trim(),
+        environment: normalizeEnvironment(payload.environment),
+    };
+}
+
+function validateSettingsInput(payload, options = {}) {
+    const {
+        requireSecrets = true,
+        allowStoredSecrets = false,
+        existingSettings = null,
+    } = options;
+
+    if (!payload.businessName) {
+        return "Business name is required.";
+    }
+
+    if (!payload.shortcode || !/^\d{5,10}$/.test(payload.shortcode)) {
+        return "Enter a valid PayBill or till shortcode.";
+    }
+
+    if (!payload.consumerKey) {
+        return "Consumer Key is required.";
+    }
+
+    const hasStoredSecret = allowStoredSecrets && existingSettings?.consumerSecretEncrypted;
+    const hasStoredPasskey = allowStoredSecrets && existingSettings?.passkeyEncrypted;
+
+    if (requireSecrets && !payload.consumerSecret && !hasStoredSecret) {
+        return "Consumer Secret is required.";
+    }
+
+    if (requireSecrets && !payload.passkey && !hasStoredPasskey) {
+        return "Passkey is required.";
+    }
+
+    return null;
+}
+
+function buildSettingsResponse(uid, data = {}) {
+    return {
+        uid,
+        configured: Boolean(
+            data.shortcode &&
+                data.consumerKey &&
+                data.consumerSecretEncrypted &&
+                data.passkeyEncrypted,
+        ),
+        businessName: data.businessName || "",
+        shortcode: data.shortcode || "",
+        consumerKey: data.consumerKey || "",
+        environment: normalizeEnvironment(data.environment),
+        defaultAccountReference: data.defaultAccountReference || "",
+        defaultTransactionDesc: data.defaultTransactionDesc || "",
+        hasConsumerSecret: Boolean(data.consumerSecretEncrypted),
+        hasPasskey: Boolean(data.passkeyEncrypted),
+        lastTestStatus: data.lastTestStatus || "idle",
+        lastTestMessage: data.lastTestMessage || "",
+        lastTestedAt: data.lastTestedAt || null,
+        updatedAt: data.updatedAt || null,
+    };
+}
+
+async function requireAuth(req, res, next) {
+    try {
+        const authHeader = req.headers.authorization || "";
+        const token = authHeader.startsWith("Bearer ")
+            ? authHeader.slice("Bearer ".length)
+            : null;
+
+        if (!token) {
+            return res.status(401).json({ error: "Authentication is required." });
+        }
+
+        const decodedToken = await admin.auth().verifyIdToken(token);
+        req.user = decodedToken;
+        return next();
+    } catch (error) {
+        return res.status(401).json({
+            error: "Invalid or expired authentication token.",
+            details: error.message,
+        });
+    }
+}
+
+async function getMpesaAccessToken(settings) {
+    const endpoints = mpesaEndpoints[normalizeEnvironment(settings.environment)];
+    const auth = Buffer.from(
+        `${settings.consumerKey}:${settings.consumerSecret}`,
+    ).toString("base64");
+
+    const response = await axios.get(endpoints.oauthUrl, {
+        headers: {
+            Authorization: `Basic ${auth}`,
+        },
+    });
+
+    return response.data.access_token;
+}
+
+async function getStoredMpesaConfiguration(uid) {
+    const doc = await mpesaSettingsCollection.doc(uid).get();
+
+    if (!doc.exists) {
+        throw new Error("Please complete your M-Pesa settings first.");
+    }
+
+    const data = doc.data();
+
+    return {
+        docRef: mpesaSettingsCollection.doc(uid),
+        raw: data,
+        resolved: {
+            businessName: data.businessName,
+            shortcode: data.shortcode,
+            consumerKey: data.consumerKey,
+            consumerSecret: decryptSecret(data.consumerSecretEncrypted),
+            passkey: decryptSecret(data.passkeyEncrypted),
+            defaultAccountReference: data.defaultAccountReference || "",
+            defaultTransactionDesc: data.defaultTransactionDesc || "",
+            environment: normalizeEnvironment(data.environment),
+        },
+    };
 }
 
 app.get("/", (req, res) => {
@@ -135,13 +344,172 @@ app.post("/auth/check-session", async (req, res) => {
     }
 });
 
-app.post("/stkpush", async (req, res) => {
+app.get("/settings/mpesa", requireAuth, async (req, res) => {
     try {
-        const { phone, amount, uid } = req.body;
+        const doc = await mpesaSettingsCollection.doc(req.user.uid).get();
 
-        if (!phone || !amount || !uid) {
+        if (!doc.exists) {
+            return res.status(200).json({
+                settings: buildSettingsResponse(req.user.uid),
+            });
+        }
+
+        return res.status(200).json({
+            settings: buildSettingsResponse(req.user.uid, doc.data()),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to load M-Pesa settings.",
+            details: error.message,
+        });
+    }
+});
+
+app.post("/settings/mpesa", requireAuth, async (req, res) => {
+    try {
+        const payload = sanitizeSettingsInput(req.body);
+        const docRef = mpesaSettingsCollection.doc(req.user.uid);
+        const existingSnap = await docRef.get();
+        const existingSettings = existingSnap.exists ? existingSnap.data() : null;
+
+        const validationError = validateSettingsInput(payload, {
+            requireSecrets: true,
+            allowStoredSecrets: true,
+            existingSettings,
+        });
+
+        if (validationError) {
+            return res.status(400).json({ error: validationError });
+        }
+
+        const updatePayload = {
+            businessName: payload.businessName,
+            shortcode: payload.shortcode,
+            consumerKey: payload.consumerKey,
+            environment: payload.environment,
+            defaultAccountReference:
+                payload.defaultAccountReference || payload.businessName,
+            defaultTransactionDesc:
+                payload.defaultTransactionDesc || "Customer payment",
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastTestStatus: existingSettings?.lastTestStatus || "idle",
+            lastTestMessage: existingSettings?.lastTestMessage || "",
+            lastTestedAt: existingSettings?.lastTestedAt || null,
+        };
+
+        if (!existingSnap.exists) {
+            updatePayload.createdAt = admin.firestore.FieldValue.serverTimestamp();
+        }
+
+        if (payload.consumerSecret) {
+            updatePayload.consumerSecretEncrypted = encryptSecret(
+                payload.consumerSecret,
+            );
+        }
+
+        if (payload.passkey) {
+            updatePayload.passkeyEncrypted = encryptSecret(payload.passkey);
+        }
+
+        await docRef.set(updatePayload, { merge: true });
+
+        const savedSnap = await docRef.get();
+
+        return res.status(200).json({
+            message: "M-Pesa settings saved successfully.",
+            settings: buildSettingsResponse(req.user.uid, savedSnap.data()),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to save M-Pesa settings.",
+            details: error.message,
+        });
+    }
+});
+
+app.post("/settings/mpesa/test", requireAuth, async (req, res) => {
+    const docRef = mpesaSettingsCollection.doc(req.user.uid);
+
+    try {
+        const payload = sanitizeSettingsInput(req.body);
+        const existingSnap = await docRef.get();
+        const existingSettings = existingSnap.exists ? existingSnap.data() : null;
+
+        const validationError = validateSettingsInput(payload, {
+            requireSecrets: true,
+            allowStoredSecrets: true,
+            existingSettings,
+        });
+
+        if (validationError) {
+            return res.status(400).json({ error: validationError });
+        }
+
+        const resolvedSettings = {
+            businessName: payload.businessName,
+            shortcode: payload.shortcode,
+            consumerKey: payload.consumerKey,
+            consumerSecret:
+                payload.consumerSecret ||
+                decryptSecret(existingSettings.consumerSecretEncrypted),
+            passkey:
+                payload.passkey || decryptSecret(existingSettings.passkeyEncrypted),
+            environment: payload.environment,
+        };
+
+        await getMpesaAccessToken(resolvedSettings);
+
+        await docRef.set(
+            {
+                lastTestStatus: "success",
+                lastTestMessage: `Connection successful in ${resolvedSettings.environment} mode.`,
+                lastTestedAt: new Date().toISOString(),
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+        );
+
+        return res.status(200).json({
+            message: `Connection successful in ${resolvedSettings.environment} mode.`,
+        });
+    } catch (error) {
+        const message =
+            error.response?.data?.errorMessage ||
+            error.response?.data?.error_description ||
+            error.response?.data?.errorMessage ||
+            error.message ||
+            "Unable to validate credentials.";
+
+        await docRef.set(
+            {
+                lastTestStatus: "error",
+                lastTestMessage: message,
+                lastTestedAt: new Date().toISOString(),
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+        );
+
+        return res.status(400).json({
+            error: "Failed to test M-Pesa settings.",
+            details: message,
+        });
+    }
+});
+
+app.post("/stkpush", requireAuth, async (req, res) => {
+    try {
+        const { phone, amount } = req.body;
+
+        if (!phone || !amount) {
             return res.status(400).json({
-                error: "Phone, amount, and uid are required."
+                error: "Phone number and amount are required.",
+            });
+        }
+
+        if (!callbackUrl) {
+            return res.status(500).json({
+                error: "Missing DARAJA_CALLBACK_URL in server environment.",
             });
         }
 
@@ -153,75 +521,69 @@ app.post("/stkpush", async (req, res) => {
         }
 
         if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-            return res.status(400).json({ error: "Amount must be greater than 0." });
+            return res.status(400).json({
+                error: "Amount must be greater than 0.",
+            });
         }
 
-        const consumerKey = process.env.DARAJA_CONSUMER_KEY;
-        const consumerSecret = process.env.DARAJA_CONSUMER_SECRET;
-        const shortcode = process.env.DARAJA_SHORTCODE;
-        const passkey = process.env.DARAJA_PASSKEY;
-        const callbackUrl = process.env.DARAJA_CALLBACK_URL;
-
-        if (!consumerKey || !consumerSecret || !shortcode || !passkey || !callbackUrl) {
-            return res.status(500).json({ error: "Missing environment variables." });
-        }
-
-        const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64");
-
-        const tokenResponse = await axios.get(
-            "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials",
-            {
-                headers: {
-                    Authorization: `Basic ${auth}`,
-                },
-            }
-        );
-
-        const accessToken = tokenResponse.data.access_token;
-
+        const { resolved } = await getStoredMpesaConfiguration(req.user.uid);
+        const accessToken = await getMpesaAccessToken(resolved);
         const timestamp = getTimestamp();
-        const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64");
+        const password = Buffer.from(
+            `${resolved.shortcode}${resolved.passkey}${timestamp}`,
+        ).toString("base64");
+        const endpoints = mpesaEndpoints[normalizeEnvironment(resolved.environment)];
 
         const stkPayload = {
-            BusinessShortCode: shortcode,
+            BusinessShortCode: resolved.shortcode,
             Password: password,
             Timestamp: timestamp,
             TransactionType: "CustomerPayBillOnline",
             Amount: parsedAmount,
             PartyA: formattedPhone,
-            PartyB: shortcode,
+            PartyB: resolved.shortcode,
             PhoneNumber: formattedPhone,
             CallBackURL: callbackUrl,
-            AccountReference: "ZidiFlowKE",
-            TransactionDesc: "Demo STK Push",
+            AccountReference:
+                resolved.defaultAccountReference ||
+                resolved.businessName ||
+                "ZidiFlowKE",
+            TransactionDesc:
+                resolved.defaultTransactionDesc || "Customer payment",
         };
 
-        const stkResponse = await axios.post(
-            "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest",
-            stkPayload,
-            {
-                headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                },
-            }
-        );
+        const stkResponse = await axios.post(endpoints.stkPushUrl, stkPayload, {
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+        });
+
         const checkoutRequestID = stkResponse.data.CheckoutRequestID;
-        const merchantRequestID = stkResponse.data.MerchantRequestID;
 
         await db.collection("transactions").doc(checkoutRequestID).set({
-            uid,
-            //   userEmail,
+            uid: req.user.uid,
             status: "Pending",
             amount: parsedAmount,
             phone: formattedPhone,
             mpesaCode: null,
             date: null,
             time: null,
+            environment: resolved.environment,
+            shortcode: resolved.shortcode,
+            businessName: resolved.businessName || "",
+            accountReference:
+                resolved.defaultAccountReference ||
+                resolved.businessName ||
+                "ZidiFlowKE",
+            transactionDesc:
+                resolved.defaultTransactionDesc || "Customer payment",
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 
         return res.status(200).json({
-            message: stkResponse.data.CustomerMessage || "STK push request submitted.",
-            checkoutRequestID: stkResponse.data.CheckoutRequestID,
+            message:
+                stkResponse.data.CustomerMessage || "STK push request submitted.",
+            checkoutRequestID,
             merchantRequestID: stkResponse.data.MerchantRequestID,
             responseCode: stkResponse.data.ResponseCode,
             responseDescription: stkResponse.data.ResponseDescription,
@@ -251,7 +613,7 @@ app.post("/callback", async (req, res) => {
         const resultCode = callback.ResultCode;
         const resultDesc = callback.ResultDesc;
 
-        let updateData = {
+        const updateData = {
             merchantRequestID,
             resultCode,
             resultDesc,
@@ -260,42 +622,59 @@ app.post("/callback", async (req, res) => {
 
         if (resultCode === 0) {
             const metadata = callback.CallbackMetadata?.Item || [];
+            const amount = metadata.find((item) => item.Name === "Amount")?.Value ?? null;
+            const mpesaCode =
+                metadata.find((item) => item.Name === "MpesaReceiptNumber")?.Value ??
+                null;
+            const phone =
+                metadata.find((item) => item.Name === "PhoneNumber")?.Value ?? null;
+            const transactionDate =
+                metadata.find((item) => item.Name === "TransactionDate")?.Value ??
+                null;
 
-            const amount = metadata.find(i => i.Name === "Amount")?.Value ?? null;
-            const mpesaCode = metadata.find(i => i.Name === "MpesaReceiptNumber")?.Value ?? null;
-            const phone = metadata.find(i => i.Name === "PhoneNumber")?.Value ?? null;
-            const transactionDate = metadata.find(i => i.Name === "TransactionDate")?.Value ?? null;
-
-            // Convert Safaricom timestamp → readable date/time
             let date = null;
             let time = null;
 
             if (transactionDate) {
-                const str = String(transactionDate);
-                date = `${str.substring(0, 4)}-${str.substring(4, 6)}-${str.substring(6, 8)}`;
-                time = `${str.substring(8, 10)}:${str.substring(10, 12)}:${str.substring(12, 14)}`;
+                const value = String(transactionDate);
+                date = `${value.substring(0, 4)}-${value.substring(4, 6)}-${value.substring(
+                    6,
+                    8,
+                )}`;
+                time = `${value.substring(8, 10)}:${value.substring(
+                    10,
+                    12,
+                )}:${value.substring(12, 14)}`;
             }
 
-            await db.collection("transactions").doc(checkoutRequestID).set({
-                status: "Complete",
-                amount,
-                phone,
-                mpesaCode,
-                date,
-                time,
-            }, { merge: true });
+            await db.collection("transactions").doc(checkoutRequestID).set(
+                {
+                    status: "Complete",
+                    amount,
+                    phone,
+                    mpesaCode,
+                    date,
+                    time,
+                },
+                { merge: true },
+            );
 
-            console.log("✅ PAYMENT SUCCESS");
+            console.log("PAYMENT SUCCESS");
+        } else {
+            await db.collection("transactions").doc(checkoutRequestID).set(
+                {
+                    status: "Cancelled",
+                },
+                { merge: true },
+            );
+
+            console.log("PAYMENT FAILED");
         }
-        else {
-            await db.collection("transactions").doc(checkoutRequestID).set({
-                status: "Cancelled",
-            }, { merge: true });
 
-            console.log("❌ PAYMENT FAILED");
-        }
-
-        await db.collection("transactions").doc(checkoutRequestID).set(updateData, { merge: true });
+        await db
+            .collection("transactions")
+            .doc(checkoutRequestID)
+            .set(updateData, { merge: true });
 
         return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     } catch (error) {
@@ -304,7 +683,7 @@ app.post("/callback", async (req, res) => {
     }
 });
 
-app.get("/status/:id", async (req, res) => {
+app.get("/status/:id", requireAuth, async (req, res) => {
     try {
         const doc = await db.collection("transactions").doc(req.params.id).get();
 
@@ -312,7 +691,13 @@ app.get("/status/:id", async (req, res) => {
             return res.status(404).json({ error: "Transaction not found." });
         }
 
-        return res.status(200).json(doc.data());
+        const transaction = doc.data();
+
+        if (transaction.uid !== req.user.uid) {
+            return res.status(403).json({ error: "You cannot access this transaction." });
+        }
+
+        return res.status(200).json(transaction);
     } catch (error) {
         return res.status(500).json({
             error: "Failed to fetch transaction status.",
