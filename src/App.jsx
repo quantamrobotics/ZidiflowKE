@@ -185,6 +185,7 @@ export default function MpesaDemoLanding() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsTesting, setSettingsTesting] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
+  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -655,6 +656,7 @@ export default function MpesaDemoLanding() {
         setMpesaSettings(emptyMpesaSettings);
         setMpesaSettingsMeta(emptyMpesaSettingsMeta);
         setSettingsMessage("");
+        setShowSettingsPanel(false);
       }
     });
 
@@ -1058,8 +1060,10 @@ export default function MpesaDemoLanding() {
         <div className="flex flex-col items-center justify-center gap-4 p-8">
           {user ? (
             <>
-              <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
-                {user.email}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
+                  {user.email}
+                </div>
               </div>
               <button
                 onClick={handleLogout}
@@ -1461,7 +1465,46 @@ export default function MpesaDemoLanding() {
                     : "border-amber-300/20 bg-amber-400/10 text-amber-100"
                 }`}
               >
-                {hasPaymentConfig ? "Configured" : "Needs setup"}
+                <div className="flex flex-col items-center gap-2">
+                  <span>{hasPaymentConfig ? "Configured" : "Needs setup"}</span>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsPanel((current) => !current)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15"
+                      title={
+                        showSettingsPanel
+                          ? "Hide payment settings"
+                          : "Open payment settings"
+                      }
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        className="shrink-0"
+                      >
+                        <path
+                          d="M10.3 2.8h3.4l.5 2.1a7.6 7.6 0 0 1 1.7.7l1.9-1.1 2.4 2.4-1.1 1.9c.3.6.5 1.1.7 1.7l2.1.5v3.4l-2.1.5a7.6 7.6 0 0 1-.7 1.7l1.1 1.9-2.4 2.4-1.9-1.1a7.6 7.6 0 0 1-1.7.7l-.5 2.1h-3.4l-.5-2.1a7.6 7.6 0 0 1-1.7-.7l-1.9 1.1-2.4-2.4 1.1-1.9a7.6 7.6 0 0 1-.7-1.7l-2.1-.5v-3.4l2.1-.5c.2-.6.4-1.1.7-1.7L3.9 6.9l2.4-2.4 1.9 1.1c.6-.3 1.1-.5 1.7-.7l.4-2.1Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                        />
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="3"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                        />
+                      </svg>
+                      {showSettingsPanel ? "Hide" : "Payment settings"}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1500,200 +1543,232 @@ export default function MpesaDemoLanding() {
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Business Name
-                    </label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.businessName}
-                      onChange={(e) =>
-                        updateMpesaField("businessName", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder="ZidiFlowKE Limited"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Environment
-                    </label>
-                    <select
-                      value={mpesaSettings.environment}
-                      onChange={(e) =>
-                        updateMpesaField("environment", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    >
-                      <option value="production" className="bg-slate-950">
-                        Production (Live)
-                      </option>
-                      <option value="sandbox" className="bg-slate-950">
-                        Sandbox (Test)
-                      </option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Shortcode
-                    </label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.shortcode}
-                      onChange={(e) =>
-                        updateMpesaField("shortcode", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder="174379"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Consumer Key
-                    </label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.consumerKey}
-                      onChange={(e) =>
-                        updateMpesaField("consumerKey", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder="Consumer Key"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Consumer Secret
-                    </label>
-                    <input
-                      type="password"
-                      value={mpesaSettings.consumerSecret}
-                      onChange={(e) =>
-                        updateMpesaField("consumerSecret", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder={
-                        mpesaSettingsMeta.hasConsumerSecret
-                          ? "Saved securely. Enter only to replace."
-                          : "Consumer Secret"
-                      }
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      LNM Passkey
-                    </label>
-                    <input
-                      type="password"
-                      value={mpesaSettings.passkey}
-                      onChange={(e) =>
-                        updateMpesaField("passkey", e.target.value)
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder={
-                        mpesaSettingsMeta.hasPasskey
-                          ? "Saved securely. Enter only to replace."
-                          : "LNM Passkey"
-                      }
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Default Account Reference
-                    </label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.defaultAccountReference}
-                      onChange={(e) =>
-                        updateMpesaField(
-                          "defaultAccountReference",
-                          e.target.value,
-                        )
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder="Invoice / Business reference"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-white/85">
-                      Default Transaction Description
-                    </label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.defaultTransactionDesc}
-                      onChange={(e) =>
-                        updateMpesaField(
-                          "defaultTransactionDesc",
-                          e.target.value,
-                        )
-                      }
-                      disabled={settingsLoading || settingsSaving || settingsTesting}
-                      placeholder="Customer payment"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                  Create your app in the Daraja portal, choose Lipa Na M-Pesa,
-                  then paste the credentials here. Use production for live
-                  money, or sandbox while testing your flow.
-                </div>
-
-                {settingsMessage && (
-                  <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
-                    {settingsMessage}
+                {!showSettingsPanel && (
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
+                    Settings are hidden to avoid accidental changes. Use the
+                    payment settings button above when you need to edit your
+                    Daraja configuration.
                   </div>
                 )}
 
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={handleSaveSettings}
-                    disabled={settingsLoading || settingsSaving || settingsTesting}
-                    className="flex-1 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {settingsSaving ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Spinner />
-                        Saving...
-                      </span>
-                    ) : (
-                      "Save Settings"
-                    )}
-                  </button>
+                {showSettingsPanel && (
+                  <>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Business Name
+                        </label>
+                        <input
+                          type="text"
+                          value={mpesaSettings.businessName}
+                          onChange={(e) =>
+                            updateMpesaField("businessName", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder="ZidiFlowKE Limited"
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={handleTestSettings}
-                    disabled={settingsLoading || settingsSaving || settingsTesting}
-                    className="flex-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {settingsTesting ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Spinner />
-                        Testing...
-                      </span>
-                    ) : (
-                      "Test Connection"
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Environment
+                        </label>
+                        <select
+                          value={mpesaSettings.environment}
+                          onChange={(e) =>
+                            updateMpesaField("environment", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        >
+                          <option value="production" className="bg-slate-950">
+                            Production (Live)
+                          </option>
+                          <option value="sandbox" className="bg-slate-950">
+                            Sandbox (Test)
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Shortcode
+                        </label>
+                        <input
+                          type="text"
+                          value={mpesaSettings.shortcode}
+                          onChange={(e) =>
+                            updateMpesaField("shortcode", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder="174379"
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Consumer Key
+                        </label>
+                        <input
+                          type="text"
+                          value={mpesaSettings.consumerKey}
+                          onChange={(e) =>
+                            updateMpesaField("consumerKey", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder="Consumer Key"
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Consumer Secret
+                        </label>
+                        <input
+                          type="password"
+                          value={mpesaSettings.consumerSecret}
+                          onChange={(e) =>
+                            updateMpesaField("consumerSecret", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder={
+                            mpesaSettingsMeta.hasConsumerSecret
+                              ? "Saved securely. Enter only to replace."
+                              : "Consumer Secret"
+                          }
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          LNM Passkey
+                        </label>
+                        <input
+                          type="password"
+                          value={mpesaSettings.passkey}
+                          onChange={(e) =>
+                            updateMpesaField("passkey", e.target.value)
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder={
+                            mpesaSettingsMeta.hasPasskey
+                              ? "Saved securely. Enter only to replace."
+                              : "LNM Passkey"
+                          }
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Default Account Reference
+                        </label>
+                        <input
+                          type="text"
+                          value={mpesaSettings.defaultAccountReference}
+                          onChange={(e) =>
+                            updateMpesaField(
+                              "defaultAccountReference",
+                              e.target.value,
+                            )
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder="Invoice / Business reference"
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-white/85">
+                          Default Transaction Description
+                        </label>
+                        <input
+                          type="text"
+                          value={mpesaSettings.defaultTransactionDesc}
+                          onChange={(e) =>
+                            updateMpesaField(
+                              "defaultTransactionDesc",
+                              e.target.value,
+                            )
+                          }
+                          disabled={
+                            settingsLoading || settingsSaving || settingsTesting
+                          }
+                          placeholder="Customer payment"
+                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
+                      Create your app in the Daraja portal, choose Lipa Na
+                      M-Pesa, then paste the credentials here. Use production
+                      for live money, or sandbox while testing your flow.
+                    </div>
+
+                    {settingsMessage && (
+                      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+                        {settingsMessage}
+                      </div>
                     )}
-                  </button>
-                </div>
+
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={handleSaveSettings}
+                        disabled={
+                          settingsLoading || settingsSaving || settingsTesting
+                        }
+                        className="flex-1 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                      >
+                        {settingsSaving ? (
+                          <span className="inline-flex items-center gap-2">
+                            <Spinner />
+                            Saving...
+                          </span>
+                        ) : (
+                          "Save Settings"
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleTestSettings}
+                        disabled={
+                          settingsLoading || settingsSaving || settingsTesting
+                        }
+                        className="flex-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                      >
+                        {settingsTesting ? (
+                          <span className="inline-flex items-center gap-2">
+                            <Spinner />
+                            Testing...
+                          </span>
+                        ) : (
+                          "Test Connection"
+                        )}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
