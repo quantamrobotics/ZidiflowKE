@@ -137,10 +137,12 @@ app.post("/auth/check-session", async (req, res) => {
 
 app.post("/stkpush", async (req, res) => {
     try {
-        const { phone, amount, userEmail } = req.body;
+        const { phone, amount, uid } = req.body;
 
-        if (!phone || !amount || !userEmail) {
-            return res.status(400).json({ error: "Phone, amount, and user email are required." });
+        if (!phone || !amount || !uid) {
+            return res.status(400).json({
+                error: "Phone, amount, and uid are required."
+            });
         }
 
         const formattedPhone = formatPhone(phone);
@@ -207,7 +209,8 @@ app.post("/stkpush", async (req, res) => {
         const merchantRequestID = stkResponse.data.MerchantRequestID;
 
         await db.collection("transactions").doc(checkoutRequestID).set({
-            userEmail,
+            uid,
+            //   userEmail,
             status: "Pending",
             amount: parsedAmount,
             phone: formattedPhone,

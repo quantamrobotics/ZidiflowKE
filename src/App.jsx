@@ -86,8 +86,7 @@ function getFriendlyFirebaseError(error, mode = "general") {
   const messages = {
     "auth/invalid-credential":
       "Invalid Email or Password, Please check and try again.",
-    "auth/invalid-email":
-      "Invalid Email address, Please check and try again.",
+    "auth/invalid-email": "Invalid Email address, Please check and try again.",
     "auth/user-not-found":
       "No account exists with that Email address. Please Sign Up first.",
     "auth/wrong-password":
@@ -96,10 +95,8 @@ function getFriendlyFirebaseError(error, mode = "general") {
       "Email already in use, Please Log in or Sign Up with a different Email address.",
     "auth/weak-password":
       "Password is too weak. Please use a stronger password.",
-    "auth/missing-password":
-      "Please enter your Password.",
-    "auth/missing-email":
-      "Please enter your Email address.",
+    "auth/missing-password": "Please enter your Password.",
+    "auth/missing-email": "Please enter your Email address.",
     "auth/too-many-requests":
       "Too many attempts. Please wait a moment and try again.",
     "auth/network-request-failed":
@@ -262,22 +259,21 @@ export default function MpesaDemoLanding() {
 
       await signOut(auth);
 
-setAuthMode("login");
-setEmail("");
-setPassword("");
-setConfirmPassword("");
-setShowPassword(false);
-setAuthMessage("");
+      setAuthMode("login");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+      setAuthMessage("");
 
-showToast(
-  "Account created. Please check your email and verify before logging in.",
-  "success"
-);
-
+      showToast(
+        "Account created. Please check your email and verify before logging in.",
+        "success",
+      );
     } catch (error) {
-   const friendlyMessage = getFriendlyFirebaseError(error, "signup");
-setAuthMessage(friendlyMessage);
-showToast(friendlyMessage, "error");
+      const friendlyMessage = getFriendlyFirebaseError(error, "signup");
+      setAuthMessage(friendlyMessage);
+      showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
     }
@@ -337,28 +333,22 @@ showToast(friendlyMessage, "error");
         email,
         password,
       );
-      
-      if (!userCredential.user.emailVerified) {
-  await signOut(auth);
 
-  showToast(
-    "Please verify your email address before logging in.",
-    "error"
-  );
-  return;
-}
       if (!userCredential.user.emailVerified) {
-  await signOut(auth);
-  showToast("Please verify your email first.", "error");
-  return;
-}
+        await signOut(auth);
+        showToast(
+          "Please verify your email address before logging in.",
+          "error",
+        );
+        return;
+      }
 
-await claimSessionLock(userCredential.user);
+      await claimSessionLock(userCredential.user);
       setAuthMessage("");
       showToast("Logged in successfully.", "success");
     } catch (error) {
       const friendlyMessage = getFriendlyFirebaseError(error, "login");
-showToast(friendlyMessage, "error");
+      showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
     }
@@ -464,21 +454,21 @@ showToast(friendlyMessage, "error");
   useEffect(() => {
     if (!authReady) return undefined;
 
-    if (!user?.email) {
-      setTransactions([]);
-      setHistoryLoading(false);
-      return undefined;
-    }
+    if (!user?.uid) {
+  setTransactions([]);
+  setHistoryLoading(false);
+  return undefined;
+}
 
     setHistoryLoading(true);
 
     const transactionsQuery = query(
-      collection(db, "transactions"),
-      where("userEmail", "==", user.email), // ✅ FILTER AT DB LEVEL
-      orderBy("date", "desc"),
-      orderBy("time", "desc"),
-      limit(50),
-    );
+  collection(db, "transactions"),
+  where("uid", "==", user.uid),
+  orderBy("date", "desc"),
+  orderBy("time", "desc"),
+  limit(50),
+);
 
     const unsubscribe = onSnapshot(
       transactionsQuery,
@@ -582,7 +572,7 @@ showToast(friendlyMessage, "error");
       setLoading(true);
       setMessage("Sending payment prompt...");
 
-      if (!user?.email) {
+      if (!user?.uid) {
         setMessageType("error");
         setMessage("You must be logged in to send a payment prompt.");
         return;
@@ -596,7 +586,7 @@ showToast(friendlyMessage, "error");
         body: JSON.stringify({
           phone,
           amount: Number(amount),
-          userEmail: user.email,
+          uid: user.uid,
         }),
       });
 
