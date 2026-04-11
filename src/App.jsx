@@ -1052,9 +1052,6 @@ export default function MpesaDemoLanding() {
             <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
               ZidiFLowKE
             </div>
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl md:text-4xl lg:text-5xl break-words">
-              Payment Requests for Small Businesses
-            </h1>
           </div>
         </header>
         <div className="flex flex-col items-center justify-center gap-4 p-8">
