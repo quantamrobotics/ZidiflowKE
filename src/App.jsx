@@ -155,7 +155,7 @@ export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("Ready to send payment prompt.");
+  const [message, setMessage] = useState("Ready.");
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -887,6 +887,8 @@ export default function MpesaDemoLanding() {
     return filtered;
   }, [transactions, selectedFilter, selectedDate]);
 
+  const isSettingsCollapsed = Boolean(user) && !showSettingsPanel;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     await unlockSuccessAudio();
@@ -917,9 +919,7 @@ export default function MpesaDemoLanding() {
 
       if (!hasPaymentConfig) {
         setMessageType("error");
-        setMessage(
-          "Complete your M-Pesa settings first, then test the connection before requesting payment.",
-        );
+        setMessage("Complete setup and test your connection first.");
         return;
       }
 
@@ -948,7 +948,7 @@ export default function MpesaDemoLanding() {
       const checkoutRequestID = data.checkoutRequestID;
 
       setMessageType("idle");
-      setMessage("Waiting for payment confirmation...");
+      setMessage("Waiting for confirmation...");
 
       pollingRef.current = setInterval(async () => {
         try {
@@ -967,7 +967,7 @@ export default function MpesaDemoLanding() {
 
           if (statusData.status === "Pending") {
             setMessageType("idle");
-            setMessage("Waiting for payment confirmation...");
+            setMessage("Waiting for confirmation...");
             return;
           }
 
@@ -1046,7 +1046,7 @@ export default function MpesaDemoLanding() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="w-full text-center lg:w-auto lg:text-left">
             <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
@@ -1054,11 +1054,11 @@ export default function MpesaDemoLanding() {
             </div>
           </div>
         </header>
-        <div className="flex flex-col items-center justify-center gap-4 p-8">
+        <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
           {user ? (
             <>
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/80 backdrop-blur-xl">
+                <div className="max-w-full break-all rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-center text-sm text-white/80 backdrop-blur-xl">
                   {user.email}
                 </div>
               </div>
@@ -1300,8 +1300,8 @@ export default function MpesaDemoLanding() {
                     </div>
 
                     <p className="text-sm leading-6 text-white/70">
-                      Add your Daraja production credentials now, or leave this
-                      blank and finish it later in Settings after you log in.
+                      Add your credentials now or finish this later in
+                      Settings.
                     </p>
 
                     <input
@@ -1410,8 +1410,7 @@ export default function MpesaDemoLanding() {
                     </div>
 
                     <p className="text-xs leading-5 text-white/55">
-                      Find these keys in the Daraja portal after creating a Lipa
-                      Na M-Pesa app. Secrets stay on the server and are stored
+                      Get these values from Daraja. Secrets are stored
                       encrypted.
                     </p>
                   </div>
@@ -1446,29 +1445,35 @@ export default function MpesaDemoLanding() {
           )}
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
-          <section className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
-            <div className="mb-8 flex items-start justify-between gap-4">
+        <div
+          className={`grid gap-6 lg:gap-8 ${
+            isSettingsCollapsed
+              ? "xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]"
+              : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+          }`}
+        >
+          <section className="min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
+            <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-medium text-emerald-200">Settings</p>
                 <h2 className="mt-1 text-2xl font-semibold text-white">
-                  Live Payments Configuration
+                  Payment setup
                 </h2>
               </div>
               <div
-                className={`rounded-2xl border px-3 py-2 text-xs font-medium ${
+                className={`w-full rounded-2xl border px-3 py-2 text-xs font-medium sm:w-auto ${
                   hasPaymentConfig
                     ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
                     : "border-amber-300/20 bg-amber-400/10 text-amber-100"
                 }`}
               >
-                <div className="flex flex-col items-center gap-2">
+                <div className="flex flex-col items-center gap-2 sm:items-end">
                   <span>{hasPaymentConfig ? "Configured" : "Needs setup"}</span>
                   {user && (
                     <button
                       type="button"
                       onClick={() => setShowSettingsPanel((current) => !current)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
                       title={
                         showSettingsPanel
                           ? "Hide payment settings"
@@ -1498,7 +1503,7 @@ export default function MpesaDemoLanding() {
                           strokeWidth="1.5"
                         />
                       </svg>
-                      {showSettingsPanel ? "Hide" : "Payment settings"}
+                      {showSettingsPanel ? "Hide settings" : "Show settings"}
                     </button>
                   )}
                 </div>
@@ -1510,7 +1515,7 @@ export default function MpesaDemoLanding() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                     <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                      Last Connection Test
+                      Last test
                     </p>
                     <p className="mt-2 text-sm text-white/85">
                       {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}
@@ -1525,7 +1530,7 @@ export default function MpesaDemoLanding() {
                       }`}
                     >
                       {mpesaSettingsMeta.lastTestMessage ||
-                        "Run a connection test after saving your credentials."}
+                        "Run a test after saving your credentials."}
                     </p>
                   </div>
 
@@ -1534,17 +1539,15 @@ export default function MpesaDemoLanding() {
                       Security
                     </p>
                     <p className="mt-2 text-sm leading-6 text-white/80">
-                      Consumer Secret and Passkey are masked in the UI and stored
-                      encrypted on the server.
+                      Secrets stay hidden in the UI and encrypted on the server.
                     </p>
                   </div>
                 </div>
 
                 {!showSettingsPanel && (
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                    Settings are hidden to avoid accidental changes. Use the
-                    payment settings button above when you need to edit your
-                    Daraja configuration.
+                    Settings are hidden. Open them only when you need to update
+                    Daraja credentials.
                   </div>
                 )}
 
@@ -1716,9 +1719,8 @@ export default function MpesaDemoLanding() {
                     </div>
 
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                      Create your app in the Daraja portal, choose Lipa Na
-                      M-Pesa, then paste the credentials here. Use production
-                      for live money, or sandbox while testing your flow.
+                      Paste your Daraja app credentials here. Use `Production`
+                      for live money and `Sandbox` while testing.
                     </div>
 
                     {settingsMessage && (
@@ -1769,25 +1771,23 @@ export default function MpesaDemoLanding() {
               </div>
             ) : (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
-                Sign up or log in to save your own PayBill or till credentials,
-                validate them with Daraja, and use them for live payment
-                requests.
+                Log in to save and test your M-Pesa credentials.
               </div>
             )}
           </section>
 
-          <section className="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
-            <div className="mb-8 flex items-start justify-between gap-4">
+          <section className="min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
+            <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-medium text-emerald-200">
-                  Payment request
+                  Payments
                 </p>
                 <h2 className="mt-1 text-2xl font-semibold text-white">
-                  M-Pesa STK Push
+                  Request payment
                 </h2>
               </div>
-              <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
-                🟢 Live workflow
+              <div className="w-full rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-center text-xs font-medium text-emerald-100 sm:w-auto">
+                Ready
               </div>
             </div>
 
@@ -1830,8 +1830,7 @@ export default function MpesaDemoLanding() {
             <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
               {!hasPaymentConfig && (
                 <p className="mb-3 text-sm leading-6 text-amber-200">
-                  Save and test your M-Pesa settings before sending the first
-                  payment prompt.
+                  Complete setup before requesting payment.
                 </p>
               )}
               <p className="text-xs uppercase tracking-[0.2em] text-white/45">
@@ -1853,7 +1852,7 @@ export default function MpesaDemoLanding() {
 
           <section
             ref={historyRef}
-            className="rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 lg:col-span-2"
+            className="min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 xl:col-span-2"
           >
             <div className="mb-6 flex flex-col gap-3">
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
@@ -1862,7 +1861,7 @@ export default function MpesaDemoLanding() {
                     Recent activity
                   </p>
                   <h2 className="mt-1 text-2xl font-semibold text-white">
-                    Transaction History
+                    History
                   </h2>
                 </div>
                 <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
@@ -1944,13 +1943,13 @@ export default function MpesaDemoLanding() {
               <div className="max-h-[480px] overflow-y-auto">
                 {historyLoading ? (
                   <div className="p-6 text-sm text-white/60">
-                    Loading transaction history...
+                    Loading history...
                   </div>
                 ) : historyError ? (
                   <div className="p-6 text-sm text-red-200">{historyError}</div>
                 ) : filteredTransactions.length === 0 ? (
                   <div className="p-6 text-sm text-white/60">
-                    No transactions found for the current filter.
+                    No transactions found.
                   </div>
                 ) : (
                   <>
