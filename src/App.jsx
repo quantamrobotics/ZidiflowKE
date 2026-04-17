@@ -1,44 +1,7 @@
 /* eslint-disable no-unused-vars */
 // /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { initializeApp } from "firebase/app";
-import {
-  createUserWithEmailAndPassword,
-  getAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  sendEmailVerification,
-  signOut,
-} from "firebase/auth";
-
-import {
-  collection,
-  getFirestore,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-  doc,
-  deleteDoc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  deleteField,
-} from "firebase/firestore";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyB3ih9iKWYvV5slfMGTn4zvN_mENKnEWU4",
-  authDomain: "zidiflowke.firebaseapp.com",
-  projectId: "zidiflowke",
-  storageBucket: "zidiflowke.firebasestorage.app",
-  messagingSenderId: "367516689185",
-  appId: "1:367516689185:web:8486692ba5fa74a95c1460",
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const auth = getAuth(firebaseApp);
-const db = getFirestore(firebaseApp);
+import { loadFirebaseClient } from "./firebaseClient";
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
@@ -192,6 +155,20 @@ export default function MpesaDemoLanding() {
   const successAudioRef = useRef(null);
   const historyRef = useRef(null);
   const sessionMismatchHandledRef = useRef(false);
+  const firebaseClientRef = useRef(null);
+  const firebaseClientPromiseRef = useRef(null);
+
+  const getFirebaseClient = async () => {
+    if (!firebaseClientPromiseRef.current) {
+      firebaseClientPromiseRef.current = loadFirebaseClient();
+    }
+
+    const client = await firebaseClientPromiseRef.current;
+    firebaseClientRef.current = client;
+    return client;
+  };
+
+  const getCurrentAuthUser = () => firebaseClientRef.current?.auth?.currentUser ?? null;
 
   const showToast = (text, type = "success") => {
     setToast({
@@ -214,10 +191,11 @@ export default function MpesaDemoLanding() {
   };
 
   const claimSessionLock = async (currentUser) => {
+    const { db, firestoreModule } = await getFirebaseClient();
     const sessionId = getOrCreateDeviceSessionId();
-    const userRef = doc(db, "users", currentUser.uid);
+    const userRef = firestoreModule.doc(db, "users", currentUser.uid);
 
-    await setDoc(
+    await firestoreModule.setDoc(
       userRef,
       {
         email: currentUser.email || null,
@@ -232,19 +210,20 @@ export default function MpesaDemoLanding() {
   const clearSessionLock = async (currentUser) => {
     if (!currentUser?.uid) return;
 
+    const { db, firestoreModule } = await getFirebaseClient();
     const currentSessionId = localStorage.getItem("deviceSessionId");
     if (!currentSessionId) return;
 
-    const userRef = doc(db, "users", currentUser.uid);
-    const userSnap = await getDoc(userRef);
+    const userRef = firestoreModule.doc(db, "users", currentUser.uid);
+    const userSnap = await firestoreModule.getDoc(userRef);
 
     if (!userSnap.exists()) return;
 
     const data = userSnap.data();
 
     if (data.activeSession === currentSessionId) {
-      await updateDoc(userRef, {
-        activeSession: deleteField(),
+      await firestoreModule.updateDoc(userRef, {
+        activeSession: firestoreModule.deleteField(),
       });
     }
   };
@@ -327,7 +306,7 @@ export default function MpesaDemoLanding() {
     return "";
   };
 
-  const createAuthorizedHeaders = async (currentUser = auth.currentUser) => {
+  const createAuthorizedHeaders = async (currentUser = getCurrentAuthUser()) => {
     if (!currentUser) {
       throw new Error("You must be logged in to manage payment settings.");
     }
@@ -364,7 +343,7 @@ export default function MpesaDemoLanding() {
     });
   };
 
-  const loadMpesaSettings = async (currentUser = auth.currentUser) => {
+  const loadMpesaSettings = async (currentUser = getCurrentAuthUser()) => {
     if (!currentUser) return;
 
     try {
@@ -389,7 +368,7 @@ export default function MpesaDemoLanding() {
   };
 
   const saveMpesaSettings = async (
-    currentUser = auth.currentUser,
+    currentUser = getCurrentAuthUser(),
     { showSuccessToast: shouldShowSuccessToast = true } = {},
   ) => {
     const validationError = validateMpesaPayload({
@@ -425,7 +404,7 @@ export default function MpesaDemoLanding() {
   };
 
   const testMpesaSettings = async (
-    currentUser = auth.currentUser,
+    currentUser = getCurrentAuthUser(),
     { showSuccessToast: shouldShowSuccessToast = true } = {},
   ) => {
     const validationError = validateMpesaPayload({
@@ -464,7 +443,7 @@ export default function MpesaDemoLanding() {
     try {
       setSettingsSaving(true);
       setSettingsMessage("");
-      await saveMpesaSettings(auth.currentUser);
+      await saveMpesaSettings(getCurrentAuthUser());
     } catch (error) {
       const messageText =
         error.message || "Unable to save payment settings right now.";
@@ -479,7 +458,7 @@ export default function MpesaDemoLanding() {
     try {
       setSettingsTesting(true);
       setSettingsMessage("");
-      await testMpesaSettings(auth.currentUser);
+      await testMpesaSettings(getCurrentAuthUser());
     } catch (error) {
       const messageText =
         error.message || "Unable to test payment settings right now.";
@@ -515,7 +494,8 @@ export default function MpesaDemoLanding() {
     try {
       setAuthLoading(true);
 
-      const userCredential = await createUserWithEmailAndPassword(
+      const { auth, authModule } = await getFirebaseClient();
+      const userCredential = await authModule.createUserWithEmailAndPassword(
         auth,
         email,
         password,
@@ -539,9 +519,9 @@ export default function MpesaDemoLanding() {
         }
       }
 
-      await sendEmailVerification(userCredential.user);
+      await authModule.sendEmailVerification(userCredential.user);
 
-      await signOut(auth);
+      await authModule.signOut(auth);
 
       setAuthMode("login");
       setEmail("");
@@ -618,14 +598,15 @@ export default function MpesaDemoLanding() {
         return;
       }
 
-      const userCredential = await signInWithEmailAndPassword(
+      const { auth, authModule } = await getFirebaseClient();
+      const userCredential = await authModule.signInWithEmailAndPassword(
         auth,
         email,
         password,
       );
 
       if (!userCredential.user.emailVerified) {
-        await signOut(auth);
+        await authModule.signOut(auth);
         showToast(
           "Please verify your email address before logging in.",
           "error",
@@ -646,63 +627,104 @@ export default function MpesaDemoLanding() {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser || null);
-      setAuthReady(true);
-      setHistoryLoading(false);
+    let active = true;
+    let unsubscribe = () => {};
 
-      if (!currentUser) {
-        sessionMismatchHandledRef.current = false;
-        setMpesaSettings(emptyMpesaSettings);
-        setMpesaSettingsMeta(emptyMpesaSettingsMeta);
-        setSettingsMessage("");
-        setShowSettingsPanel(false);
+    const startAuthListener = async () => {
+      try {
+        const { auth, authModule } = await getFirebaseClient();
+
+        if (!active) {
+          return;
+        }
+
+        unsubscribe = authModule.onAuthStateChanged(auth, (currentUser) => {
+          setUser(currentUser || null);
+          setAuthReady(true);
+          setHistoryLoading(false);
+
+          if (!currentUser) {
+            sessionMismatchHandledRef.current = false;
+            setMpesaSettings(emptyMpesaSettings);
+            setMpesaSettingsMeta(emptyMpesaSettingsMeta);
+            setSettingsMessage("");
+            setShowSettingsPanel(false);
+          }
+        });
+      } catch (error) {
+        if (active) {
+          setAuthReady(true);
+          setHistoryLoading(false);
+          showToast("Unable to initialize secure services. Please refresh and try again.", "error");
+        }
       }
-    });
+    };
 
-    return () => unsubscribe();
+    startAuthListener();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     if (!user?.uid) return undefined;
 
-    const userRef = doc(db, "users", user.uid);
+    let unsubscribe = () => {};
+    let active = true;
 
-    const unsubscribe = onSnapshot(userRef, (userSnap) => {
-      if (!userSnap.exists()) return;
+    const watchUserSession = async () => {
+      const { auth, authModule, db, firestoreModule } = await getFirebaseClient();
 
-      const data = userSnap.data();
-      const currentSessionId = localStorage.getItem("deviceSessionId");
-
-      if (
-        data.activeSession &&
-        currentSessionId &&
-        data.activeSession !== currentSessionId &&
-        !sessionMismatchHandledRef.current
-      ) {
-        sessionMismatchHandledRef.current = true;
-
-        showToast(
-          "User is already Logged in into another device, please log out and try again.",
-          "error",
-        );
-
-        localStorage.removeItem("deviceSessionId");
-        setTransactions([]);
-        setAuthMessage("");
-
-        setTimeout(() => {
-          signOut(auth).catch(() => {});
-        }, 1200);
+      if (!active) {
+        return;
       }
-    });
 
-    return () => unsubscribe();
+      const userRef = firestoreModule.doc(db, "users", user.uid);
+
+      unsubscribe = firestoreModule.onSnapshot(userRef, (userSnap) => {
+        if (!userSnap.exists()) return;
+
+        const data = userSnap.data();
+        const currentSessionId = localStorage.getItem("deviceSessionId");
+
+        if (
+          data.activeSession &&
+          currentSessionId &&
+          data.activeSession !== currentSessionId &&
+          !sessionMismatchHandledRef.current
+        ) {
+          sessionMismatchHandledRef.current = true;
+
+          showToast(
+            "User is already Logged in into another device, please log out and try again.",
+            "error",
+          );
+
+          localStorage.removeItem("deviceSessionId");
+          setTransactions([]);
+          setAuthMessage("");
+
+          setTimeout(() => {
+            authModule.signOut(auth).catch(() => {});
+          }, 1200);
+        }
+      });
+    };
+
+    watchUserSession().catch(() => {});
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [user]);
 
   const handleDelete = async (id) => {
     try {
-      await deleteDoc(doc(db, "transactions", id));
+      const { db, firestoreModule } = await getFirebaseClient();
+      await firestoreModule.deleteDoc(firestoreModule.doc(db, "transactions", id));
       showDeleteToast();
     } catch (error) {
       console.error("Delete error:", error);
@@ -730,7 +752,8 @@ export default function MpesaDemoLanding() {
 
       await clearSessionLock(user);
       localStorage.removeItem("deviceSessionId");
-      await signOut(auth);
+      const { auth, authModule } = await getFirebaseClient();
+      await authModule.signOut(auth);
       setTransactions([]);
       setHistoryError("");
       setEmail("");
@@ -755,35 +778,56 @@ export default function MpesaDemoLanding() {
       return undefined;
     }
 
+    let unsubscribe = () => {};
+    let active = true;
+
     setHistoryLoading(true);
 
-    const transactionsQuery = query(
-      collection(db, "transactions"),
-      where("uid", "==", user.uid),
-      orderBy("date", "desc"),
-      orderBy("time", "desc"),
-      limit(50),
-    );
+    const watchTransactions = async () => {
+      const { db, firestoreModule } = await getFirebaseClient();
 
-    const unsubscribe = onSnapshot(
-      transactionsQuery,
-      (snapshot) => {
-        const rows = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
+      if (!active) {
+        return;
+      }
 
-        setTransactions(rows);
-        setHistoryError("");
-        setHistoryLoading(false);
-      },
-      (error) => {
+      const transactionsQuery = firestoreModule.query(
+        firestoreModule.collection(db, "transactions"),
+        firestoreModule.where("uid", "==", user.uid),
+        firestoreModule.orderBy("date", "desc"),
+        firestoreModule.orderBy("time", "desc"),
+        firestoreModule.limit(50),
+      );
+
+      unsubscribe = firestoreModule.onSnapshot(
+        transactionsQuery,
+        (snapshot) => {
+          const rows = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+
+          setTransactions(rows);
+          setHistoryError("");
+          setHistoryLoading(false);
+        },
+        (error) => {
+          setHistoryLoading(false);
+          setHistoryError(error.message || "Unable to load transaction history.");
+        },
+      );
+    };
+
+    watchTransactions().catch((error) => {
+      if (active) {
         setHistoryLoading(false);
         setHistoryError(error.message || "Unable to load transaction history.");
-      },
-    );
+      }
+    });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [authReady, user]);
 
   useEffect(() => {
@@ -794,9 +838,12 @@ export default function MpesaDemoLanding() {
     const syncSettings = async () => {
       try {
         setSettingsLoading(true);
-        const headers = await createAuthorizedHeaders(user);
+        const token = await user.getIdToken();
         const response = await fetch(`${backendBaseUrl}/settings/mpesa`, {
-          headers,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
         });
         const data = await response.json();
 
@@ -830,7 +877,7 @@ export default function MpesaDemoLanding() {
 
   useEffect(() => {
     successAudioRef.current = new Audio(successSoundPath);
-    successAudioRef.current.preload = "auto";
+    successAudioRef.current.preload = "none";
 
     return () => {
       if (pollingRef.current) {
