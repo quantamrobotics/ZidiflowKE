@@ -265,7 +265,7 @@ app.get("/", (req, res) => {
 });
 
 app.get("/healthz", (req, res) => {
-    res.status(200).json({ ok: true, service: "zidiflowke-backend" });
+    res.status(200).json({ ok: true, service: "zidiflow-backend" });
 });
 
 app.post("/auth/check-user", async (req, res) => {
@@ -547,7 +547,7 @@ app.post("/stkpush", requireAuth, async (req, res) => {
             AccountReference:
                 resolved.defaultAccountReference ||
                 resolved.businessName ||
-                "ZidiFlowKE",
+                "ZidiFlow",
             TransactionDesc:
                 resolved.defaultTransactionDesc || "Customer payment",
         };
@@ -574,7 +574,7 @@ app.post("/stkpush", requireAuth, async (req, res) => {
             accountReference:
                 resolved.defaultAccountReference ||
                 resolved.businessName ||
-                "ZidiFlowKE",
+                "ZidiFlow",
             transactionDesc:
                 resolved.defaultTransactionDesc || "Customer payment",
             createdAt: admin.firestore.FieldValue.serverTimestamp(),

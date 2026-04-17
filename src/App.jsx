@@ -1050,7 +1050,7 @@ export default function MpesaDemoLanding() {
         <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="w-full text-center lg:w-auto lg:text-left">
             <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
-              ZidiFLowKE
+              ZidiFLow
             </div>
           </div>
         </header>
@@ -1567,7 +1567,7 @@ export default function MpesaDemoLanding() {
                           disabled={
                             settingsLoading || settingsSaving || settingsTesting
                           }
-                          placeholder="ZidiFlowKE Limited"
+                          placeholder="ZidiFlow Limited"
                           className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
                         />
                       </div>
