@@ -9,8 +9,28 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/firebase/')) {
-            return 'firebase'
+          if (
+            id.includes('node_modules/firebase/auth') ||
+            id.includes('node_modules/@firebase/auth')
+          ) {
+            return 'firebase-auth'
+          }
+
+          if (
+            id.includes('node_modules/firebase/firestore') ||
+            id.includes('node_modules/@firebase/firestore')
+          ) {
+            return 'firebase-firestore'
+          }
+
+          if (
+            id.includes('node_modules/firebase/app') ||
+            id.includes('node_modules/@firebase/app') ||
+            id.includes('node_modules/@firebase/component') ||
+            id.includes('node_modules/@firebase/logger') ||
+            id.includes('node_modules/@firebase/util')
+          ) {
+            return 'firebase-core'
           }
 
           if (

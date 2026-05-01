@@ -1,7 +1,23 @@
 /* eslint-disable no-unused-vars */
 // /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadFirebaseClient } from "./firebaseClient";
+import {
+  CheckCircle2,
+  CreditCard,
+  Eye,
+  EyeOff,
+  History,
+  Loader2,
+  LogOut,
+  Phone,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  User,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
@@ -70,9 +86,11 @@ function statusClasses(status) {
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
 }
 
-function Spinner() {
+function Spinner({
+  className = "border-slate-900/30 border-t-slate-900",
+}) {
   return (
-    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" />
+    <span className={`inline-block h-4 w-4 animate-spin rounded-full border-2 ${className}`} />
   );
 }
 
@@ -140,6 +158,7 @@ export default function MpesaDemoLanding() {
   const [authMessage, setAuthMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [activeView, setActiveView] = useState("payments");
   const [mpesaSettings, setMpesaSettings] = useState(emptyMpesaSettings);
   const [mpesaSettingsMeta, setMpesaSettingsMeta] = useState(
     emptyMpesaSettingsMeta,
@@ -632,7 +651,12 @@ export default function MpesaDemoLanding() {
 
     const startAuthListener = async () => {
       try {
-        const { auth, authModule } = await getFirebaseClient();
+        const authClient = await loadFirebaseAuthClient();
+        const { auth, authModule } = authClient;
+        firebaseClientRef.current = {
+          ...firebaseClientRef.current,
+          ...authClient,
+        };
 
         if (!active) {
           return;
@@ -934,7 +958,32 @@ export default function MpesaDemoLanding() {
     return filtered;
   }, [transactions, selectedFilter, selectedDate]);
 
-  const isSettingsCollapsed = Boolean(user) && !showSettingsPanel;
+  const navItems = [
+    {
+      id: "payments",
+      label: "Payments",
+      description: "Request STK payments",
+      icon: CreditCard,
+    },
+    {
+      id: "history",
+      label: "History",
+      description: `${filteredTransactions.length} records`,
+      icon: History,
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      description: hasPaymentConfig ? "Configured" : "Needs setup",
+      icon: Settings,
+    },
+  ];
+  const currentView = navItems.find((item) => item.id === activeView) || navItems[0];
+  const CurrentViewIcon = currentView.icon;
+  const paymentStatusLabel = hasPaymentConfig ? "Ready" : "Setup needed";
+  const paymentStatusClasses = hasPaymentConfig
+    ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
+    : "border-amber-300/20 bg-amber-400/10 text-amber-100";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1093,39 +1142,88 @@ export default function MpesaDemoLanding() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-        <header className="mb-10 flex flex-col items-center gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="w-full text-center lg:w-auto lg:text-left">
-            <div className="inline-flex items-center justify-center mx-auto gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200 backdrop-blur-xl">
-              ZidiFLow
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+        <header className="mb-6 flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100 shadow-lg shadow-emerald-950/20">
+              <Wallet size={22} strokeWidth={1.8} />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
+                ZidiFlow
+              </p>
+              <h1 className="mt-1 text-lg font-semibold text-white sm:text-xl">
+                Payment workspace
+              </h1>
             </div>
           </div>
-        </header>
-        <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
-          {user ? (
-            <>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <div className="max-w-full break-all rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-center text-sm text-white/80 backdrop-blur-xl">
-                  {user.email}
-                </div>
+
+          {user && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}>
+                {hasPaymentConfig ? (
+                  <CheckCircle2 size={15} strokeWidth={1.8} />
+                ) : (
+                  <XCircle size={15} strokeWidth={1.8} />
+                )}
+                {paymentStatusLabel}
+              </div>
+              <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white/80">
+                <User size={16} className="shrink-0 text-emerald-100" />
+                <span className="min-w-0 truncate">{user.email}</span>
               </div>
               <button
                 onClick={handleLogout}
                 disabled={authLoading}
-                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {authLoading ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Spinner />
-                    Log out
-                  </span>
+                  <>
+                    <Spinner className="border-white/25 border-t-white" />
+                    Logging out
+                  </>
                 ) : (
-                  "Log out"
+                  <>
+                    <LogOut size={16} />
+                    Log out
+                  </>
                 )}
               </button>
-            </>
+            </div>
+          )}
+        </header>
+        {!user && (
+        <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
+          {!authReady ? (
+            <div
+              className="flex w-full max-w-md flex-col items-center gap-4 rounded-[1.75rem] border border-white/15 bg-white/10 px-6 py-8 text-center shadow-2xl shadow-emerald-950/30 backdrop-blur-2xl sm:px-8"
+              aria-busy="true"
+              role="status"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 shadow-lg shadow-emerald-950/20">
+                <Spinner className="h-6 w-6 border-emerald-200/25 border-t-emerald-200" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
+                  ZidiFlow
+                </p>
+                <h2 className="mt-2 text-lg font-semibold text-white">
+                  Checking your session
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-white/65">
+                  Securely loading your account details.
+                </p>
+              </div>
+              <div className="grid w-full gap-3" aria-hidden="true">
+                <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
+                <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
+              </div>
+            </div>
           ) : (
-            <div className="flex w-full max-w-md flex-col gap-3">
+            <div
+              className="flex w-full max-w-md flex-col gap-3"
+              aria-busy={authLoading}
+            >
               <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
                 <button
                   type="button"
@@ -1201,52 +1299,9 @@ export default function MpesaDemoLanding() {
                     title={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? (
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M1.5 12s4-7.5 10.5-7.5S22.5 12 22.5 12s-4 7.5-10.5 7.5S1.5 12 1.5 12Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                        />
-                      </svg>
+                      <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" />
                     ) : (
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M2 2l20 20"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                        />
-                        <path
-                          d="M10.7 6.3A9.7 9.7 0 0 1 12 6c6.5 0 10.5 6 10.5 6a17.7 17.7 0 0 1-4.2 4.7"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                        />
-                        <path
-                          d="M6.1 6.1A17.7 17.7 0 0 0 1.5 12s4 7.5 10.5 7.5c1.5 0 2.9-.3 4.1-.8"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                        />
-                      </svg>
+                      <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -1273,52 +1328,9 @@ export default function MpesaDemoLanding() {
                       title={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? (
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M1.5 12s4-7.5 10.5-7.5S22.5 12 22.5 12s-4 7.5-10.5 7.5S1.5 12 1.5 12Z"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinejoin="round"
-                          />
-                          <path
-                            d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                          />
-                        </svg>
+                        <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" />
                       ) : (
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M2 2l20 20"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                          />
-                          <path
-                            d="M10.7 6.3A9.7 9.7 0 0 1 12 6c6.5 0 10.5 6 10.5 6a17.7 17.7 0 0 1-4.2 4.7"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                          />
-                          <path
-                            d="M6.1 6.1A17.7 17.7 0 0 0 1.5 12s4 7.5 10.5 7.5c1.5 0 2.9-.3 4.1-.8"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                          />
-                        </svg>
+                        <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -1491,15 +1503,104 @@ export default function MpesaDemoLanding() {
             </div>
           )}
         </div>
+        )}
 
-        <div
-          className={`grid gap-6 lg:gap-8 ${
-            isSettingsCollapsed
-              ? "xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]"
-              : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-          }`}
-        >
-          <section className="min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
+        {user && (
+          <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            <aside className="hidden lg:block">
+              <div className="sticky top-6 rounded-[1.75rem] border border-white/10 bg-white/10 p-3 shadow-2xl shadow-black/20 backdrop-blur-2xl">
+                <nav className="space-y-2" aria-label="Primary">
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeView === item.id;
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveView(item.id);
+                          if (item.id === "settings") {
+                            setShowSettingsPanel(true);
+                          }
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
+                          isActive
+                            ? "border border-emerald-300/25 bg-emerald-300/10 text-white shadow-lg shadow-emerald-950/20"
+                            : "border border-transparent text-white/65 hover:border-white/10 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            isActive
+                              ? "bg-emerald-300/15 text-emerald-100"
+                              : "bg-white/10 text-white/60"
+                          }`}
+                        >
+                          <Icon size={18} strokeWidth={1.8} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold">
+                            {item.label}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-white/45">
+                            {item.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            </aside>
+
+            <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
+              <div className="grid grid-cols-3 gap-2 rounded-[1.5rem] border border-white/10 bg-white/10 p-2 backdrop-blur-2xl lg:hidden">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeView === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveView(item.id);
+                        if (item.id === "settings") {
+                          setShowSettingsPanel(true);
+                        }
+                      }}
+                      className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition ${
+                        isActive
+                          ? "bg-white text-slate-950"
+                          : "text-white/65 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <Icon size={18} strokeWidth={1.9} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-[1.75rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
+                    <CurrentViewIcon size={21} strokeWidth={1.8} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
+                      {currentView.label}
+                    </p>
+                    <h2 className="mt-1 text-xl font-semibold text-white">
+                      {currentView.description}
+                    </h2>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6">
+          <section className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "settings" ? "" : "hidden"}`}>
             <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-medium text-emerald-200">Settings</p>
@@ -1527,29 +1628,7 @@ export default function MpesaDemoLanding() {
                           : "Open payment settings"
                       }
                     >
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        className="shrink-0"
-                      >
-                        <path
-                          d="M10.3 2.8h3.4l.5 2.1a7.6 7.6 0 0 1 1.7.7l1.9-1.1 2.4 2.4-1.1 1.9c.3.6.5 1.1.7 1.7l2.1.5v3.4l-2.1.5a7.6 7.6 0 0 1-.7 1.7l1.1 1.9-2.4 2.4-1.9-1.1a7.6 7.6 0 0 1-1.7.7l-.5 2.1h-3.4l-.5-2.1a7.6 7.6 0 0 1-1.7-.7l-1.9 1.1-2.4-2.4 1.1-1.9a7.6 7.6 0 0 1-.7-1.7l-2.1-.5v-3.4l2.1-.5c.2-.6.4-1.1.7-1.7L3.9 6.9l2.4-2.4 1.9 1.1c.6-.3 1.1-.5 1.7-.7l.4-2.1Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinejoin="round"
-                        />
-                        <circle
-                          cx="12"
-                          cy="12"
-                          r="3"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                        />
-                      </svg>
+                      <Settings size={14} strokeWidth={1.8} className="shrink-0" />
                       {showSettingsPanel ? "Hide settings" : "Show settings"}
                     </button>
                   )}
@@ -1582,9 +1661,12 @@ export default function MpesaDemoLanding() {
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                      Security
-                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                        Security
+                      </p>
+                      <ShieldCheck size={16} className="text-emerald-200/80" />
+                    </div>
                     <p className="mt-2 text-sm leading-6 text-white/80">
                       Secrets stay hidden in the UI and encrypted on the server.
                     </p>
@@ -1823,7 +1905,7 @@ export default function MpesaDemoLanding() {
             )}
           </section>
 
-          <section className="min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7">
+          <section className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "payments" ? "" : "hidden"}`}>
             <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-medium text-emerald-200">
@@ -1833,8 +1915,49 @@ export default function MpesaDemoLanding() {
                   Request payment
                 </h2>
               </div>
-              <div className="w-full rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-center text-xs font-medium text-emerald-100 sm:w-auto">
-                Ready
+              <div className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-center text-xs font-medium sm:w-auto ${paymentStatusClasses}`}>
+                {hasPaymentConfig ? (
+                  <CheckCircle2 size={15} strokeWidth={1.8} />
+                ) : (
+                  <XCircle size={15} strokeWidth={1.8} />
+                )}
+                {paymentStatusLabel}
+              </div>
+            </div>
+
+            <div className="mb-5 grid gap-2 sm:grid-cols-3">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Wallet size={15} className="shrink-0 text-emerald-200/80" />
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                    Total
+                  </p>
+                </div>
+                <p className="text-base font-semibold text-white">
+                  {summary.total}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <CheckCircle2 size={15} className="shrink-0 text-emerald-200" />
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100/65">
+                    Complete
+                  </p>
+                </div>
+                <p className="text-base font-semibold text-white">
+                  {summary.completed}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-300/15 bg-red-400/10 px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <XCircle size={15} className="shrink-0 text-red-200" />
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-red-100/65">
+                    Cancelled
+                  </p>
+                </div>
+                <p className="text-base font-semibold text-white">
+                  {summary.cancelled}
+                </p>
               </div>
             </div>
 
@@ -1843,26 +1966,38 @@ export default function MpesaDemoLanding() {
                 <label className="mb-2 block text-sm font-medium text-white/85">
                   M-Pesa Phone Number
                 </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="254712345678"
-                  className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                />
+                <div className="relative">
+                  <Phone
+                    size={18}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                  />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="254712345678"
+                    className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-medium text-white/85">
                   Payment Amount (KES)
                 </label>
-                <input
-                  type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="100"
-                  className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                />
+                <div className="relative">
+                  <CreditCard
+                    size={18}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                  />
+                  <input
+                    type="number"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="100"
+                    className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                  />
+                </div>
               </div>
 
               <button
@@ -1870,7 +2005,17 @@ export default function MpesaDemoLanding() {
                 disabled={loading || !user || !hasPaymentConfig}
                 className="mt-3 flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {loading ? "Processing..." : "Request Payment"}
+                {loading ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 size={18} className="animate-spin" />
+                    Processing...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    <CreditCard size={18} />
+                    Request Payment
+                  </span>
+                )}
               </button>
             </form>
 
@@ -1899,7 +2044,7 @@ export default function MpesaDemoLanding() {
 
           <section
             ref={historyRef}
-            className="min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 xl:col-span-2"
+            className={`min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 ${activeView === "history" ? "" : "hidden"}`}
           >
             <div className="mb-6 flex flex-col gap-3">
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
@@ -1978,13 +2123,14 @@ export default function MpesaDemoLanding() {
             </div>
 
             <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
-              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
                 <div>Date</div>
                 <div>Time</div>
                 <div>Phone</div>
                 <div>Amount</div>
                 <div>M-Pesa Code</div>
                 <div>Status</div>
+                <div>Action</div>
               </div>
 
               <div className="max-h-[480px] overflow-y-auto">
@@ -2004,7 +2150,7 @@ export default function MpesaDemoLanding() {
                       {filteredTransactions.map((item) => (
                         <div
                           key={item.id}
-                          className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
+                          className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
                         >
                           <div className="text-white/70">
                             {item.date || "—"}
@@ -2023,6 +2169,16 @@ export default function MpesaDemoLanding() {
                             >
                               {item.status || "Pending"}
                             </span>
+                          </div>
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item.id)}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
+                              title="Delete transaction"
+                            >
+                              <Trash2 size={15} strokeWidth={1.8} />
+                            </button>
                           </div>
                         </div>
                       ))}
@@ -2064,8 +2220,9 @@ export default function MpesaDemoLanding() {
                             </div>
                             <div className="col-span-2 mt-2 flex justify-end">
                               <button
+                                type="button"
                                 onClick={() => handleDelete(item.id)}
-                                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 hover:bg-red-500/20 hover:text-red-300 transition"
+                                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
                               >
                                 🗑 Delete
                               </button>
@@ -2079,7 +2236,10 @@ export default function MpesaDemoLanding() {
               </div>
             </div>
           </section>
-        </div>
+              </div>
+            </main>
+          </div>
+        )}
       </div>
     </div>
   );

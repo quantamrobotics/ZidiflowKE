@@ -8,22 +8,52 @@ const firebaseConfig = {
 };
 
 let firebaseClientPromise;
+let firebaseAuthClientPromise;
+let firebaseAppPromise;
+
+function loadFirebaseApp() {
+  if (!firebaseAppPromise) {
+    firebaseAppPromise = import("firebase/app").then((appModule) => ({
+      appModule,
+      firebaseApp: appModule.getApps().length
+        ? appModule.getApp()
+        : appModule.initializeApp(firebaseConfig),
+    }));
+  }
+
+  return firebaseAppPromise;
+}
+
+export function loadFirebaseAuthClient() {
+  if (!firebaseAuthClientPromise) {
+    firebaseAuthClientPromise = Promise.all([
+      loadFirebaseApp(),
+      import("firebase/auth"),
+    ]).then(([{ firebaseApp }, authModule]) => {
+      const auth = authModule.getAuth(firebaseApp);
+
+      return {
+        auth,
+        authModule,
+      };
+    });
+  }
+
+  return firebaseAuthClientPromise;
+}
 
 export function loadFirebaseClient() {
   if (!firebaseClientPromise) {
     firebaseClientPromise = Promise.all([
-      import("firebase/app"),
-      import("firebase/auth"),
+      loadFirebaseAuthClient(),
+      loadFirebaseApp(),
       import("firebase/firestore"),
-    ]).then(([appModule, authModule, firestoreModule]) => {
-      const firebaseApp = appModule.initializeApp(firebaseConfig);
-      const auth = authModule.getAuth(firebaseApp);
+    ]).then(([authClient, { firebaseApp }, firestoreModule]) => {
       const db = firestoreModule.getFirestore(firebaseApp);
 
       return {
-        auth,
+        ...authClient,
         db,
-        authModule,
         firestoreModule,
       };
     });
