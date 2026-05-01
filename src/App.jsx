@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   CreditCard,
+  Download,
   Eye,
   EyeOff,
   History,
@@ -151,7 +152,8 @@ export default function MpesaDemoLanding() {
 
   const [user, setUser] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("Total");
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedFromDate, setSelectedFromDate] = useState("");
+  const [selectedToDate, setSelectedToDate] = useState("");
   const [authMode, setAuthMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -206,7 +208,7 @@ export default function MpesaDemoLanding() {
         text: "",
         type: "success",
       });
-    }, 5500);
+    }, 2500);
   };
 
   const claimSessionLock = async (currentUser) => {
@@ -951,12 +953,72 @@ export default function MpesaDemoLanding() {
       filtered = filtered.filter((item) => item.status === "Cancelled");
     }
 
-    if (selectedDate) {
-      filtered = filtered.filter((item) => item.date === selectedDate);
+    if (selectedFromDate) {
+      filtered = filtered.filter((item) => item.date >= selectedFromDate);
+    }
+
+    if (selectedToDate) {
+      filtered = filtered.filter((item) => item.date <= selectedToDate);
     }
 
     return filtered;
-  }, [transactions, selectedFilter, selectedDate]);
+  }, [transactions, selectedFilter, selectedFromDate, selectedToDate]);
+
+  const filteredSummary = useMemo(() => {
+    const completedRows = filteredTransactions.filter(
+      (item) => item.status === "Complete",
+    );
+    const totalCollected = completedRows.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0,
+    );
+
+    return { totalCollected };
+  }, [filteredTransactions]);
+
+  const csvValue = (value) => {
+    const stringValue = String(value ?? "");
+    const safeValue = /^[=+\-@]/.test(stringValue)
+      ? `'${stringValue}`
+      : stringValue;
+
+    return `"${safeValue.replaceAll('"', '""')}"`;
+  };
+
+  const handleDownloadRecords = () => {
+    if (filteredTransactions.length === 0) {
+      showToast("No records available to download.", "error");
+      return;
+    }
+
+    const rows = [
+      ["Phone Number", "Amount", "Mpesa Code", "Status", "Date"],
+      ...filteredTransactions.map((item) => [
+        formatPhoneDisplay(item.phone),
+        `KES ${formatAmount(item.amount)}`,
+        item.mpesaCode || "",
+        item.status || "Pending",
+        item.date || "",
+      ]),
+    ];
+
+    const csvContent = rows
+      .map((row) => row.map(csvValue).join(","))
+      .join("\r\n");
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+
+    link.href = url;
+    link.download = `ZidiFlow-Records-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const navItems = [
     {
@@ -2056,12 +2118,20 @@ export default function MpesaDemoLanding() {
                     History
                   </h2>
                 </div>
-                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
-                  {historyLoading
-                    ? "Loading..."
-                    : historyError
-                      ? "History unavailable"
-                      : `${filteredTransactions.length} records`}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
+                    <span className="text-emerald-100/65">Collected</span>{" "}
+                    <span className="font-semibold">
+                      KES {formatAmount(filteredSummary.totalCollected)}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
+                    {historyLoading
+                      ? "Loading..."
+                      : historyError
+                        ? "History unavailable"
+                        : `${filteredTransactions.length} records`}
+                  </div>
                 </div>
               </div>
 
@@ -2096,22 +2166,47 @@ export default function MpesaDemoLanding() {
 
                   <div className="w-full sm:w-auto">
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                      Filter by date
+                      From date
                     </label>
                     <input
                       type="date"
-                      value={selectedDate}
-                      onChange={(e) => setSelectedDate(e.target.value)}
-                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[220px]"
+                      value={selectedFromDate}
+                      max={selectedToDate || undefined}
+                      onChange={(e) => setSelectedFromDate(e.target.value)}
+                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[170px]"
                     />
                   </div>
+
+                  <div className="w-full sm:w-auto">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                      To date
+                    </label>
+                    <input
+                      type="date"
+                      value={selectedToDate}
+                      min={selectedFromDate || undefined}
+                      onChange={(e) => setSelectedToDate(e.target.value)}
+                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[170px]"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadRecords}
+                    disabled={filteredTransactions.length === 0}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  >
+                    <Download size={17} strokeWidth={1.9} />
+                    Download Records
+                  </button>
                 </div>
 
-                {(selectedDate || selectedFilter !== "Total") && (
+                {(selectedFromDate || selectedToDate || selectedFilter !== "Total") && (
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedDate("");
+                      setSelectedFromDate("");
+                      setSelectedToDate("");
                       setSelectedFilter("Total");
                     }}
                     className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15"
@@ -2235,6 +2330,7 @@ export default function MpesaDemoLanding() {
                 )}
               </div>
             </div>
+
           </section>
               </div>
             </main>
