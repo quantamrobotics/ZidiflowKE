@@ -1120,7 +1120,7 @@ export default function MpesaDemoLanding() {
     const today = new Date().toISOString().slice(0, 10);
 
     link.href = url;
-    link.download = `ZidiFlow-Records-${today}.csv`;
+    link.download = `${mpesaSettings.businessName}-${today}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1341,7 +1341,7 @@ export default function MpesaDemoLanding() {
               <button
                 type="button"
                 onClick={() => setShowDownloadConfirmation(false)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
+                className="inline-flex cursor-pointer h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
                 aria-label="Close download confirmation"
               >
                 <X size={18} strokeWidth={1.8} />
@@ -1373,14 +1373,14 @@ export default function MpesaDemoLanding() {
               <button
                 type="button"
                 onClick={() => setShowDownloadConfirmation(false)}
-                className="flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+                className="flex-1 cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmDownloadRecords}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
+                className="inline-flex cursor-pointer flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
               >
                 <Download size={16} strokeWidth={1.9} />
                 Download CSV
@@ -1423,7 +1423,7 @@ export default function MpesaDemoLanding() {
               <button
                 onClick={handleLogout}
                 disabled={authLoading}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {authLoading ? (
                   <>
@@ -1484,7 +1484,7 @@ export default function MpesaDemoLanding() {
                     setShowPassword(false);
                     setAuthMessage("");
                   }}
-                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                  className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "login"
                       ? "bg-white text-slate-900"
                       : "text-white/75"
@@ -1503,7 +1503,7 @@ export default function MpesaDemoLanding() {
                     setShowPassword(false);
                     setAuthMessage("");
                   }}
-                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                  className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
                     authMode === "signup"
                       ? "bg-white text-slate-900"
                       : "text-white/75"
@@ -1543,7 +1543,7 @@ export default function MpesaDemoLanding() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
+                    className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
                     title={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? (
@@ -1572,7 +1572,7 @@ export default function MpesaDemoLanding() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
+                      className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
                       title={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? (
@@ -1629,7 +1629,7 @@ export default function MpesaDemoLanding() {
                           updateMpesaField("environment", e.target.value)
                         }
                         disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
+                        className="w-full cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
                       >
                         <option value="production" className="bg-slate-950">
                           Production (Live)
@@ -1726,7 +1726,7 @@ export default function MpesaDemoLanding() {
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="cursor-pointer rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {authLoading ? (
                     <span className="inline-flex items-center gap-2">
@@ -1772,7 +1772,7 @@ export default function MpesaDemoLanding() {
                             setShowSettingsPanel(true);
                           }
                         }}
-                        className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
+                        className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
                           isActive
                             ? "border border-emerald-300/25 bg-emerald-300/10 text-white shadow-lg shadow-emerald-950/20"
                             : "border border-transparent text-white/65 hover:border-white/10 hover:bg-white/10 hover:text-white"
@@ -1818,7 +1818,7 @@ export default function MpesaDemoLanding() {
                           setShowSettingsPanel(true);
                         }
                       }}
-                      className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition ${
+                      className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition ${
                         isActive
                           ? "bg-white text-slate-950"
                           : "text-white/65 hover:bg-white/10 hover:text-white"
@@ -1869,7 +1869,7 @@ export default function MpesaDemoLanding() {
                     <button
                       type="button"
                       onClick={() => setShowSettingsPanel((current) => !current)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
+                      className="inline-flex cursor-pointer w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
                       title={
                         showSettingsPanel
                           ? "Hide payment settings"
@@ -1961,7 +1961,7 @@ export default function MpesaDemoLanding() {
                           disabled={
                             settingsLoading || settingsSaving || settingsTesting
                           }
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                          className="w-full cursor-pointer rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
                         >
                           <option value="production" className="bg-slate-950">
                             Production (Live)
@@ -2113,7 +2113,7 @@ export default function MpesaDemoLanding() {
                         disabled={
                           settingsLoading || settingsSaving || settingsTesting
                         }
-                        className="flex-1 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                        className="flex-1 cursor-pointer rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {settingsSaving ? (
                           <span className="inline-flex items-center gap-2">
@@ -2131,7 +2131,7 @@ export default function MpesaDemoLanding() {
                         disabled={
                           settingsLoading || settingsSaving || settingsTesting
                         }
-                        className="flex-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                        className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {settingsTesting ? (
                           <span className="inline-flex items-center gap-2">
@@ -2251,7 +2251,7 @@ export default function MpesaDemoLanding() {
               <button
                 type="submit"
                 disabled={loading || !user || !hasPaymentConfig}
-                className="mt-3 flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+                className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {loading ? (
                   <span className="inline-flex items-center gap-2">
@@ -2360,7 +2360,7 @@ export default function MpesaDemoLanding() {
                     <select
                       value={selectedFilter}
                       onChange={(e) => setSelectedFilter(e.target.value)}
-                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                      className="w-full cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     >
                       <option value="Total" className="bg-slate-900 text-white">
                         Total
@@ -2389,7 +2389,7 @@ export default function MpesaDemoLanding() {
                       value={selectedFromDate}
                       max={selectedToDate || undefined}
                       onChange={(e) => setSelectedFromDate(e.target.value)}
-                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                      className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     />
                   </div>
 
@@ -2402,7 +2402,7 @@ export default function MpesaDemoLanding() {
                       value={selectedToDate}
                       min={selectedFromDate || undefined}
                       onChange={(e) => setSelectedToDate(e.target.value)}
-                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                      className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     />
                   </div>
 
@@ -2420,7 +2420,7 @@ export default function MpesaDemoLanding() {
                         value={receiptSearch}
                         onChange={(e) => setReceiptSearch(e.target.value)}
                         placeholder="Search code"
-                        className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm text-white placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                        className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm text-white placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                       />
                     </div>
                   </div>
@@ -2429,7 +2429,7 @@ export default function MpesaDemoLanding() {
                     type="button"
                     onClick={handleDownloadRecords}
                     disabled={filteredTransactions.length === 0}
-                    className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
+                    className="inline-flex cursor-pointer w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
                   >
                     <Download size={17} strokeWidth={1.9} />
                     Download Records
@@ -2448,7 +2448,7 @@ export default function MpesaDemoLanding() {
                       setSelectedFilter("Total");
                       setReceiptSearch("");
                     }}
-                    className="self-start rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
+                    className="self-start cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
                   >
                     Clear filters
                   </button>
@@ -2508,7 +2508,7 @@ export default function MpesaDemoLanding() {
                             <button
                               type="button"
                               onClick={() => handleDelete(item.id)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
+                              className="inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
                               title="Delete transaction"
                             >
                               <Trash2 size={15} strokeWidth={1.8} />
@@ -2556,7 +2556,7 @@ export default function MpesaDemoLanding() {
                               <button
                                 type="button"
                                 onClick={() => handleDelete(item.id)}
-                                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
                               >
                                 🗑 Delete
                               </button>
