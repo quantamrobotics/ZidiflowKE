@@ -2,6 +2,7 @@
 // /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  CalendarDays,
   CheckCircle2,
   CreditCard,
   Download,
@@ -11,11 +12,13 @@ import {
   Loader2,
   LogOut,
   Phone,
+  Search,
   Settings,
   ShieldCheck,
   Trash2,
   User,
   Wallet,
+  X,
   XCircle,
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
@@ -73,6 +76,18 @@ function formatDateTimeLabel(value) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function parseTransactionDate(value) {
+  if (!value) return null;
+
+  const [year, month, day] = String(value).split("-").map(Number);
+
+  if (!year || !month || !day) return null;
+
+  const date = new Date(year, month - 1, day);
+
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function statusClasses(status) {
@@ -154,6 +169,9 @@ export default function MpesaDemoLanding() {
   const [selectedFilter, setSelectedFilter] = useState("Total");
   const [selectedFromDate, setSelectedFromDate] = useState("");
   const [selectedToDate, setSelectedToDate] = useState("");
+  const [receiptSearch, setReceiptSearch] = useState("");
+  const [showDownloadConfirmation, setShowDownloadConfirmation] =
+    useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -915,6 +933,22 @@ export default function MpesaDemoLanding() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!showDownloadConfirmation) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setShowDownloadConfirmation(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showDownloadConfirmation]);
+
   const showSuccessToast = (payload) => {
     const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
 
@@ -944,8 +978,57 @@ export default function MpesaDemoLanding() {
     return { total, completed, cancelled };
   }, [transactions]);
 
+  const collectionMetrics = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const todayEnd = new Date(todayStart);
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const weekStart = new Date(todayStart);
+    const daysSinceMonday = (todayStart.getDay() + 6) % 7;
+    weekStart.setDate(todayStart.getDate() - daysSinceMonday);
+
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const metrics = {
+      today: { total: 0, count: 0 },
+      week: { total: 0, count: 0 },
+      month: { total: 0, count: 0 },
+    };
+
+    transactions.forEach((item) => {
+      if (item.status !== "Complete") return;
+
+      const transactionDate = parseTransactionDate(item.date);
+      const amountValue = Number(item.amount) || 0;
+
+      if (!transactionDate) return;
+
+      if (transactionDate >= todayStart && transactionDate <= todayEnd) {
+        metrics.today.total += amountValue;
+        metrics.today.count += 1;
+      }
+
+      if (transactionDate >= weekStart && transactionDate <= todayEnd) {
+        metrics.week.total += amountValue;
+        metrics.week.count += 1;
+      }
+
+      if (transactionDate >= monthStart && transactionDate <= todayEnd) {
+        metrics.month.total += amountValue;
+        metrics.month.count += 1;
+      }
+    });
+
+    return metrics;
+  }, [transactions]);
+
   const filteredTransactions = useMemo(() => {
     let filtered = transactions;
+    const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
 
     if (selectedFilter === "Complete") {
       filtered = filtered.filter((item) => item.status === "Complete");
@@ -961,8 +1044,22 @@ export default function MpesaDemoLanding() {
       filtered = filtered.filter((item) => item.date <= selectedToDate);
     }
 
+    if (normalizedReceiptSearch) {
+      filtered = filtered.filter((item) =>
+        String(item.mpesaCode || "")
+          .toLowerCase()
+          .includes(normalizedReceiptSearch),
+      );
+    }
+
     return filtered;
-  }, [transactions, selectedFilter, selectedFromDate, selectedToDate]);
+  }, [
+    transactions,
+    selectedFilter,
+    selectedFromDate,
+    selectedToDate,
+    receiptSearch,
+  ]);
 
   const filteredSummary = useMemo(() => {
     const completedRows = filteredTransactions.filter(
@@ -987,6 +1084,16 @@ export default function MpesaDemoLanding() {
 
   const handleDownloadRecords = () => {
     if (filteredTransactions.length === 0) {
+      showToast("No records available to download.", "error");
+      return;
+    }
+
+    setShowDownloadConfirmation(true);
+  };
+
+  const confirmDownloadRecords = () => {
+    if (filteredTransactions.length === 0) {
+      setShowDownloadConfirmation(false);
       showToast("No records available to download.", "error");
       return;
     }
@@ -1018,6 +1125,8 @@ export default function MpesaDemoLanding() {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    setShowDownloadConfirmation(false);
+    showToast("Download started.", "success");
   };
 
   const navItems = [
@@ -1203,6 +1312,83 @@ export default function MpesaDemoLanding() {
           </div>
         </div>
       </div>
+
+      {showDownloadConfirmation && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="download-confirmation-title"
+        >
+          <div className="w-full max-w-md rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-5 shadow-2xl shadow-black/40 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
+                  <Download size={20} strokeWidth={1.8} />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
+                    CSV export
+                  </p>
+                  <h2
+                    id="download-confirmation-title"
+                    className="mt-1 text-lg font-semibold text-white"
+                  >
+                    Download records?
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDownloadConfirmation(false)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
+                aria-label="Close download confirmation"
+              >
+                <X size={18} strokeWidth={1.8} />
+              </button>
+            </div>
+
+            <p className="mt-4 text-sm leading-6 text-white/70">
+              You are about to download {filteredTransactions.length} filtered{" "}
+              {filteredTransactions.length === 1 ? "record" : "records"} as a
+              CSV file.
+            </p>
+
+            <div className="mt-4 grid gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-white/55">Filtered total</span>
+                <span className="font-semibold text-emerald-100">
+                  KES {formatAmount(filteredSummary.totalCollected)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-white/55">Receipt search</span>
+                <span className="max-w-[12rem] truncate font-medium text-white/85">
+                  {receiptSearch.trim() || "Any code"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setShowDownloadConfirmation(false)}
+                className="flex-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDownloadRecords}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
+              >
+                <Download size={16} strokeWidth={1.9} />
+                Download CSV
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
         <header className="mb-6 flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-5 lg:flex-row lg:items-center lg:justify-between">
@@ -2135,16 +2321,46 @@ export default function MpesaDemoLanding() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <div className="w-full sm:w-auto">
+              <div className="grid gap-3 md:grid-cols-3">
+                {[
+                  ["Today", collectionMetrics.today],
+                  ["This week", collectionMetrics.week],
+                  ["This month", collectionMetrics.month],
+                ].map(([label, metric]) => (
+                  <div
+                    key={label}
+                    className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                        {label}
+                      </p>
+                      <CalendarDays
+                        size={16}
+                        className="shrink-0 text-emerald-200/80"
+                      />
+                    </div>
+                    <p className="mt-3 text-xl font-semibold text-white">
+                      KES {formatAmount(metric.total)}
+                    </p>
+                    <p className="mt-1 text-xs text-white/50">
+                      {metric.count} complete{" "}
+                      {metric.count === 1 ? "payment" : "payments"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,180px)_minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
+                  <div className="min-w-0">
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
                       Filter by status
                     </label>
                     <select
                       value={selectedFilter}
                       onChange={(e) => setSelectedFilter(e.target.value)}
-                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[180px]"
+                      className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     >
                       <option value="Total" className="bg-slate-900 text-white">
                         Total
@@ -2164,7 +2380,7 @@ export default function MpesaDemoLanding() {
                     </select>
                   </div>
 
-                  <div className="w-full sm:w-auto">
+                  <div className="min-w-0">
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
                       From date
                     </label>
@@ -2173,11 +2389,11 @@ export default function MpesaDemoLanding() {
                       value={selectedFromDate}
                       max={selectedToDate || undefined}
                       onChange={(e) => setSelectedFromDate(e.target.value)}
-                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[170px]"
+                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     />
                   </div>
 
-                  <div className="w-full sm:w-auto">
+                  <div className="min-w-0">
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
                       To date
                     </label>
@@ -2186,30 +2402,53 @@ export default function MpesaDemoLanding() {
                       value={selectedToDate}
                       min={selectedFromDate || undefined}
                       onChange={(e) => setSelectedToDate(e.target.value)}
-                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40 sm:w-[170px]"
+                      className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
                     />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                      Receipt code
+                    </label>
+                    <div className="relative">
+                      <Search
+                        size={16}
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                      />
+                      <input
+                        type="search"
+                        value={receiptSearch}
+                        onChange={(e) => setReceiptSearch(e.target.value)}
+                        placeholder="Search code"
+                        className="w-full select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm text-white placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                      />
+                    </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleDownloadRecords}
                     disabled={filteredTransactions.length === 0}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
                   >
                     <Download size={17} strokeWidth={1.9} />
                     Download Records
                   </button>
                 </div>
 
-                {(selectedFromDate || selectedToDate || selectedFilter !== "Total") && (
+                {(selectedFromDate ||
+                  selectedToDate ||
+                  selectedFilter !== "Total" ||
+                  receiptSearch.trim()) && (
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedFromDate("");
                       setSelectedToDate("");
                       setSelectedFilter("Total");
+                      setReceiptSearch("");
                     }}
-                    className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15"
+                    className="self-start rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
                   >
                     Clear filters
                   </button>
