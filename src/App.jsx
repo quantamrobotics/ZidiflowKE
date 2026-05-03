@@ -102,11 +102,11 @@ function statusClasses(status) {
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
 }
 
-function Spinner({
-  className = "border-slate-900/30 border-t-slate-900",
-}) {
+function Spinner({ className = "border-slate-900/30 border-t-slate-900" }) {
   return (
-    <span className={`inline-block h-4 w-4 animate-spin rounded-full border-2 ${className}`} />
+    <span
+      className={`inline-block h-4 w-4 animate-spin rounded-full border-2 ${className}`}
+    />
   );
 }
 
@@ -207,7 +207,8 @@ export default function MpesaDemoLanding() {
     return client;
   };
 
-  const getCurrentAuthUser = () => firebaseClientRef.current?.auth?.currentUser ?? null;
+  const getCurrentAuthUser = () =>
+    firebaseClientRef.current?.auth?.currentUser ?? null;
 
   const showToast = (text, type = "success") => {
     setToast({
@@ -345,7 +346,9 @@ export default function MpesaDemoLanding() {
     return "";
   };
 
-  const createAuthorizedHeaders = async (currentUser = getCurrentAuthUser()) => {
+  const createAuthorizedHeaders = async (
+    currentUser = getCurrentAuthUser(),
+  ) => {
     if (!currentUser) {
       throw new Error("You must be logged in to manage payment settings.");
     }
@@ -580,7 +583,8 @@ export default function MpesaDemoLanding() {
     } catch (error) {
       const friendlyMessage = error?.code
         ? getFriendlyFirebaseError(error, "signup")
-        : error.message || "Unable to Create account right now. Please try again.";
+        : error.message ||
+          "Unable to Create account right now. Please try again.";
       setAuthMessage(friendlyMessage);
       showToast(friendlyMessage, "error");
     } finally {
@@ -699,7 +703,10 @@ export default function MpesaDemoLanding() {
         if (active) {
           setAuthReady(true);
           setHistoryLoading(false);
-          showToast("Unable to initialize secure services. Please refresh and try again.", "error");
+          showToast(
+            "Unable to initialize secure services. Please refresh and try again.",
+            "error",
+          );
         }
       }
     };
@@ -719,7 +726,8 @@ export default function MpesaDemoLanding() {
     let active = true;
 
     const watchUserSession = async () => {
-      const { auth, authModule, db, firestoreModule } = await getFirebaseClient();
+      const { auth, authModule, db, firestoreModule } =
+        await getFirebaseClient();
 
       if (!active) {
         return;
@@ -768,7 +776,9 @@ export default function MpesaDemoLanding() {
   const handleDelete = async (id) => {
     try {
       const { db, firestoreModule } = await getFirebaseClient();
-      await firestoreModule.deleteDoc(firestoreModule.doc(db, "transactions", id));
+      await firestoreModule.deleteDoc(
+        firestoreModule.doc(db, "transactions", id),
+      );
       showDeleteToast();
     } catch (error) {
       console.error("Delete error:", error);
@@ -856,7 +866,9 @@ export default function MpesaDemoLanding() {
         },
         (error) => {
           setHistoryLoading(false);
-          setHistoryError(error.message || "Unable to load transaction history.");
+          setHistoryError(
+            error.message || "Unable to load transaction history.",
+          );
         },
       );
     };
@@ -1149,7 +1161,8 @@ export default function MpesaDemoLanding() {
       icon: Settings,
     },
   ];
-  const currentView = navItems.find((item) => item.id === activeView) || navItems[0];
+  const currentView =
+    navItems.find((item) => item.id === activeView) || navItems[0];
   const CurrentViewIcon = currentView.icon;
   const paymentStatusLabel = hasPaymentConfig ? "Ready" : "Setup needed";
   const paymentStatusClasses = hasPaymentConfig
@@ -1408,7 +1421,9 @@ export default function MpesaDemoLanding() {
 
           {user && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}>
+              <div
+                className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}
+              >
                 {hasPaymentConfig ? (
                   <CheckCircle2 size={15} strokeWidth={1.8} />
                 ) : (
@@ -1441,126 +1456,97 @@ export default function MpesaDemoLanding() {
           )}
         </header>
         {!user && (
-        <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
-          {!authReady ? (
-            <div
-              className="flex w-full max-w-md flex-col items-center gap-4 rounded-[1.75rem] border border-white/15 bg-white/10 px-6 py-8 text-center shadow-2xl shadow-emerald-950/30 backdrop-blur-2xl sm:px-8"
-              aria-busy="true"
-              role="status"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 shadow-lg shadow-emerald-950/20">
-                <Spinner className="h-6 w-6 border-emerald-200/25 border-t-emerald-200" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
-                  ZidiFlow
-                </p>
-                <h2 className="mt-2 text-lg font-semibold text-white">
-                  Checking your session
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-white/65">
-                  Securely loading your account details.
-                </p>
-              </div>
-              <div className="grid w-full gap-3" aria-hidden="true">
-                <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
-                <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
-              </div>
-            </div>
-          ) : (
-            <div
-              className="flex w-full max-w-md flex-col gap-3"
-              aria-busy={authLoading}
-            >
-              <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
-                <button
-                  type="button"
-                  disabled={authLoading}
-                  onClick={() => {
-                    setAuthMode("login");
-                    setEmail("");
-                    setPassword("");
-                    setConfirmPassword("");
-                    setShowPassword(false);
-                    setAuthMessage("");
-                  }}
-                  className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                    authMode === "login"
-                      ? "bg-white text-slate-900"
-                      : "text-white/75"
-                  }`}
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  disabled={authLoading}
-                  onClick={() => {
-                    setAuthMode("signup");
-                    setEmail("");
-                    setPassword("");
-                    setConfirmPassword("");
-                    setShowPassword(false);
-                    setAuthMessage("");
-                  }}
-                  className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                    authMode === "signup"
-                      ? "bg-white text-slate-900"
-                      : "text-white/75"
-                  }`}
-                >
-                  Sign up
-                </button>
-              </div>
-
-              <form
-                onSubmit={authMode === "signup" ? handleSignUp : handleLogin}
-                className="flex flex-col gap-3"
+          <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
+            {!authReady ? (
+              <div
+                className="flex w-full max-w-md flex-col items-center gap-4 rounded-[1.75rem] border border-white/15 bg-white/10 px-6 py-8 text-center shadow-2xl shadow-emerald-950/30 backdrop-blur-2xl sm:px-8"
+                aria-busy="true"
+                role="status"
               >
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address"
-                  disabled={authLoading}
-                  className="select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
-                />
-
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
-                    disabled={authLoading}
-                    className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
-                      passwordMismatch
-                        ? "border border-red-400/60 focus:border-red-400"
-                        : "border border-white/20 focus:border-emerald-400/40"
-                    }`}
-                  />
-
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 shadow-lg shadow-emerald-950/20">
+                  <Spinner className="h-6 w-6 border-emerald-200/25 border-t-emerald-200" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
+                    ZidiFlow
+                  </p>
+                  <h2 className="mt-2 text-lg font-semibold text-white">
+                    Checking your session
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-white/65">
+                    Securely loading your account details.
+                  </p>
+                </div>
+                <div className="grid w-full gap-3" aria-hidden="true">
+                  <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
+                  <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
+                </div>
+              </div>
+            ) : (
+              <div
+                className="flex w-full max-w-md flex-col gap-3"
+                aria-busy={authLoading}
+              >
+                <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
-                    title={showPassword ? "Hide password" : "Show password"}
+                    disabled={authLoading}
+                    onClick={() => {
+                      setAuthMode("login");
+                      setEmail("");
+                      setPassword("");
+                      setConfirmPassword("");
+                      setShowPassword(false);
+                      setAuthMessage("");
+                    }}
+                    className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                      authMode === "login"
+                        ? "bg-white text-slate-900"
+                        : "text-white/75"
+                    }`}
                   >
-                    {showPassword ? (
-                      <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" />
-                    ) : (
-                      <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
-                    )}
+                    Log in
+                  </button>
+                  <button
+                    type="button"
+                    disabled={authLoading}
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setEmail("");
+                      setPassword("");
+                      setConfirmPassword("");
+                      setShowPassword(false);
+                      setAuthMessage("");
+                    }}
+                    className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                      authMode === "signup"
+                        ? "bg-white text-slate-900"
+                        : "text-white/75"
+                    }`}
+                  >
+                    Sign up
                   </button>
                 </div>
 
-                {authMode === "signup" && (
+                <form
+                  onSubmit={authMode === "signup" ? handleSignUp : handleLogin}
+                  className="flex flex-col gap-3"
+                >
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email address"
+                    disabled={authLoading}
+                    className="select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
+                  />
+
                   <div className="relative">
                     <input
                       type={showPassword ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Confirm password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password"
                       disabled={authLoading}
                       className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
                         passwordMismatch
@@ -1576,181 +1562,218 @@ export default function MpesaDemoLanding() {
                       title={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? (
-                        <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <EyeOff
+                          size={18}
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
                       ) : (
                         <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
                       )}
                     </button>
                   </div>
-                )}
 
-                {authMode === "signup" && passwordMismatch && (
-                  <p className="text-sm text-red-300">
-                    Passwords do not match.
-                  </p>
-                )}
-
-                {authMode === "signup" && (
-                  <div className="space-y-4 rounded-[1.6rem] border border-white/15 bg-black/20 p-4 backdrop-blur-xl">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
-                          Live Payments Setup
-                        </p>
-                        <h3 className="mt-1 text-base font-semibold text-white">
-                          Configure M-Pesa during sign up
-                        </h3>
-                      </div>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-white/60">
-                        Optional
-                      </span>
-                    </div>
-
-                    <p className="text-sm leading-6 text-white/70">
-                      Add your credentials now or finish this later in
-                      Settings.
-                    </p>
-
-                    <input
-                      type="text"
-                      value={mpesaSettings.businessName}
-                      onChange={(e) =>
-                        updateMpesaField("businessName", e.target.value)
-                      }
-                      placeholder="Business name"
-                      disabled={authLoading}
-                      className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                    />
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <select
-                        value={mpesaSettings.environment}
-                        onChange={(e) =>
-                          updateMpesaField("environment", e.target.value)
-                        }
+                  {authMode === "signup" && (
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Confirm password"
                         disabled={authLoading}
-                        className="w-full cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
+                        className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
+                          passwordMismatch
+                            ? "border border-red-400/60 focus:border-red-400"
+                            : "border border-white/20 focus:border-emerald-400/40"
+                        }`}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
+                        title={showPassword ? "Hide password" : "Show password"}
                       >
-                        <option value="production" className="bg-slate-950">
-                          Production (Live)
-                        </option>
-                        <option value="sandbox" className="bg-slate-950">
-                          Sandbox (Test)
-                        </option>
-                      </select>
-
-                      <input
-                        type="text"
-                        value={mpesaSettings.shortcode}
-                        onChange={(e) =>
-                          updateMpesaField("shortcode", e.target.value)
-                        }
-                        placeholder="PayBill / Till shortcode"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
+                        {showPassword ? (
+                          <EyeOff
+                            size={18}
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+                        )}
+                      </button>
                     </div>
+                  )}
 
-                    <input
-                      type="text"
-                      value={mpesaSettings.consumerKey}
-                      onChange={(e) =>
-                        updateMpesaField("consumerKey", e.target.value)
-                      }
-                      placeholder="Consumer Key"
-                      disabled={authLoading}
-                      className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                    />
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <input
-                        type="password"
-                        value={mpesaSettings.consumerSecret}
-                        onChange={(e) =>
-                          updateMpesaField("consumerSecret", e.target.value)
-                        }
-                        placeholder="Consumer Secret"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-
-                      <input
-                        type="password"
-                        value={mpesaSettings.passkey}
-                        onChange={(e) =>
-                          updateMpesaField("passkey", e.target.value)
-                        }
-                        placeholder="LNM Passkey"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <input
-                        type="text"
-                        value={mpesaSettings.defaultAccountReference}
-                        onChange={(e) =>
-                          updateMpesaField(
-                            "defaultAccountReference",
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Default account reference"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-
-                      <input
-                        type="text"
-                        value={mpesaSettings.defaultTransactionDesc}
-                        onChange={(e) =>
-                          updateMpesaField(
-                            "defaultTransactionDesc",
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Default transaction description"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-                    </div>
-
-                    <p className="text-xs leading-5 text-white/55">
-                      Get these values from Daraja. Secrets are stored
-                      encrypted.
+                  {authMode === "signup" && passwordMismatch && (
+                    <p className="text-sm text-red-300">
+                      Passwords do not match.
                     </p>
+                  )}
+
+                  {authMode === "signup" && (
+                    <div className="space-y-4 rounded-[1.6rem] border border-white/15 bg-black/20 p-4 backdrop-blur-xl">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
+                            Live Payments Setup
+                          </p>
+                          <h3 className="mt-1 text-base font-semibold text-white">
+                            Configure M-Pesa during sign up
+                          </h3>
+                        </div>
+                        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-white/60">
+                          Optional
+                        </span>
+                      </div>
+
+                      <p className="text-sm leading-6 text-white/70">
+                        Add your credentials now or finish this later in
+                        Settings.
+                      </p>
+
+                      <input
+                        type="text"
+                        value={mpesaSettings.businessName}
+                        onChange={(e) =>
+                          updateMpesaField("businessName", e.target.value)
+                        }
+                        placeholder="Business name"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <select
+                          value={mpesaSettings.environment}
+                          onChange={(e) =>
+                            updateMpesaField("environment", e.target.value)
+                          }
+                          disabled={authLoading}
+                          className="w-full cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
+                        >
+                          <option value="production" className="bg-slate-950">
+                            Production (Live)
+                          </option>
+                          <option value="sandbox" className="bg-slate-950">
+                            Sandbox (Test)
+                          </option>
+                        </select>
+
+                        <input
+                          type="text"
+                          value={mpesaSettings.shortcode}
+                          onChange={(e) =>
+                            updateMpesaField("shortcode", e.target.value)
+                          }
+                          placeholder="PayBill / Till shortcode"
+                          disabled={authLoading}
+                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                        />
+                      </div>
+
+                      <input
+                        type="text"
+                        value={mpesaSettings.consumerKey}
+                        onChange={(e) =>
+                          updateMpesaField("consumerKey", e.target.value)
+                        }
+                        placeholder="Consumer Key"
+                        disabled={authLoading}
+                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                      />
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="password"
+                          value={mpesaSettings.consumerSecret}
+                          onChange={(e) =>
+                            updateMpesaField("consumerSecret", e.target.value)
+                          }
+                          placeholder="Consumer Secret"
+                          disabled={authLoading}
+                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                        />
+
+                        <input
+                          type="password"
+                          value={mpesaSettings.passkey}
+                          onChange={(e) =>
+                            updateMpesaField("passkey", e.target.value)
+                          }
+                          placeholder="LNM Passkey"
+                          disabled={authLoading}
+                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={mpesaSettings.defaultAccountReference}
+                          onChange={(e) =>
+                            updateMpesaField(
+                              "defaultAccountReference",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Default account reference"
+                          disabled={authLoading}
+                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                        />
+
+                        <input
+                          type="text"
+                          value={mpesaSettings.defaultTransactionDesc}
+                          onChange={(e) =>
+                            updateMpesaField(
+                              "defaultTransactionDesc",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Default transaction description"
+                          disabled={authLoading}
+                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
+                        />
+                      </div>
+
+                      <p className="text-xs leading-5 text-white/55">
+                        Get these values from Daraja. Secrets are stored
+                        encrypted.
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="cursor-pointer rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {authLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner />
+                        {authMode === "signup"
+                          ? "Creating account..."
+                          : "Logging in..."}
+                      </span>
+                    ) : authMode === "signup" ? (
+                      "Create account"
+                    ) : (
+                      "Log in"
+                    )}
+                  </button>
+                </form>
+
+                {authMessage && (
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white/80 backdrop-blur-xl">
+                    {authMessage}
                   </div>
                 )}
-
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="cursor-pointer rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {authLoading ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Spinner />
-                      {authMode === "signup"
-                        ? "Creating account..."
-                        : "Logging in..."}
-                    </span>
-                  ) : authMode === "signup" ? (
-                    "Create account"
-                  ) : (
-                    "Log in"
-                  )}
-                </button>
-              </form>
-
-              {authMessage && (
-                <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white/80 backdrop-blur-xl">
-                  {authMessage}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
         )}
 
         {user && (
@@ -1848,729 +1871,806 @@ export default function MpesaDemoLanding() {
               </div>
 
               <div className="grid gap-6">
-          <section className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "settings" ? "" : "hidden"}`}>
-            <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-emerald-200">Settings</p>
-                <h2 className="mt-1 text-2xl font-semibold text-white">
-                  Payment setup
-                </h2>
-              </div>
-              <div
-                className={`w-full rounded-2xl border px-3 py-2 text-xs font-medium sm:w-auto ${
-                  hasPaymentConfig
-                    ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
-                    : "border-amber-300/20 bg-amber-400/10 text-amber-100"
-                }`}
-              >
-                <div className="flex flex-col items-center gap-2 sm:items-end">
-                  <span>{hasPaymentConfig ? "Configured" : "Needs setup"}</span>
-                  {user && (
-                    <button
-                      type="button"
-                      onClick={() => setShowSettingsPanel((current) => !current)}
-                      className="inline-flex cursor-pointer w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
-                      title={
-                        showSettingsPanel
-                          ? "Hide payment settings"
-                          : "Open payment settings"
-                      }
-                    >
-                      <Settings size={14} strokeWidth={1.8} className="shrink-0" />
-                      {showSettingsPanel ? "Hide settings" : "Show settings"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {user ? (
-              <div className="space-y-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                      Last test
-                    </p>
-                    <p className="mt-2 text-sm text-white/85">
-                      {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}
-                    </p>
-                    <p
-                      className={`mt-2 text-sm ${
-                        mpesaSettingsMeta.lastTestStatus === "success"
-                          ? "text-emerald-300"
-                          : mpesaSettingsMeta.lastTestStatus === "error"
-                            ? "text-red-300"
-                            : "text-white/55"
+                <section
+                  className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "settings" ? "" : "hidden"}`}
+                >
+                  <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-emerald-200">
+                        Settings
+                      </p>
+                      <h2 className="mt-1 text-2xl font-semibold text-white">
+                        Payment setup
+                      </h2>
+                    </div>
+                    <div
+                      className={`w-full rounded-2xl border px-3 py-2 text-xs font-medium sm:w-auto ${
+                        hasPaymentConfig
+                          ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
+                          : "border-amber-300/20 bg-amber-400/10 text-amber-100"
                       }`}
                     >
-                      {mpesaSettingsMeta.lastTestMessage ||
-                        "Run a test after saving your credentials."}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                        Security
-                      </p>
-                      <ShieldCheck size={16} className="text-emerald-200/80" />
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-white/80">
-                      Secrets stay hidden in the UI and encrypted on the server.
-                    </p>
-                  </div>
-                </div>
-
-                {!showSettingsPanel && (
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                    Settings are hidden. Open them only when you need to update
-                    Daraja credentials.
-                  </div>
-                )}
-
-                {showSettingsPanel && (
-                  <>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Business Name
-                        </label>
-                        <input
-                          type="text"
-                          value={mpesaSettings.businessName}
-                          onChange={(e) =>
-                            updateMpesaField("businessName", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder="ZidiFlow Limited"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Environment
-                        </label>
-                        <select
-                          value={mpesaSettings.environment}
-                          onChange={(e) =>
-                            updateMpesaField("environment", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          className="w-full cursor-pointer rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        >
-                          <option value="production" className="bg-slate-950">
-                            Production (Live)
-                          </option>
-                          <option value="sandbox" className="bg-slate-950">
-                            Sandbox (Test)
-                          </option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Shortcode
-                        </label>
-                        <input
-                          type="text"
-                          value={mpesaSettings.shortcode}
-                          onChange={(e) =>
-                            updateMpesaField("shortcode", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder="174379"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Consumer Key
-                        </label>
-                        <input
-                          type="text"
-                          value={mpesaSettings.consumerKey}
-                          onChange={(e) =>
-                            updateMpesaField("consumerKey", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder="Consumer Key"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Consumer Secret
-                        </label>
-                        <input
-                          type="password"
-                          value={mpesaSettings.consumerSecret}
-                          onChange={(e) =>
-                            updateMpesaField("consumerSecret", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder={
-                            mpesaSettingsMeta.hasConsumerSecret
-                              ? "Saved securely. Enter only to replace."
-                              : "Consumer Secret"
-                          }
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          LNM Passkey
-                        </label>
-                        <input
-                          type="password"
-                          value={mpesaSettings.passkey}
-                          onChange={(e) =>
-                            updateMpesaField("passkey", e.target.value)
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder={
-                            mpesaSettingsMeta.hasPasskey
-                              ? "Saved securely. Enter only to replace."
-                              : "LNM Passkey"
-                          }
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Default Account Reference
-                        </label>
-                        <input
-                          type="text"
-                          value={mpesaSettings.defaultAccountReference}
-                          onChange={(e) =>
-                            updateMpesaField(
-                              "defaultAccountReference",
-                              e.target.value,
-                            )
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder="Invoice / Business reference"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-medium text-white/85">
-                          Default Transaction Description
-                        </label>
-                        <input
-                          type="text"
-                          value={mpesaSettings.defaultTransactionDesc}
-                          onChange={(e) =>
-                            updateMpesaField(
-                              "defaultTransactionDesc",
-                              e.target.value,
-                            )
-                          }
-                          disabled={
-                            settingsLoading || settingsSaving || settingsTesting
-                          }
-                          placeholder="Customer payment"
-                          className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                      Paste your Daraja app credentials here. Use `Production`
-                      for live money and `Sandbox` while testing.
-                    </div>
-
-                    {settingsMessage && (
-                      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
-                        {settingsMessage}
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={handleSaveSettings}
-                        disabled={
-                          settingsLoading || settingsSaving || settingsTesting
-                        }
-                        className="flex-1 cursor-pointer rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
-                      >
-                        {settingsSaving ? (
-                          <span className="inline-flex items-center gap-2">
-                            <Spinner />
-                            Saving...
-                          </span>
-                        ) : (
-                          "Save Settings"
+                      <div className="flex flex-col items-center gap-2 sm:items-end">
+                        <span>
+                          {hasPaymentConfig ? "Configured" : "Needs setup"}
+                        </span>
+                        {user && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowSettingsPanel((current) => !current)
+                            }
+                            className="inline-flex cursor-pointer w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
+                            title={
+                              showSettingsPanel
+                                ? "Hide payment settings"
+                                : "Open payment settings"
+                            }
+                          >
+                            <Settings
+                              size={14}
+                              strokeWidth={1.8}
+                              className="shrink-0"
+                            />
+                            {showSettingsPanel
+                              ? "Hide settings"
+                              : "Show settings"}
+                          </button>
                         )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleTestSettings}
-                        disabled={
-                          settingsLoading || settingsSaving || settingsTesting
-                        }
-                        className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-                      >
-                        {settingsTesting ? (
-                          <span className="inline-flex items-center gap-2">
-                            <Spinner />
-                            Testing...
-                          </span>
-                        ) : (
-                          "Test Connection"
-                        )}
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
-                Log in to save and test your M-Pesa credentials.
-              </div>
-            )}
-          </section>
-
-          <section className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "payments" ? "" : "hidden"}`}>
-            <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-emerald-200">
-                  Payments
-                </p>
-                <h2 className="mt-1 text-2xl font-semibold text-white">
-                  Request payment
-                </h2>
-              </div>
-              <div className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-center text-xs font-medium sm:w-auto ${paymentStatusClasses}`}>
-                {hasPaymentConfig ? (
-                  <CheckCircle2 size={15} strokeWidth={1.8} />
-                ) : (
-                  <XCircle size={15} strokeWidth={1.8} />
-                )}
-                {paymentStatusLabel}
-              </div>
-            </div>
-
-            <div className="mb-5 grid gap-2 sm:grid-cols-3">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Wallet size={15} className="shrink-0 text-emerald-200/80" />
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                    Total
-                  </p>
-                </div>
-                <p className="text-base font-semibold text-white">
-                  {summary.total}
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <CheckCircle2 size={15} className="shrink-0 text-emerald-200" />
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100/65">
-                    Complete
-                  </p>
-                </div>
-                <p className="text-base font-semibold text-white">
-                  {summary.completed}
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-300/15 bg-red-400/10 px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <XCircle size={15} className="shrink-0 text-red-200" />
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-red-100/65">
-                    Cancelled
-                  </p>
-                </div>
-                <p className="text-base font-semibold text-white">
-                  {summary.cancelled}
-                </p>
-              </div>
-            </div>
-
-            <form className="space-y-5" onSubmit={handleSubmit}>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-white/85">
-                  M-Pesa Phone Number
-                </label>
-                <div className="relative">
-                  <Phone
-                    size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                  />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="254712345678"
-                    className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-white/85">
-                  Payment Amount (KES)
-                </label>
-                <div className="relative">
-                  <CreditCard
-                    size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                  />
-                  <input
-                    type="number"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="100"
-                    className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || !user || !hasPaymentConfig}
-                className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {loading ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 size={18} className="animate-spin" />
-                    Processing...
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2">
-                    <CreditCard size={18} />
-                    Request Payment
-                  </span>
-                )}
-              </button>
-            </form>
-
-            <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-              {!hasPaymentConfig && (
-                <p className="mb-3 text-sm leading-6 text-amber-200">
-                  Complete setup before requesting payment.
-                </p>
-              )}
-              <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                Status
-              </p>
-              <p
-                className={`mt-2 text-sm leading-6 ${
-                  messageType === "error"
-                    ? "text-red-300"
-                    : messageType === "success"
-                      ? "text-emerald-300"
-                      : "text-white/80"
-                }`}
-              >
-                {message}
-              </p>
-            </div>
-          </section>
-
-          <section
-            ref={historyRef}
-            className={`min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 ${activeView === "history" ? "" : "hidden"}`}
-          >
-            <div className="mb-6 flex flex-col gap-3">
-              <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-                <div className="text-center sm:text-left">
-                  <p className="text-sm font-medium text-emerald-200">
-                    Recent activity
-                  </p>
-                  <h2 className="mt-1 text-2xl font-semibold text-white">
-                    History
-                  </h2>
-                </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
-                    <span className="text-emerald-100/65">Collected</span>{" "}
-                    <span className="font-semibold">
-                      KES {formatAmount(filteredSummary.totalCollected)}
-                    </span>
-                  </div>
-                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
-                    {historyLoading
-                      ? "Loading..."
-                      : historyError
-                        ? "History unavailable"
-                        : `${filteredTransactions.length} records`}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-3">
-                {[
-                  ["Today", collectionMetrics.today],
-                  ["This week", collectionMetrics.week],
-                  ["This month", collectionMetrics.month],
-                ].map(([label, metric]) => (
-                  <div
-                    key={label}
-                    className="rounded-2xl border border-white/10 bg-black/20 p-4"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                        {label}
-                      </p>
-                      <CalendarDays
-                        size={16}
-                        className="shrink-0 text-emerald-200/80"
-                      />
-                    </div>
-                    <p className="mt-3 text-xl font-semibold text-white">
-                      KES {formatAmount(metric.total)}
-                    </p>
-                    <p className="mt-1 text-xs text-white/50">
-                      {metric.count} complete{" "}
-                      {metric.count === 1 ? "payment" : "payments"}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,180px)_minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
-                  <div className="min-w-0">
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                      Filter by status
-                    </label>
-                    <select
-                      value={selectedFilter}
-                      onChange={(e) => setSelectedFilter(e.target.value)}
-                      className="w-full cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                    >
-                      <option value="Total" className="bg-slate-900 text-white">
-                        Total
-                      </option>
-                      <option
-                        value="Complete"
-                        className="bg-slate-900 text-white"
-                      >
-                        Complete
-                      </option>
-                      <option
-                        value="Cancelled"
-                        className="bg-slate-900 text-white"
-                      >
-                        Cancelled
-                      </option>
-                    </select>
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                      From date
-                    </label>
-                    <input
-                      type="date"
-                      value={selectedFromDate}
-                      max={selectedToDate || undefined}
-                      onChange={(e) => setSelectedFromDate(e.target.value)}
-                      className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                      To date
-                    </label>
-                    <input
-                      type="date"
-                      value={selectedToDate}
-                      min={selectedFromDate || undefined}
-                      onChange={(e) => setSelectedToDate(e.target.value)}
-                      className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                      Receipt code
-                    </label>
-                    <div className="relative">
-                      <Search
-                        size={16}
-                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                      />
-                      <input
-                        type="search"
-                        value={receiptSearch}
-                        onChange={(e) => setReceiptSearch(e.target.value)}
-                        placeholder="Search code"
-                        className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm text-white placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                      />
+                      </div>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleDownloadRecords}
-                    disabled={filteredTransactions.length === 0}
-                    className="inline-flex cursor-pointer w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
-                  >
-                    <Download size={17} strokeWidth={1.9} />
-                    Download Records
-                  </button>
-                </div>
+                  {user ? (
+                    <div className="space-y-5">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                          <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                            Last test
+                          </p>
+                          <p className="mt-2 text-sm text-white/85">
+                            {formatDateTimeLabel(
+                              mpesaSettingsMeta.lastTestedAt,
+                            )}
+                          </p>
+                          <p
+                            className={`mt-2 text-sm ${
+                              mpesaSettingsMeta.lastTestStatus === "success"
+                                ? "text-emerald-300"
+                                : mpesaSettingsMeta.lastTestStatus === "error"
+                                  ? "text-red-300"
+                                  : "text-white/55"
+                            }`}
+                          >
+                            {mpesaSettingsMeta.lastTestMessage ||
+                              "Run a test after saving your credentials."}
+                          </p>
+                        </div>
 
-                {(selectedFromDate ||
-                  selectedToDate ||
-                  selectedFilter !== "Total" ||
-                  receiptSearch.trim()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedFromDate("");
-                      setSelectedToDate("");
-                      setSelectedFilter("Total");
-                      setReceiptSearch("");
-                    }}
-                    className="self-start cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            </div>
+                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                              Security
+                            </p>
+                            <ShieldCheck
+                              size={16}
+                              className="text-emerald-200/80"
+                            />
+                          </div>
+                          <p className="mt-2 text-sm leading-6 text-white/80">
+                            Secrets stay hidden in the UI and encrypted on the
+                            server.
+                          </p>
+                        </div>
+                      </div>
 
-            <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
-              <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
-                <div>Date</div>
-                <div>Time</div>
-                <div>Phone</div>
-                <div>Amount</div>
-                <div>M-Pesa Code</div>
-                <div>Status</div>
-                <div>Action</div>
-              </div>
+                      {!showSettingsPanel && (
+                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
+                          Settings are hidden. Open them only when you need to
+                          update Daraja credentials.
+                        </div>
+                      )}
 
-              <div className="max-h-[480px] overflow-y-auto">
-                {historyLoading ? (
-                  <div className="p-6 text-sm text-white/60">
-                    Loading history...
-                  </div>
-                ) : historyError ? (
-                  <div className="p-6 text-sm text-red-200">{historyError}</div>
-                ) : filteredTransactions.length === 0 ? (
-                  <div className="p-6 text-sm text-white/60">
-                    No transactions found.
-                  </div>
-                ) : (
-                  <>
-                    <div className="hidden lg:block">
-                      {filteredTransactions.map((item) => (
-                        <div
-                          key={item.id}
-                          className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
-                        >
-                          <div className="text-white/70">
-                            {item.date || "—"}
+                      {showSettingsPanel && (
+                        <>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="sm:col-span-2">
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Business Name
+                              </label>
+                              <input
+                                type="text"
+                                value={mpesaSettings.businessName}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "businessName",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder="ZidiFlow Limited"
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Environment
+                              </label>
+                              <select
+                                value={mpesaSettings.environment}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "environment",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                className="w-full cursor-pointer rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              >
+                                <option
+                                  value="production"
+                                  className="bg-slate-950"
+                                >
+                                  Production (Live)
+                                </option>
+                                <option
+                                  value="sandbox"
+                                  className="bg-slate-950"
+                                >
+                                  Sandbox (Test)
+                                </option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Shortcode
+                              </label>
+                              <input
+                                type="text"
+                                value={mpesaSettings.shortcode}
+                                onChange={(e) =>
+                                  updateMpesaField("shortcode", e.target.value)
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder="174379"
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Consumer Key
+                              </label>
+                              <input
+                                type="text"
+                                value={mpesaSettings.consumerKey}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "consumerKey",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder="Consumer Key"
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Consumer Secret
+                              </label>
+                              <input
+                                type="password"
+                                value={mpesaSettings.consumerSecret}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "consumerSecret",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder={
+                                  mpesaSettingsMeta.hasConsumerSecret
+                                    ? "Saved securely. Enter only to replace."
+                                    : "Consumer Secret"
+                                }
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                LNM Passkey
+                              </label>
+                              <input
+                                type="password"
+                                value={mpesaSettings.passkey}
+                                onChange={(e) =>
+                                  updateMpesaField("passkey", e.target.value)
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder={
+                                  mpesaSettingsMeta.hasPasskey
+                                    ? "Saved securely. Enter only to replace."
+                                    : "LNM Passkey"
+                                }
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Default Account Reference
+                              </label>
+                              <input
+                                type="text"
+                                value={mpesaSettings.defaultAccountReference}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "defaultAccountReference",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder="Invoice / Business reference"
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-white/85">
+                                Default Transaction Description
+                              </label>
+                              <input
+                                type="text"
+                                value={mpesaSettings.defaultTransactionDesc}
+                                onChange={(e) =>
+                                  updateMpesaField(
+                                    "defaultTransactionDesc",
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={
+                                  settingsLoading ||
+                                  settingsSaving ||
+                                  settingsTesting
+                                }
+                                placeholder="Customer payment"
+                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                              />
+                            </div>
                           </div>
-                          <div className="text-white/70">
-                            {item.time || "—"}
+
+                          <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
+                            Paste your Daraja app credentials here. Use
+                            `Production` for live money and `Sandbox` while
+                            testing.
                           </div>
-                          <div>{formatPhoneDisplay(item.phone)}</div>
-                          <div>KES {formatAmount(item.amount)}</div>
-                          <div className="font-medium text-emerald-100">
-                            {item.mpesaCode || "—"}
-                          </div>
-                          <div>
-                            <span
-                              className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${statusClasses(item.status)}`}
-                            >
-                              {item.status || "Pending"}
-                            </span>
-                          </div>
-                          <div>
+
+                          {settingsMessage && (
+                            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+                              {settingsMessage}
+                            </div>
+                          )}
+
+                          <div className="flex flex-col gap-3 sm:flex-row">
                             <button
                               type="button"
-                              onClick={() => handleDelete(item.id)}
-                              className="inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
-                              title="Delete transaction"
+                              onClick={handleSaveSettings}
+                              disabled={
+                                settingsLoading ||
+                                settingsSaving ||
+                                settingsTesting
+                              }
+                              className="flex-1 cursor-pointer rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                              <Trash2 size={15} strokeWidth={1.8} />
+                              {settingsSaving ? (
+                                <span className="inline-flex items-center gap-2">
+                                  <Spinner />
+                                  Saving...
+                                </span>
+                              ) : (
+                                "Save Settings"
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={handleTestSettings}
+                              disabled={
+                                settingsLoading ||
+                                settingsSaving ||
+                                settingsTesting
+                              }
+                              className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                            >
+                              {settingsTesting ? (
+                                <span className="inline-flex items-center gap-2">
+                                  <Spinner />
+                                  Testing...
+                                </span>
+                              ) : (
+                                "Test Connection"
+                              )}
                             </button>
                           </div>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
+                      Log in to save and test your M-Pesa credentials.
+                    </div>
+                  )}
+                </section>
+
+                <section
+                  className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "payments" ? "" : "hidden"}`}
+                >
+                  <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-emerald-200">
+                        Payments
+                      </p>
+                      <h2 className="mt-1 text-2xl font-semibold text-white">
+                        Request payment
+                      </h2>
+                    </div>
+                    <div
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-center text-xs font-medium sm:w-auto ${paymentStatusClasses}`}
+                    >
+                      {hasPaymentConfig ? (
+                        <CheckCircle2 size={15} strokeWidth={1.8} />
+                      ) : (
+                        <XCircle size={15} strokeWidth={1.8} />
+                      )}
+                      {paymentStatusLabel}
+                    </div>
+                  </div>
+
+                  <div className="mb-5 grid gap-2 sm:grid-cols-3">
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Wallet
+                          size={15}
+                          className="shrink-0 text-emerald-200/80"
+                        />
+                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                          Total
+                        </p>
+                      </div>
+                      <p className="text-base font-semibold text-white">
+                        {summary.total}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <CheckCircle2
+                          size={15}
+                          className="shrink-0 text-emerald-200"
+                        />
+                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100/65">
+                          Complete
+                        </p>
+                      </div>
+                      <p className="text-base font-semibold text-white">
+                        {summary.completed}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-300/15 bg-red-400/10 px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <XCircle size={15} className="shrink-0 text-red-200" />
+                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-red-100/65">
+                          Cancelled
+                        </p>
+                      </div>
+                      <p className="text-base font-semibold text-white">
+                        {summary.cancelled}
+                      </p>
+                    </div>
+                  </div>
+
+                  <form className="space-y-5" onSubmit={handleSubmit}>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white/85">
+                        M-Pesa Phone Number
+                      </label>
+                      <div className="relative">
+                        <Phone
+                          size={18}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                        />
+                        <input
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="254712345678"
+                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white/85">
+                        Payment Amount (KES)
+                      </label>
+                      <div className="relative">
+                        <CreditCard
+                          size={18}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                        />
+                        <input
+                          type="number"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          placeholder="100"
+                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading || !user || !hasPaymentConfig}
+                      className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {loading ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Loader2 size={18} className="animate-spin" />
+                          Processing...
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-2">
+                          <CreditCard size={18} />
+                          Request Payment
+                        </span>
+                      )}
+                    </button>
+                  </form>
+
+                  <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+                    {!hasPaymentConfig && (
+                      <p className="mb-3 text-sm leading-6 text-amber-200">
+                        Complete setup before requesting payment.
+                      </p>
+                    )}
+                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                      Status
+                    </p>
+                    <p
+                      className={`mt-2 text-sm leading-6 ${
+                        messageType === "error"
+                          ? "text-red-300"
+                          : messageType === "success"
+                            ? "text-emerald-300"
+                            : "text-white/80"
+                      }`}
+                    >
+                      {message}
+                    </p>
+                  </div>
+                </section>
+
+                <section
+                  ref={historyRef}
+                  className={`min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 ${activeView === "history" ? "" : "hidden"}`}
+                >
+                  <div className="mb-6 flex flex-col gap-3">
+                    <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+                      <div className="text-center sm:text-left">
+                        <p className="text-sm font-medium text-emerald-200">
+                          Recent activity
+                        </p>
+                        <h2 className="mt-1 text-2xl font-semibold text-white">
+                          History
+                        </h2>
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
+                          <span className="text-emerald-100/65">Collected</span>{" "}
+                          <span className="font-semibold">
+                            KES {formatAmount(filteredSummary.totalCollected)}
+                          </span>
+                        </div>
+                        <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
+                          {historyLoading
+                            ? "Loading..."
+                            : historyError
+                              ? "History unavailable"
+                              : `${filteredTransactions.length} records`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-3">
+                      {[
+                        ["Today", collectionMetrics.today],
+                        ["This week", collectionMetrics.week],
+                        ["This month", collectionMetrics.month],
+                      ].map(([label, metric]) => (
+                        <div
+                          key={label}
+                          className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                              {label}
+                            </p>
+                            <CalendarDays
+                              size={16}
+                              className="shrink-0 text-emerald-200/80"
+                            />
+                          </div>
+                          <p className="mt-3 text-xl font-semibold text-white">
+                            KES {formatAmount(metric.total)}
+                          </p>
+                          <p className="mt-1 text-xs text-white/50">
+                            {metric.count} complete{" "}
+                            {metric.count === 1 ? "payment" : "payments"}
+                          </p>
                         </div>
                       ))}
                     </div>
 
-                    <div className="space-y-3 lg:hidden p-2">
-                      {filteredTransactions.map((item) => (
-                        <article
-                          key={item.id}
-                          className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm"
-                        >
-                          <div className="mb-1 text-xs uppercase tracking-wide text-white/50">
-                            {item.date || "—"} • {item.time || "—"}
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 text-white/85">
-                            <div className="text-[11px] text-white/60">
-                              Phone
-                            </div>
-                            <div>{formatPhoneDisplay(item.phone)}</div>
-                            <div className="text-[11px] text-white/60">
-                              Amount
-                            </div>
-                            <div>KES {formatAmount(item.amount)}</div>
-                            <div className="text-[11px] text-white/60">
-                              M-Pesa Code
-                            </div>
-                            <div className="font-medium text-emerald-100">
-                              {item.mpesaCode || "—"}
-                            </div>
-                            <div className="text-[11px] text-white/60">
-                              Status
-                            </div>
-                            <div>
-                              <span
-                                className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${statusClasses(item.status)}`}
-                              >
-                                {item.status || "Pending"}
-                              </span>
-                            </div>
-                            <div className="col-span-2 mt-2 flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(item.id)}
-                                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
-                              >
-                                🗑 Delete
-                              </button>
-                            </div>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+                    <div className="flex flex-col gap-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,180px)_minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
+                        <div className="min-w-0">
+                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                            Filter by status
+                          </label>
+                          <select
+                            value={selectedFilter}
+                            onChange={(e) => setSelectedFilter(e.target.value)}
+                            className="w-full cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                          >
+                            <option
+                              value="Total"
+                              className="bg-slate-900 text-white"
+                            >
+                              Total
+                            </option>
+                            <option
+                              value="Complete"
+                              className="bg-slate-900 text-white"
+                            >
+                              Complete
+                            </option>
+                            <option
+                              value="Cancelled"
+                              className="bg-slate-900 text-white"
+                            >
+                              Cancelled
+                            </option>
+                          </select>
+                        </div>
 
-          </section>
+                        <div className="min-w-0">
+                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                            From date
+                          </label>
+                          <input
+                            type="date"
+                            value={selectedFromDate}
+                            max={selectedToDate || undefined}
+                            onChange={(e) =>
+                              setSelectedFromDate(e.target.value)
+                            }
+                            className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                          />
+                        </div>
+
+                        <div className="min-w-0">
+                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                            To date
+                          </label>
+                          <input
+                            type="date"
+                            value={selectedToDate}
+                            min={selectedFromDate || undefined}
+                            onChange={(e) => setSelectedToDate(e.target.value)}
+                            className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                          />
+                        </div>
+
+                        <div className="min-w-0">
+                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                            Receipt code
+                          </label>
+                          <div className="relative">
+                            <Search
+                              size={16}
+                              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                            />
+                            <input
+                              type="search"
+                              value={receiptSearch}
+                              onChange={(e) =>
+                                setReceiptSearch(e.target.value.toUpperCase())
+                              }
+                              placeholder="Search code"
+                              className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm uppercase text-white placeholder:normal-case placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleDownloadRecords}
+                          disabled={filteredTransactions.length === 0}
+                          className="inline-flex cursor-pointer w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
+                        >
+                          <Download size={17} strokeWidth={1.9} />
+                          Download Records
+                        </button>
+                      </div>
+
+                      {(selectedFromDate ||
+                        selectedToDate ||
+                        selectedFilter !== "Total" ||
+                        receiptSearch.trim()) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedFromDate("");
+                            setSelectedToDate("");
+                            setSelectedFilter("Total");
+                            setReceiptSearch("");
+                          }}
+                          className="self-start cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
+                    <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+                      <div>Date</div>
+                      <div>Time</div>
+                      <div>Phone</div>
+                      <div>Amount</div>
+                      <div>M-Pesa Code</div>
+                      <div>Status</div>
+                      <div>Action</div>
+                    </div>
+
+                    <div className="max-h-[480px] overflow-y-auto">
+                      {historyLoading ? (
+                        <div className="p-6 text-sm text-white/60">
+                          Loading history...
+                        </div>
+                      ) : historyError ? (
+                        <div className="p-6 text-sm text-red-200">
+                          {historyError}
+                        </div>
+                      ) : filteredTransactions.length === 0 ? (
+                        <div className="p-6 text-sm text-white/60">
+                          No transactions found.
+                        </div>
+                      ) : (
+                        <>
+                          <div className="hidden lg:block">
+                            {filteredTransactions.map((item) => (
+                              <div
+                                key={item.id}
+                                className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
+                              >
+                                <div className="text-white/70">
+                                  {item.date || "—"}
+                                </div>
+                                <div className="text-white/70">
+                                  {item.time || "—"}
+                                </div>
+                                <div>{formatPhoneDisplay(item.phone)}</div>
+                                <div>KES {formatAmount(item.amount)}</div>
+                                <div className="font-medium text-emerald-100">
+                                  {item.mpesaCode || "—"}
+                                </div>
+                                <div>
+                                  <span
+                                    className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${statusClasses(item.status)}`}
+                                  >
+                                    {item.status || "Pending"}
+                                  </span>
+                                </div>
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(item.id)}
+                                    className="inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
+                                    title="Delete transaction"
+                                  >
+                                    <Trash2 size={15} strokeWidth={1.8} />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="space-y-3 lg:hidden p-2">
+                            {filteredTransactions.map((item) => (
+                              <article
+                                key={item.id}
+                                className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm"
+                              >
+                                <div className="mb-1 text-xs uppercase tracking-wide text-white/50">
+                                  {item.date || "—"} • {item.time || "—"}
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 text-white/85">
+                                  <div className="text-[11px] text-white/60">
+                                    Phone
+                                  </div>
+                                  <div>{formatPhoneDisplay(item.phone)}</div>
+                                  <div className="text-[11px] text-white/60">
+                                    Amount
+                                  </div>
+                                  <div>KES {formatAmount(item.amount)}</div>
+                                  <div className="text-[11px] text-white/60">
+                                    M-Pesa Code
+                                  </div>
+                                  <div className="font-medium text-emerald-100">
+                                    {item.mpesaCode || "—"}
+                                  </div>
+                                  <div className="text-[11px] text-white/60">
+                                    Status
+                                  </div>
+                                  <div>
+                                    <span
+                                      className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${statusClasses(item.status)}`}
+                                    >
+                                      {item.status || "Pending"}
+                                    </span>
+                                  </div>
+                                  <div className="col-span-2 mt-2 flex justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDelete(item.id)}
+                                      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
+                                    >
+                                      🗑 Delete
+                                    </button>
+                                  </div>
+                                </div>
+                              </article>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </section>
               </div>
             </main>
           </div>
