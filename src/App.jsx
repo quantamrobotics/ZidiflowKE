@@ -1088,7 +1088,7 @@ export default function MpesaDemoLanding() {
   const csvValue = (value) => {
     const stringValue = String(value ?? "");
     const safeValue = /^[=+\-@]/.test(stringValue)
-      ? `'${stringValue}`
+      ? `${stringValue}`
       : stringValue;
 
     return `"${safeValue.replaceAll('"', '""')}"`;
@@ -1111,7 +1111,7 @@ export default function MpesaDemoLanding() {
     }
 
     const rows = [
-      ["Phone Number", "Amount", "Mpesa Code", "Status", "Date"],
+      ["Phone Number", "Amount", "Trx Code", "Status", "Date"],
       ...filteredTransactions.map((item) => [
         formatPhoneDisplay(item.phone),
         `KES ${formatAmount(item.amount)}`,
