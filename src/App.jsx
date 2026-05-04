@@ -2,6 +2,7 @@
 // /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Calculator,
   CalendarDays,
   CheckCircle2,
   CreditCard,
@@ -2247,58 +2248,6 @@ export default function MpesaDemoLanding() {
                         Request payment
                       </h2>
                     </div>
-                    <div
-                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-center text-xs font-medium sm:w-auto ${paymentStatusClasses}`}
-                    >
-                      {hasPaymentConfig ? (
-                        <CheckCircle2 size={15} strokeWidth={1.8} />
-                      ) : (
-                        <XCircle size={15} strokeWidth={1.8} />
-                      )}
-                      {paymentStatusLabel}
-                    </div>
-                  </div>
-
-                  <div className="mb-5 grid gap-2 sm:grid-cols-3">
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Wallet
-                          size={15}
-                          className="shrink-0 text-emerald-200/80"
-                        />
-                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                          Total
-                        </p>
-                      </div>
-                      <p className="text-base font-semibold text-white">
-                        {summary.total}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <CheckCircle2
-                          size={15}
-                          className="shrink-0 text-emerald-200"
-                        />
-                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100/65">
-                          Complete
-                        </p>
-                      </div>
-                      <p className="text-base font-semibold text-white">
-                        {summary.completed}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-300/15 bg-red-400/10 px-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <XCircle size={15} className="shrink-0 text-red-200" />
-                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-red-100/65">
-                          Cancelled
-                        </p>
-                      </div>
-                      <p className="text-base font-semibold text-white">
-                        {summary.cancelled}
-                      </p>
-                    </div>
                   </div>
 
                   <form className="space-y-5" onSubmit={handleSubmit}>
@@ -2335,7 +2284,12 @@ export default function MpesaDemoLanding() {
                           value={amount}
                           onChange={(e) => setAmount(e.target.value)}
                           placeholder="100"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
+                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 pr-14 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30 input-no-spinner"
+                        />
+                        <Calculator
+                          size={18}
+                          // onClick={() => setShowCalculatorMiniApp(true)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-white/45 cursor-pointer transition hover:text-white"
                         />
                       </div>
                     </div>
