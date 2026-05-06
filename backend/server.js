@@ -661,14 +661,10 @@ app.post("/callback", async (req, res) => {
 
             console.log("PAYMENT SUCCESS");
         } else {
-            await db.collection("transactions").doc(checkoutRequestID).set(
-                {
-                    status: "Cancelled",
-                },
-                { merge: true },
-            );
+            await db.collection("transactions").doc(checkoutRequestID).delete();
 
-            console.log("PAYMENT FAILED");
+            console.log("PAYMENT FAILED - cancelled transaction removed");
+            return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
         }
 
         await db

@@ -186,6 +186,20 @@ function CalculatorModal({ onClose, onDone }) {
     return result;
   };
 
+  const handleEvaluate = useCallback(() => {
+    try {
+      const result = evaluateExpression(expression + display);
+      setDisplay(result.toString());
+      setLastResult(result);
+      setExpression("");
+      return result;
+    } catch (error) {
+      setDisplay("Error");
+      setExpression("");
+      return null;
+    }
+  }, [display, expression]);
+
   const handleButtonClick = useCallback(
     (value) => {
       if (value === "C") {
@@ -200,20 +214,20 @@ function CalculatorModal({ onClose, onDone }) {
           setDisplay("0");
         }
       } else if (value === "=") {
-        try {
-          const result = evaluateExpression(expression + display);
-          setDisplay(result.toString());
-          setLastResult(result);
-          setExpression("");
-        } catch (error) {
-          setDisplay("Error");
-          setExpression("");
-        }
+        handleEvaluate();
       } else if (value === "Done") {
-        if (lastResult !== null) {
-          onDone(lastResult.toString());
-        } else {
-          onDone(display);
+        if (display !== "Error") {
+          const hasOperator = /[+\-*/]/.test(expression + display);
+          if (hasOperator) {
+            const result = handleEvaluate();
+            if (result !== null) {
+              onDone(result.toString());
+            }
+          } else if (lastResult !== null) {
+            onDone(lastResult.toString());
+          } else {
+            onDone(display);
+          }
         }
       } else {
         if (display === "0" || display === "Error") {
@@ -223,7 +237,7 @@ function CalculatorModal({ onClose, onDone }) {
         }
       }
     },
-    [expression, display, lastResult, onDone],
+    [expression, display, lastResult, onDone, handleEvaluate],
   );
 
   // Keyboard support
@@ -325,9 +339,6 @@ function CalculatorModal({ onClose, onDone }) {
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
                 Cost Calculator
               </p>
-              <p className="text-xs text-white/60 mt-1">
-                Use keyboard or click buttons
-              </p>
             </div>
           </div>
           <button
@@ -390,7 +401,6 @@ export default function MpesaDemoLanding() {
   const [authLoading, setAuthLoading] = useState(false);
 
   const [user, setUser] = useState(null);
-  const [selectedFilter, setSelectedFilter] = useState("Total");
   const [selectedFromDate, setSelectedFromDate] = useState("");
   const [selectedToDate, setSelectedToDate] = useState("");
   const [receiptSearch, setReceiptSearch] = useState("");
@@ -412,6 +422,7 @@ export default function MpesaDemoLanding() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsTesting, setSettingsTesting] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
+  const [showUserMenu, setShowUserMenu] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const pollingRef = useRef(null);
@@ -711,6 +722,7 @@ export default function MpesaDemoLanding() {
       setSettingsSaving(true);
       setSettingsMessage("");
       await saveMpesaSettings(getCurrentAuthUser());
+      setShowSettingsPanel(false);
     } catch (error) {
       const messageText =
         error.message || "Unable to save payment settings right now.";
@@ -1264,14 +1276,8 @@ export default function MpesaDemoLanding() {
   }, [transactions]);
 
   const filteredTransactions = useMemo(() => {
-    let filtered = transactions;
+    let filtered = transactions.filter((item) => item.status !== "Cancelled");
     const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
-
-    if (selectedFilter === "Complete") {
-      filtered = filtered.filter((item) => item.status === "Complete");
-    } else if (selectedFilter === "Cancelled") {
-      filtered = filtered.filter((item) => item.status === "Cancelled");
-    }
 
     if (selectedFromDate) {
       filtered = filtered.filter((item) => item.date >= selectedFromDate);
@@ -1292,7 +1298,6 @@ export default function MpesaDemoLanding() {
     return filtered;
   }, [
     transactions,
-    selectedFilter,
     selectedFromDate,
     selectedToDate,
     receiptSearch,
@@ -1464,6 +1469,15 @@ export default function MpesaDemoLanding() {
 
           const statusData = await statusResponse.json();
 
+          if (statusResponse.status === 404) {
+            clearInterval(pollingRef.current);
+            setLoading(false);
+            setMessageType("error");
+            showToast("Payment cancelled", "error");
+            setMessage("Payment cancelled.");
+            return;
+          }
+
           if (!statusResponse.ok) {
             throw new Error(
               statusData?.error || "Failed to fetch payment status.",
@@ -1493,6 +1507,7 @@ export default function MpesaDemoLanding() {
             clearInterval(pollingRef.current);
             setLoading(false);
             setMessageType("error");
+            showToast("Payment cancelled", "error");
             setMessage("Payment cancelled.");
           }
         } catch (err) {
@@ -1639,7 +1654,7 @@ export default function MpesaDemoLanding() {
       )}
 
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-        <header className="mb-6 flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+        <header className="relative mb-6 flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100 shadow-lg shadow-emerald-950/20">
               <Wallet size={22} strokeWidth={1.8} />
@@ -1655,39 +1670,50 @@ export default function MpesaDemoLanding() {
           </div>
 
           {user && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div
-                className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}
-              >
-                {hasPaymentConfig ? (
-                  <CheckCircle2 size={15} strokeWidth={1.8} />
-                ) : (
-                  <XCircle size={15} strokeWidth={1.8} />
-                )}
-                {paymentStatusLabel}
+            <>
+              <div className="lg:hidden absolute right-4 top-5">
+                <button
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-emerald-100 transition hover:bg-white/15"
+                  aria-label="Toggle user menu"
+                >
+                  <User size={20} strokeWidth={1.8} />
+                </button>
               </div>
-              <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white/80">
-                <User size={16} className="shrink-0 text-emerald-100" />
-                <span className="min-w-0 truncate">{user.email}</span>
+              <div className={`${showUserMenu ? 'flex' : 'hidden'} lg:flex flex-col gap-3 sm:flex-row sm:items-center`}>
+                <div
+                  className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}
+                >
+                  {hasPaymentConfig ? (
+                    <CheckCircle2 size={15} strokeWidth={1.8} />
+                  ) : (
+                    <XCircle size={15} strokeWidth={1.8} />
+                  )}
+                  {paymentStatusLabel}
+                </div>
+                <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white/80">
+                  <User size={16} className="shrink-0 text-emerald-100" />
+                  <span className="min-w-0 truncate">{user.email}</span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  disabled={authLoading}
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {authLoading ? (
+                    <>
+                      <Spinner className="border-white/25 border-t-white" />
+                      Logging out
+                    </>
+                  ) : (
+                    <>
+                      <LogOut size={16} />
+                      Log out
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                onClick={handleLogout}
-                disabled={authLoading}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {authLoading ? (
-                  <>
-                    <Spinner className="border-white/25 border-t-white" />
-                    Logging out
-                  </>
-                ) : (
-                  <>
-                    <LogOut size={16} />
-                    Log out
-                  </>
-                )}
-              </button>
-            </div>
+            </>
           )}
         </header>
         {!user && (
@@ -2027,7 +2053,7 @@ export default function MpesaDemoLanding() {
                         onClick={() => {
                           setActiveView(item.id);
                           if (item.id === "settings") {
-                            setShowSettingsPanel(true);
+                            setShowSettingsPanel(false);
                           }
                         }}
                         className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
@@ -2073,7 +2099,7 @@ export default function MpesaDemoLanding() {
                       onClick={() => {
                         setActiveView(item.id);
                         if (item.id === "settings") {
-                          setShowSettingsPanel(true);
+                          setShowSettingsPanel(false);
                         }
                       }}
                       className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition ${
@@ -2088,7 +2114,7 @@ export default function MpesaDemoLanding() {
                   );
                 })}
               </div>
-
+{/* 
               <div className="flex flex-col gap-3 rounded-[1.75rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
@@ -2103,7 +2129,7 @@ export default function MpesaDemoLanding() {
                     </h2>
                   </div>
                 </div>
-              </div>
+              </div> */}
 
               <div className="grid gap-6">
                 <section
@@ -2148,8 +2174,8 @@ export default function MpesaDemoLanding() {
                               className="shrink-0"
                             />
                             {showSettingsPanel
-                              ? "Hide settings"
-                              : "Show settings"}
+                              ? "Hide Settings"
+                              : "Edit Settings"}
                           </button>
                         )}
                       </div>
@@ -2487,25 +2513,6 @@ export default function MpesaDemoLanding() {
                   <form className="space-y-5" onSubmit={handleSubmit}>
                     <div>
                       <label className="mb-2 block text-sm font-medium text-white/85">
-                        M-Pesa Phone Number
-                      </label>
-                      <div className="relative">
-                        <Phone
-                          size={18}
-                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                        />
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="254712345678"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/85">
                         Payment Amount (KES)
                       </label>
                       <div className="relative">
@@ -2524,6 +2531,25 @@ export default function MpesaDemoLanding() {
                           size={18}
                           onClick={() => setShowCalculator(true)}
                           className="absolute right-4 top-1/2 -translate-y-1/2 text-white/45 cursor-pointer transition hover:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-white/85">
+                        M-Pesa Phone Number
+                      </label>
+                      <div className="relative">
+                        <Phone
+                          size={18}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
+                        />
+                        <input
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="254712345678"
+                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
                         />
                       </div>
                     </div>
@@ -2632,37 +2658,7 @@ export default function MpesaDemoLanding() {
                     </div>
 
                     <div className="flex flex-col gap-3">
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,180px)_minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
-                        <div className="min-w-0">
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                            Filter by status
-                          </label>
-                          <select
-                            value={selectedFilter}
-                            onChange={(e) => setSelectedFilter(e.target.value)}
-                            className="w-full cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                          >
-                            <option
-                              value="Total"
-                              className="bg-slate-900 text-white"
-                            >
-                              Total
-                            </option>
-                            <option
-                              value="Complete"
-                              className="bg-slate-900 text-white"
-                            >
-                              Complete
-                            </option>
-                            <option
-                              value="Cancelled"
-                              className="bg-slate-900 text-white"
-                            >
-                              Cancelled
-                            </option>
-                          </select>
-                        </div>
-
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
                         <div className="min-w-0">
                           <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
                             From date
@@ -2723,16 +2719,12 @@ export default function MpesaDemoLanding() {
                         </button>
                       </div>
 
-                      {(selectedFromDate ||
-                        selectedToDate ||
-                        selectedFilter !== "Total" ||
-                        receiptSearch.trim()) && (
+                      {(selectedFromDate || selectedToDate || receiptSearch.trim()) && (
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedFromDate("");
                             setSelectedToDate("");
-                            setSelectedFilter("Total");
                             setReceiptSearch("");
                           }}
                           className="self-start cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
