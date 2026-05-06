@@ -1341,13 +1341,11 @@ export default function MpesaDemoLanding() {
     }
 
     const rows = [
-      ["Phone Number", "Amount", "Trx Code", "Status", "Date"],
+      ["Date", "Trx Code", "Amount"],
       ...filteredTransactions.map((item) => [
-        formatPhoneDisplay(item.phone),
-        `KES ${formatAmount(item.amount)}`,
-        item.mpesaCode || "",
-        item.status || "Pending",
         item.date || "",
+        item.mpesaCode || "",
+        `${formatAmount(item.amount)}`,
       ]),
     ];
 
@@ -2573,7 +2571,7 @@ export default function MpesaDemoLanding() {
                     </button>
                   </form>
 
-                  <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+                  {/* <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
                     {!hasPaymentConfig && (
                       <p className="mb-3 text-sm leading-6 text-amber-200">
                         Complete setup before requesting payment.
@@ -2593,7 +2591,7 @@ export default function MpesaDemoLanding() {
                     >
                       {message}
                     </p>
-                  </div>
+                  </div> */}
                 </section>
 
                 <section
