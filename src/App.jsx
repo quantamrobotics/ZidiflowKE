@@ -12,6 +12,7 @@ import {
   History,
   Loader2,
   LogOut,
+  Pencil,
   Phone,
   Search,
   Settings,
@@ -23,6 +24,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
@@ -351,8 +354,18 @@ function CalculatorModal({ onClose, onDone }) {
           </button>
         </div>
 
-        <div className="mb-4 rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-right text-2xl font-mono text-white">
+        <div className="mb-4 flex h-16 items-center justify-end overflow-hidden rounded-2xl border border-white/10 bg-black/20 px-4">
+          <div
+            className={`text-right font-mono text-white transition-all duration-200 ${
+              display.length > 20
+                ? "text-xs"
+                : display.length > 16
+                  ? "text-sm"
+                  : display.length > 12
+                    ? "text-lg"
+                    : "text-2xl"
+            }`}
+          >
             {display}
           </div>
         </div>
@@ -406,6 +419,8 @@ export default function MpesaDemoLanding() {
   const [receiptSearch, setReceiptSearch] = useState("");
   const [showDownloadConfirmation, setShowDownloadConfirmation] =
     useState(false);
+  const [downloadFormat, setDownloadFormat] = useState("pdf");
+  const [showDocPreview, setShowDocPreview] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [email, setEmail] = useState("");
@@ -429,6 +444,7 @@ export default function MpesaDemoLanding() {
   const toastTimeoutRef = useRef(null);
   const successAudioRef = useRef(null);
   const historyRef = useRef(null);
+  const userMenuRef = useRef(null);
   const sessionMismatchHandledRef = useRef(false);
   const firebaseClientRef = useRef(null);
   const firebaseClientPromiseRef = useRef(null);
@@ -1198,6 +1214,24 @@ export default function MpesaDemoLanding() {
     };
   }, [showDownloadConfirmation]);
 
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setShowUserMenu(false);
+      }
+    };
+
+    if (showUserMenu) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [showUserMenu]);
+
   const showSuccessToast = (payload) => {
     const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
 
@@ -1340,33 +1374,222 @@ export default function MpesaDemoLanding() {
       return;
     }
 
-    const rows = [
-      ["Date", "Trx Code", "Amount"],
-      ...filteredTransactions.map((item) => [
-        item.date || "",
-        item.mpesaCode || "",
-        `${formatAmount(item.amount)}`,
-      ]),
-    ];
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dateRangeStr =
+      selectedFromDate && selectedToDate
+        ? `${selectedFromDate}-to-${selectedToDate}`
+        : selectedFromDate
+          ? `from-${selectedFromDate}`
+          : selectedToDate
+            ? `until-${selectedToDate}`
+            : "All-Time";
 
-    const csvContent = rows
-      .map((row) => row.map(csvValue).join(","))
-      .join("\r\n");
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const today = new Date().toISOString().slice(0, 10);
+    if (downloadFormat === "pdf") {
+      generatePDF(filteredTransactions);
+    } else {
+      const rows = [
+        ["REPORT HEADER"],
+        ["Business Name", mpesaSettings.businessName || "ZidiFlow"],
+        [
+          "Report Period",
+          selectedFromDate || selectedToDate
+            ? `${selectedFromDate || "Start"} to ${selectedToDate || "Today"}`
+            : "Complete History",
+        ],
+        ["Generated On", new Date().toLocaleString()],
+        [],
+        ["Date", "M-Pesa Code", "Amount"],
+        ...filteredTransactions.map((item) => [
+          item.date || "",
+          item.mpesaCode || "",
+          `${item.amount}`,
+        ]),
+        [],
+        ["SUMMARY METRICS"],
+        [
+          "Total Collected",
+          `KES ${formatAmount(filteredSummary.totalCollected)}`,
+        ],
+        [
+          "Collected Today",
+          `KES ${formatAmount(collectionMetrics.today.total)}`,
+        ],
+        [
+          "Collected This Week",
+          `KES ${formatAmount(collectionMetrics.week.total)}`,
+        ],
+        [
+          "Collected This Month",
+          `KES ${formatAmount(collectionMetrics.month.total)}`,
+        ],
+        [],
+        ["*** END OF REPORT ***"],
+      ];
 
-    link.href = url;
-    link.download = `${mpesaSettings.businessName}-${today}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+      const csvContent = rows
+        .map((row) => row.map(csvValue).join(","))
+        .join("\r\n");
+      const blob = new Blob([`\uFEFF${csvContent}`], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `${(mpesaSettings.businessName || "ZidiFlow").replace(/\s+/g, "-")}-Records-${dateRangeStr}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
     setShowDownloadConfirmation(false);
+    setShowDocPreview(false);
     showToast("Download started.", "success");
+  };
+
+  const generatePDF = (data, options = { save: true }) => {
+    const doc = new jsPDF();
+    const today = new Date().toLocaleDateString("en-KE", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+
+    const primaryColor = [16, 185, 129];
+    const secondaryColor = [241, 245, 249];
+
+    // Helper for multi-page headers/footers
+    const addTemplate = (d) => {
+      const pageCount = d.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        d.setPage(i);
+        // Footer
+        d.setFontSize(8);
+        d.setTextColor(150);
+        d.text(
+          `Generated by ZidiFlow • ${new Date().toLocaleString()} • Page ${i} of ${pageCount}`,
+          14,
+          285,
+        );
+      }
+    };
+
+    doc.setFontSize(22);
+    doc.setTextColor(...primaryColor);
+    doc.text(mpesaSettings.businessName || "ZidiFlow", 14, 22);
+
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text(`Payment Workspace History`, 14, 28);
+
+    const rangeText =
+      selectedFromDate || selectedToDate
+        ? `Period: ${selectedFromDate || "Beginning"} — ${selectedToDate || "Present"}`
+        : "Period: Complete History";
+    doc.text(rangeText, 14, 33);
+
+    doc.setDrawColor(230);
+    doc.setFillColor(...secondaryColor);
+    doc.roundedRect(14, 40, 182, 20, 2, 2, "F");
+
+    doc.setFontSize(9);
+    doc.setTextColor(80);
+    doc.text("TOTAL COLLECTED", 18, 48);
+    doc.setFontSize(12);
+    doc.setTextColor(0);
+    doc.text(`KES ${formatAmount(filteredSummary.totalCollected)}`, 18, 54);
+
+    doc.setFontSize(9);
+    doc.setTextColor(80);
+    doc.text("RECORDS", 100, 48);
+    doc.setFontSize(12);
+    doc.setTextColor(0);
+    doc.text(`${data.length} Transactions`, 100, 54);
+
+    autoTable(doc, {
+      startY: 70,
+      head: [["Date", "M-Pesa Code", "Amount"]],
+      body: data.map((item) => [
+        item.date || "—",
+        item.mpesaCode || "—",
+        `KES ${formatAmount(item.amount)}`,
+      ]),
+      headStyles: {
+        fillColor: primaryColor,
+        textColor: [255, 255, 255],
+        fontSize: 10,
+        fontStyle: "bold",
+        halign: "left",
+      },
+      bodyStyles: {
+        fontSize: 9,
+        textColor: [50, 50, 50],
+      },
+      alternateRowStyles: {
+        fillColor: [250, 250, 250],
+      },
+      margin: { top: 70, bottom: 25 },
+      didDrawPage: (data) => {
+        // We could add floating headers here if needed
+      },
+    });
+
+    const finalY = (doc).lastAutoTable.finalY || 70;
+
+    // Check if summary fits on page, else add new page
+    let summaryY = finalY + 15;
+    if (summaryY > 250) {
+      doc.addPage();
+      summaryY = 30;
+    }
+
+    doc.setFontSize(11);
+    doc.setTextColor(...primaryColor);
+    doc.text("Summary Metrics", 14, summaryY);
+
+    doc.setFontSize(9);
+    doc.setTextColor(80);
+    doc.text(
+      `Total Collected: KES ${formatAmount(filteredSummary.totalCollected)}`,
+      14,
+      summaryY + 8,
+    );
+    doc.text(
+      `Collected Today: KES ${formatAmount(collectionMetrics.today.total)}`,
+      14,
+      summaryY + 14,
+    );
+    doc.text(
+      `Collected This Week: KES ${formatAmount(collectionMetrics.week.total)}`,
+      14,
+      summaryY + 20,
+    );
+    doc.text(
+      `Collected This Month: KES ${formatAmount(collectionMetrics.month.total)}`,
+      14,
+      summaryY + 26,
+    );
+
+    doc.setFontSize(8);
+    doc.setTextColor(180);
+    doc.text("*** END OF REPORT ***", 105, summaryY + 40, { align: "center" });
+
+    addTemplate(doc);
+
+    if (options.save) {
+      const dateRangeStr =
+        selectedFromDate && selectedToDate
+          ? `${selectedFromDate}-to-${selectedToDate}`
+          : selectedFromDate
+            ? `from-${selectedFromDate}`
+            : selectedToDate
+              ? `until-${selectedToDate}`
+              : "All-Time";
+
+      const fileName = `${(mpesaSettings.businessName || "ZidiFlow").replace(/\s+/g, "-")}-Records-${dateRangeStr}.pdf`;
+      doc.save(fileName);
+    }
   };
 
   const navItems = [
@@ -1569,72 +1792,189 @@ export default function MpesaDemoLanding() {
           className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 px-4 py-6 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="download-confirmation-title"
         >
-          <div className="w-full max-w-md rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-5 shadow-2xl shadow-black/40 sm:p-6">
-            <div className="flex items-start justify-between gap-4">
+          <div className="w-full max-w-sm rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-6 shadow-2xl shadow-black/40">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-white">Export Records</h2>
+              <button
+                onClick={() => setShowDownloadConfirmation(false)}
+                className="text-white/40 hover:text-white transition"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => setDownloadFormat("pdf")}
+                  className={`flex flex-col items-center gap-2 rounded-2xl border p-4 transition ${
+                    downloadFormat === "pdf"
+                      ? "border-emerald-400/50 bg-emerald-400/10 text-white shadow-lg shadow-emerald-500/10"
+                      : "border-white/10 bg-white/5 text-white/50 hover:border-white/20"
+                  }`}
+                >
+                  <span className="text-xs font-bold uppercase tracking-wider">PDF</span>
+                  <span className="text-[10px] opacity-60">Document</span>
+                </button>
+                <button
+                  onClick={() => setDownloadFormat("csv")}
+                  className={`flex flex-col items-center gap-2 rounded-2xl border p-4 transition ${
+                    downloadFormat === "csv"
+                      ? "border-emerald-400/50 bg-emerald-400/10 text-white shadow-lg shadow-emerald-500/10"
+                      : "border-white/10 bg-white/5 text-white/50 hover:border-white/20"
+                  }`}
+                >
+                  <span className="text-xs font-bold uppercase tracking-wider">CSV</span>
+                  <span className="text-[10px] opacity-60">Excel</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={() => setShowDocPreview(true)}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 py-3.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                >
+                  <Eye size={16} />
+                  Preview Document
+                </button>
+                <button
+                  onClick={confirmDownloadRecords}
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  <Download size={16} />
+                  Download Now
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showDocPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-3xl flex flex-col rounded-[2rem] border border-white/20 bg-slate-900/40 shadow-2xl overflow-hidden max-h-[90vh]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-slate-950/40">
+              <div className="flex items-center gap-2">
+                <Eye size={18} className="text-emerald-400" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.1em]">Document Preview</h2>
+              </div>
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
-                  <Download size={20} strokeWidth={1.8} />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
-                    CSV export
-                  </p>
-                  <h2
-                    id="download-confirmation-title"
-                    className="mt-1 text-lg font-semibold text-white"
-                  >
-                    Download records?
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDownloadConfirmation(false)}
-                className="inline-flex cursor-pointer h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
-                aria-label="Close download confirmation"
-              >
-                <X size={18} strokeWidth={1.8} />
-              </button>
-            </div>
-
-            <p className="mt-4 text-sm leading-6 text-white/70">
-              You are about to download {filteredTransactions.length} filtered{" "}
-              {filteredTransactions.length === 1 ? "record" : "records"} as a
-              CSV file.
-            </p>
-
-            <div className="mt-4 grid gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-white/55">Filtered total</span>
-                <span className="font-semibold text-emerald-100">
-                  KES {formatAmount(filteredSummary.totalCollected)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-white/55">Receipt search</span>
-                <span className="max-w-[12rem] truncate font-medium text-white/85">
-                  {receiptSearch.trim() || "Any code"}
-                </span>
+                <button
+                  onClick={confirmDownloadRecords}
+                  className="hidden sm:flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-400"
+                >
+                  <Download size={14} />
+                  Download {downloadFormat === "pdf" ? "PDF" : "Excel"}
+                </button>
+                <button
+                  onClick={() => setShowDocPreview(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
               </div>
             </div>
 
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+            <div className="flex-1 overflow-auto p-6 bg-slate-200/90 custom-scrollbar">
+              <div className="mx-auto max-w-2xl bg-white p-10 shadow-xl border border-slate-300 min-h-[750px] flex flex-col text-slate-900 relative">
+                <div className="flex justify-between items-start mb-8">
+                  <div>
+                    <h3 className="text-2xl font-black text-emerald-600 uppercase tracking-tighter">
+                      {mpesaSettings.businessName || "ZidiFlow"}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 font-bold uppercase tracking-widest mt-1">Payment History Report</p>
+                    <p className="text-[10px] text-slate-600 mt-2 font-semibold">
+                      {selectedFromDate || selectedToDate
+                        ? `Period: ${selectedFromDate || "Beginning"} — ${selectedToDate || "Present"}`
+                        : "Period: Complete History"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] text-slate-400 font-medium">Ref: {new Date().toISOString().split('T')[0]}</p>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 rounded-xl p-5 mb-8 grid grid-cols-2 gap-6 border border-slate-100">
+                  <div>
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Total Volume</p>
+                    <p className="text-lg font-black text-slate-900">KES {formatAmount(filteredSummary.totalCollected)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Total Entries</p>
+                    <p className="text-lg font-black text-slate-900">{filteredTransactions.length}</p>
+                  </div>
+                </div>
+
+                <table className="w-full text-left text-[11px] border-collapse mb-6">
+                  <thead>
+                    <tr className="bg-emerald-600 text-white">
+                      <th className="p-3 font-bold uppercase tracking-wider">Date</th>
+                      <th className="p-3 font-bold uppercase tracking-wider">M-Pesa Code</th>
+                      <th className="p-3 font-bold uppercase tracking-wider text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTransactions.slice(0, 12).map((item, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                        <td className="p-3 border-b border-slate-100">{item.date}</td>
+                        <td className="p-3 border-b border-slate-100 font-mono text-emerald-700 font-bold">{item.mpesaCode}</td>
+                        <td className="p-3 border-b border-slate-100 text-right font-black">KES {formatAmount(item.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                
+                {filteredTransactions.length > 12 && (
+                  <div className="py-4 text-center text-[10px] text-slate-400 font-medium italic border-b border-slate-100 mb-6">
+                    Showing first 12 of {filteredTransactions.length} records...
+                  </div>
+                )}
+
+                <div className="pt-6 border-t-2 border-slate-100">
+                  <h4 className="text-[11px] font-black text-emerald-600 uppercase tracking-widest mb-4">Summary Statistics</h4>
+                  <div className="grid grid-cols-2 gap-y-3 gap-x-8">
+                    <div className="flex justify-between items-center text-[11px]">
+                      <span className="text-slate-500 font-medium">Grand Total:</span>
+                      <span className="font-black">KES {formatAmount(filteredSummary.totalCollected)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px]">
+                      <span className="text-slate-500 font-medium">Today's Total:</span>
+                      <span className="font-black">KES {formatAmount(collectionMetrics.today.total)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px]">
+                      <span className="text-slate-500 font-medium">Weekly Total:</span>
+                      <span className="font-black">KES {formatAmount(collectionMetrics.week.total)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px]">
+                      <span className="text-slate-500 font-medium">Monthly Total:</span>
+                      <span className="font-black">KES {formatAmount(collectionMetrics.month.total)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-12 mb-8 text-center">
+                   <p className="text-[9px] text-slate-300 font-bold uppercase tracking-[0.3em]">*** End of Report ***</p>
+                </div>
+
+                <div className="mt-auto pt-6 border-t border-slate-100 flex justify-between items-center">
+                  <p className="text-[9px] text-slate-400 font-medium">Generated by ZidiFlow Workspace</p>
+                  <p className="text-[9px] text-slate-400 font-medium">{new Date().toLocaleString()} • Page 1 of 1</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="sm:hidden p-4 bg-slate-950/40 border-t border-white/10">
               <button
-                type="button"
-                onClick={() => setShowDownloadConfirmation(false)}
-                className="flex-1 cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
                 onClick={confirmDownloadRecords}
-                className="inline-flex cursor-pointer flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-sm font-bold text-white transition hover:bg-emerald-400"
               >
-                <Download size={16} strokeWidth={1.9} />
-                Download CSV
+                <Download size={16} />
+                Download {downloadFormat === "pdf" ? "PDF" : "Excel"}
               </button>
             </div>
           </div>
@@ -1668,7 +2008,7 @@ export default function MpesaDemoLanding() {
           </div>
 
           {user && (
-            <>
+            <div ref={userMenuRef} className="contents lg:block">
               <div className="lg:hidden absolute right-4 top-5">
                 <button
                   onClick={() => setShowUserMenu(!showUserMenu)}
@@ -1711,7 +2051,7 @@ export default function MpesaDemoLanding() {
                   )}
                 </button>
               </div>
-            </>
+            </div>
           )}
         </header>
         {!user && (
@@ -2133,104 +2473,108 @@ export default function MpesaDemoLanding() {
                 <section
                   className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "settings" ? "" : "hidden"}`}
                 >
-                  <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-emerald-200">
-                        Settings
-                      </p>
-                      <h2 className="mt-1 text-2xl font-semibold text-white">
-                        Payment setup
-                      </h2>
-                    </div>
-                    <div
-                      className={`w-full rounded-2xl border px-3 py-2 text-xs font-medium sm:w-auto ${
-                        hasPaymentConfig
-                          ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
-                          : "border-amber-300/20 bg-amber-400/10 text-amber-100"
-                      }`}
-                    >
-                      <div className="flex flex-col items-center gap-2 sm:items-end">
-                        <span>
-                          {hasPaymentConfig ? "Configured" : "Needs setup"}
-                        </span>
-                        {user && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShowSettingsPanel((current) => !current)
-                            }
-                            className="inline-flex cursor-pointer w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-white/15 sm:w-auto"
-                            title={
-                              showSettingsPanel
-                                ? "Hide payment settings"
-                                : "Open payment settings"
-                            }
-                          >
-                            <Settings
-                              size={14}
-                              strokeWidth={1.8}
-                              className="shrink-0"
-                            />
-                            {showSettingsPanel
-                              ? "Hide Settings"
-                              : "Edit Settings"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                  <div className="mb-6">
+                    <p className="text-sm font-medium text-emerald-200">
+                      Settings
+                    </p>
+                    <h2 className="mt-1 text-2xl font-semibold text-white">
+                      Payment setup
+                    </h2>
                   </div>
 
                   {user ? (
                     <div className="space-y-5">
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                          <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                            Last test
-                          </p>
-                          <p className="mt-2 text-sm text-white/85">
-                            {formatDateTimeLabel(
-                              mpesaSettingsMeta.lastTestedAt,
-                            )}
-                          </p>
-                          <p
-                            className={`mt-2 text-sm ${
-                              mpesaSettingsMeta.lastTestStatus === "success"
-                                ? "text-emerald-300"
-                                : mpesaSettingsMeta.lastTestStatus === "error"
-                                  ? "text-red-300"
-                                  : "text-white/55"
-                            }`}
-                          >
-                            {mpesaSettingsMeta.lastTestMessage ||
-                              "Run a test after saving your credentials."}
-                          </p>
-                        </div>
+                      {!showSettingsPanel ? (
+                        <div className="relative rounded-2xl border border-white/10 bg-black/20 p-5">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-4">
+                              <div>
+                                <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                                  Status
+                                </p>
+                                <p
+                                  className={`mt-1 text-sm font-semibold ${
+                                    hasPaymentConfig
+                                      ? "text-emerald-400"
+                                      : "text-amber-400"
+                                  }`}
+                                >
+                                  {hasPaymentConfig
+                                    ? "Configured"
+                                    : "Needs setup"}
+                                </p>
+                              </div>
 
-                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                              Security
-                            </p>
-                            <ShieldCheck
-                              size={16}
-                              className="text-emerald-200/80"
-                            />
+                              <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                                    Business Name
+                                  </p>
+                                  <p className="mt-1 text-sm text-white/85">
+                                    {mpesaSettings.businessName || "—"}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                                    Paybill / Till No.
+                                  </p>
+                                  <p className="mt-1 text-sm text-white/85">
+                                    {mpesaSettings.shortcode || "—"}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                                    Account Reference
+                                  </p>
+                                  <p className="mt-1 text-sm text-white/85">
+                                    {mpesaSettings.defaultAccountReference ||
+                                      "—"}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                                    Payment Description
+                                  </p>
+                                  <p className="mt-1 text-sm text-white/85">
+                                    {mpesaSettings.defaultTransactionDesc ||
+                                      "—"}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => setShowSettingsPanel(true)}
+                              className="inline-flex cursor-pointer h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
+                              title="Edit settings"
+                            >
+                              <Pencil size={18} strokeWidth={1.8} />
+                            </button>
                           </div>
-                          <p className="mt-2 text-sm leading-6 text-white/80">
-                            Secrets stay hidden in the UI and encrypted on the
-                            server.
-                          </p>
-                        </div>
-                      </div>
 
-                      {!showSettingsPanel && (
-                        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                          Settings are hidden. Open them only when you need to
-                          update Daraja credentials.
+                          <div className="mt-6 border-t border-white/5 pt-4">
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/45">
+                              Last test
+                            </p>
+                            <p className="mt-2 text-sm text-white/85">
+                              {formatDateTimeLabel(
+                                mpesaSettingsMeta.lastTestedAt,
+                              )}
+                            </p>
+                            {mpesaSettingsMeta.lastTestMessage && (
+                              <p
+                                className={`mt-1 text-xs ${
+                                  mpesaSettingsMeta.lastTestStatus === "success"
+                                    ? "text-emerald-400/80"
+                                    : "text-red-400/80"
+                                }`}
+                              >
+                                {mpesaSettingsMeta.lastTestMessage}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      )}
-
-                      {showSettingsPanel && (
+                      ) : (
                         <>
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div className="sm:col-span-2">
@@ -2483,6 +2827,18 @@ export default function MpesaDemoLanding() {
                                 "Test Connection"
                               )}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowSettingsPanel(false)}
+                              disabled={
+                                settingsLoading ||
+                                settingsSaving ||
+                                settingsTesting
+                              }
+                              className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </>
                       )}
@@ -2528,7 +2884,7 @@ export default function MpesaDemoLanding() {
                         <Calculator
                           size={18}
                           onClick={() => setShowCalculator(true)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-white/45 cursor-pointer transition hover:text-white"
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-white cursor-pointer transition hover:scale-110 active:scale-95"
                         />
                       </div>
                     </div>
@@ -2627,27 +2983,47 @@ export default function MpesaDemoLanding() {
 
                     <div className="grid gap-3 md:grid-cols-3">
                       {[
-                        ["Today", collectionMetrics.today],
-                        ["This week", collectionMetrics.week],
-                        ["This month", collectionMetrics.month],
-                      ].map(([label, metric]) => (
+                        { label: "Today", metric: collectionMetrics.today, type: 'today' },
+                        { label: "This week", metric: collectionMetrics.week, type: 'week' },
+                        { label: "This month", metric: collectionMetrics.month, type: 'month' },
+                      ].map(({ label, metric, type }) => (
                         <div
                           key={label}
-                          className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                          onClick={() => {
+                            const now = new Date();
+                            const todayStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+                            
+                            if (type === 'today') {
+                              setSelectedFromDate(todayStr);
+                              setSelectedToDate(todayStr);
+                            } else if (type === 'week') {
+                              const weekStart = new Date(now);
+                              const daysSinceMonday = (now.getDay() + 6) % 7;
+                              weekStart.setDate(now.getDate() - daysSinceMonday);
+                              const weekStartStr = new Date(weekStart.getTime() - weekStart.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+                              setSelectedFromDate(weekStartStr);
+                              setSelectedToDate(todayStr);
+                            } else if (type === 'month') {
+                              const monthStartStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+                              setSelectedFromDate(monthStartStr);
+                              setSelectedToDate(todayStr);
+                            }
+                          }}
+                          className="cursor-pointer rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:border-emerald-400/30 hover:bg-emerald-400/5 group active:scale-[0.98]"
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45 group-hover:text-emerald-200/70 transition-colors">
                               {label}
                             </p>
                             <CalendarDays
                               size={16}
-                              className="shrink-0 text-emerald-200/80"
+                              className="shrink-0 text-emerald-200/80 group-hover:text-emerald-300 transition-colors"
                             />
                           </div>
-                          <p className="mt-3 text-xl font-semibold text-white">
+                          <p className="mt-3 text-xl font-semibold text-white group-hover:text-emerald-50 transition-colors">
                             KES {formatAmount(metric.total)}
                           </p>
-                          <p className="mt-1 text-xs text-white/50">
+                          <p className="mt-1 text-xs text-white/50 group-hover:text-emerald-200/40 transition-colors">
                             {metric.count} complete{" "}
                             {metric.count === 1 ? "payment" : "payments"}
                           </p>
