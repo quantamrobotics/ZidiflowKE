@@ -24,8 +24,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 
 const backendBaseUrl = "https://zidiflowke.onrender.com";
 const successSoundPath = "/success.mp3";
@@ -1448,7 +1446,12 @@ export default function MpesaDemoLanding() {
     showToast("Download started.", "success");
   };
 
-  const generatePDF = (data, options = { save: true }) => {
+  const generatePDF = async (data, options = { save: true }) => {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
+
     const doc = new jsPDF();
     const today = new Date().toLocaleDateString("en-KE", {
       year: "numeric",
