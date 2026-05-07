@@ -131,7 +131,6 @@ function sanitizeSettingsInput(payload = {}) {
         consumerKey: String(payload.consumerKey || "").trim(),
         consumerSecret: String(payload.consumerSecret || "").trim(),
         passkey: String(payload.passkey || "").trim(),
-        securityPin: String(payload.securityPin || "").trim(),
         defaultAccountReference: String(
             payload.defaultAccountReference || "",
         ).trim(),
@@ -192,7 +191,6 @@ function buildSettingsResponse(uid, data = {}) {
         defaultTransactionDesc: data.defaultTransactionDesc || "",
         hasConsumerSecret: Boolean(data.consumerSecretEncrypted),
         hasPasskey: Boolean(data.passkeyEncrypted),
-        hasSecurityPin: Boolean(data.securityPinEncrypted),
         lastTestStatus: data.lastTestStatus || "idle",
         lastTestMessage: data.lastTestMessage || "",
         lastTestedAt: data.lastTestedAt || null,
@@ -346,35 +344,6 @@ app.post("/auth/check-session", async (req, res) => {
     }
 });
 
-app.post("/auth/verify-pin", requireAuth, async (req, res) => {
-    try {
-        const { pin } = req.body;
-
-        if (!pin) {
-            return res.status(400).json({ error: "PIN is required." });
-        }
-
-        const doc = await db.collection("mpesaSettings").doc(req.user.uid).get();
-
-        if (!doc.exists || !doc.data().securityPinEncrypted) {
-            return res.status(200).json({ verified: true, message: "No security PIN set." });
-        }
-
-        const storedPin = decryptSecret(doc.data().securityPinEncrypted);
-
-        if (storedPin === pin) {
-            return res.status(200).json({ verified: true });
-        } else {
-            return res.status(401).json({ verified: false, error: "Invalid Security PIN." });
-        }
-    } catch (error) {
-        return res.status(500).json({
-            error: "Failed to verify PIN.",
-            details: error.message,
-        });
-    }
-});
-
 app.get("/settings/mpesa", requireAuth, async (req, res) => {
     try {
         const doc = await mpesaSettingsCollection.doc(req.user.uid).get();
@@ -440,10 +409,6 @@ app.post("/settings/mpesa", requireAuth, async (req, res) => {
 
         if (payload.passkey) {
             updatePayload.passkeyEncrypted = encryptSecret(payload.passkey);
-        }
-
-        if (payload.securityPin) {
-            updatePayload.securityPinEncrypted = encryptSecret(payload.securityPin);
         }
 
         await docRef.set(updatePayload, { merge: true });
@@ -682,11 +647,6 @@ app.post("/callback", async (req, res) => {
                 )}:${value.substring(12, 14)}`;
             }
 
-            // Get existing transaction to find the uid
-            const trxSnap = await db.collection("transactions").doc(checkoutRequestID).get();
-            const trxData = trxSnap.data() || {};
-            const uid = trxData.uid;
-
             await db.collection("transactions").doc(checkoutRequestID).set(
                 {
                     status: "Complete",
@@ -699,43 +659,11 @@ app.post("/callback", async (req, res) => {
                 { merge: true },
             );
 
-            // Update user metrics if uid exists
-            if (uid) {
-                const metricsRef = db.collection("metrics").doc(uid);
-                await db.runTransaction(async (t) => {
-                    const metricsDoc = await t.get(metricsRef);
-                    const amountNum = Number(amount) || 0;
-                    
-                    if (!metricsDoc.exists) {
-                        t.set(metricsRef, {
-                            totalCollected: amountNum,
-                            transactionCount: 1,
-                            lastUpdated: admin.firestore.FieldValue.serverTimestamp()
-                        });
-                    } else {
-                        const currentData = metricsDoc.data();
-                        t.update(metricsRef, {
-                            totalCollected: (currentData.totalCollected || 0) + amountNum,
-                            transactionCount: (currentData.transactionCount || 0) + 1,
-                            lastUpdated: admin.firestore.FieldValue.serverTimestamp()
-                        });
-                    }
-                });
-            }
-
-            console.log("PAYMENT SUCCESS - Metrics Updated");
+            console.log("PAYMENT SUCCESS");
         } else {
-            await db.collection("transactions").doc(checkoutRequestID).set(
-                {
-                    status: "Cancelled",
-                    resultCode,
-                    resultDesc,
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-                },
-                { merge: true },
-            );
+            await db.collection("transactions").doc(checkoutRequestID).delete();
 
-            console.log("PAYMENT FAILED - Status updated to Cancelled (audit trail preserved)");
+            console.log("PAYMENT FAILED - cancelled transaction removed");
             return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
         }
 
