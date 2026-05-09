@@ -25,7 +25,8 @@ import {
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
 
-const backendBaseUrl = "https://zidiflowke.onrender.com";
+const backendBaseUrl =
+  import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/$/, "");
 const successSoundPath = "/success.mp3";
 const emptyMpesaSettings = {
   businessName: "",
@@ -63,6 +64,18 @@ function formatPhoneDisplay(phone) {
 function formatAmount(amount) {
   if (amount === null || amount === undefined || amount === "") return "—";
   return new Intl.NumberFormat("en-KE").format(Number(amount));
+}
+
+function normalizeMpesaPhone(phone) {
+  let cleaned = String(phone || "").replace(/\D/g, "");
+
+  if (cleaned.startsWith("0")) {
+    cleaned = `254${cleaned.substring(1)}`;
+  } else if (cleaned.startsWith("7") || cleaned.startsWith("1")) {
+    cleaned = `254${cleaned}`;
+  }
+
+  return cleaned;
 }
 
 function formatDateTimeLabel(value) {
@@ -398,7 +411,7 @@ export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("Ready.");
+  const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -410,6 +423,7 @@ export default function MpesaDemoLanding() {
     type: "success",
   });
   const [authLoading, setAuthLoading] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
 
   const [user, setUser] = useState(null);
   const [selectedFromDate, setSelectedFromDate] = useState("");
@@ -1053,7 +1067,7 @@ export default function MpesaDemoLanding() {
 
   const handleLogout = async () => {
     try {
-      setAuthLoading(true);
+      setLogoutLoading(true);
 
       await clearSessionLock(user);
       localStorage.removeItem("deviceSessionId");
@@ -1070,7 +1084,7 @@ export default function MpesaDemoLanding() {
     } catch (error) {
       showToast("Unable to Sign out right now. Please try again.", "error");
     } finally {
-      setAuthLoading(false);
+      setLogoutLoading(false);
     }
   };
 
@@ -1622,6 +1636,18 @@ export default function MpesaDemoLanding() {
   const paymentStatusClasses = hasPaymentConfig
     ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
     : "border-amber-300/20 bg-amber-400/10 text-amber-100";
+  const paymentFeedbackText = !hasPaymentConfig
+    ? "Account needs setup to allow payment requests."
+    : message;
+  const paymentFeedbackType = !hasPaymentConfig ? "warning" : messageType;
+  const paymentFeedbackClasses =
+    paymentFeedbackType === "error"
+      ? "text-red-300"
+      : paymentFeedbackType === "success"
+        ? "text-emerald-300"
+        : paymentFeedbackType === "warning"
+          ? "text-amber-200"
+          : "text-white/70";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1635,27 +1661,44 @@ export default function MpesaDemoLanding() {
     setMessageType("idle");
     setMessage("");
 
+    if (!hasPaymentConfig) {
+      setMessageType("error");
+      setMessage("Account needs setup to allow payment requests.");
+      return;
+    }
+
+    if (!user?.uid) {
+      setMessageType("error");
+      setMessage("Log in to request a payment.");
+      return;
+    }
+
     if (!phone || !amount) {
       setMessageType("error");
-      setMessage("Please enter both phone number and amount.");
+      setMessage("Enter both phone number and amount.");
+      return;
+    }
+
+    const parsedAmount = Number(amount);
+
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setMessageType("error");
+      setMessage("Enter amount more than 0.");
+      return;
+    }
+
+    const formattedPhone = normalizeMpesaPhone(phone);
+
+    if (!/^254\d{9}$/.test(formattedPhone)) {
+      setMessageType("error");
+      setMessage("Invalid phone number format.");
       return;
     }
 
     try {
       setLoading(true);
+      setMessageType("idle");
       setMessage("Sending payment prompt...");
-
-      if (!user?.uid) {
-        setMessageType("error");
-        setMessage("You must be logged in to send a payment prompt.");
-        return;
-      }
-
-      if (!hasPaymentConfig) {
-        setMessageType("error");
-        setMessage("Complete setup and test your connection first.");
-        return;
-      }
 
       const headers = await createAuthorizedHeaders(user);
 
@@ -1663,8 +1706,8 @@ export default function MpesaDemoLanding() {
         method: "POST",
         headers,
         body: JSON.stringify({
-          phone,
-          amount: Number(amount),
+          phone: formattedPhone,
+          amount: parsedAmount,
         }),
       });
 
@@ -1682,7 +1725,7 @@ export default function MpesaDemoLanding() {
       const checkoutRequestID = data.checkoutRequestID;
 
       setMessageType("idle");
-      setMessage("Waiting for confirmation...");
+      setMessage("Waiting for response...");
 
       pollingRef.current = setInterval(async () => {
         try {
@@ -1710,7 +1753,7 @@ export default function MpesaDemoLanding() {
 
           if (statusData.status === "Pending") {
             setMessageType("idle");
-            setMessage("Waiting for confirmation...");
+            setMessage("Waiting for response...");
             return;
           }
 
@@ -2038,10 +2081,10 @@ export default function MpesaDemoLanding() {
                 </div>
                 <button
                   onClick={handleLogout}
-                  disabled={authLoading}
+                  disabled={logoutLoading}
                   className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {authLoading ? (
+                  {logoutLoading ? (
                     <>
                       <Spinner className="border-white/25 border-t-white" />
                       Logging out
@@ -2930,27 +2973,15 @@ export default function MpesaDemoLanding() {
                     </button>
                   </form>
 
-                  {/* <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-                    {!hasPaymentConfig && (
-                      <p className="mb-3 text-sm leading-6 text-amber-200">
-                        Complete setup before requesting payment.
-                      </p>
-                    )}
-                    <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                      Status
-                    </p>
+                  {paymentFeedbackText && (
                     <p
-                      className={`mt-2 text-sm leading-6 ${
-                        messageType === "error"
-                          ? "text-red-300"
-                          : messageType === "success"
-                            ? "text-emerald-300"
-                            : "text-white/80"
-                      }`}
+                      className={`mt-3 text-center text-sm font-medium leading-6 ${paymentFeedbackClasses}`}
+                      role="status"
+                      aria-live="polite"
                     >
-                      {message}
+                      {paymentFeedbackText}
                     </p>
-                  </div> */}
+                  )}
                 </section>
 
                 <section
