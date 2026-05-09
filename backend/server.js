@@ -71,6 +71,26 @@ function getTimestamp() {
     return `${year}${month}${day}${hours}${minutes}${seconds}`;
 }
 
+function parseMpesaTransactionDate(transactionDate) {
+    if (!transactionDate) {
+        const fallbackDate = new Date().toISOString().slice(0, 10);
+        return { date: fallbackDate, time: null };
+    }
+
+    const value = String(transactionDate);
+
+    return {
+        date: `${value.substring(0, 4)}-${value.substring(4, 6)}-${value.substring(
+            6,
+            8,
+        )}`,
+        time: `${value.substring(8, 10)}:${value.substring(
+            10,
+            12,
+        )}:${value.substring(12, 14)}`,
+    };
+}
+
 function getEncryptionKey() {
     if (!encryptionSecret) {
         throw new Error(
@@ -629,43 +649,59 @@ app.post("/callback", async (req, res) => {
             const transactionDate =
                 metadata.find((item) => item.Name === "TransactionDate")?.Value ??
                 null;
+            const { date, time } = parseMpesaTransactionDate(transactionDate);
+            const amountValue = Number(amount) || 0;
+            const transactionRef = db.collection("transactions").doc(checkoutRequestID);
 
-            let date = null;
-            let time = null;
+            await db.runTransaction(async (firestoreTransaction) => {
+                const transactionSnap = await firestoreTransaction.get(transactionRef);
+                const existingTransaction = transactionSnap.exists
+                    ? transactionSnap.data()
+                    : {};
+                const shouldUpdateMetrics =
+                    existingTransaction.uid &&
+                    existingTransaction.status !== "Complete" &&
+                    amountValue > 0;
 
-            if (transactionDate) {
-                const value = String(transactionDate);
-                date = `${value.substring(0, 4)}-${value.substring(4, 6)}-${value.substring(
-                    6,
-                    8,
-                )}`;
-                time = `${value.substring(8, 10)}:${value.substring(
-                    10,
-                    12,
-                )}:${value.substring(12, 14)}`;
-            }
+                firestoreTransaction.set(
+                    transactionRef,
+                    {
+                        ...updateData,
+                        status: "Complete",
+                        amount,
+                        phone,
+                        mpesaCode,
+                        date,
+                        time,
+                    },
+                    { merge: true },
+                );
 
-            await db.collection("transactions").doc(checkoutRequestID).set(
-                {
-                    status: "Complete",
-                    amount,
-                    phone,
-                    mpesaCode,
-                    date,
-                    time,
-                },
-                { merge: true },
-            );
+                if (shouldUpdateMetrics) {
+                    const metricRef = db
+                        .collection("paymentMetrics")
+                        .doc(existingTransaction.uid)
+                        .collection("daily")
+                        .doc(date);
+
+                    firestoreTransaction.set(
+                        metricRef,
+                        {
+                            uid: existingTransaction.uid,
+                            date,
+                            total: admin.firestore.FieldValue.increment(amountValue),
+                            count: admin.firestore.FieldValue.increment(1),
+                            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        },
+                        { merge: true },
+                    );
+                }
+            });
         } else {
             await db.collection("transactions").doc(checkoutRequestID).delete();
 
             return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
         }
-
-        await db
-            .collection("transactions")
-            .doc(checkoutRequestID)
-            .set(updateData, { merge: true });
 
         return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     } catch (error) {

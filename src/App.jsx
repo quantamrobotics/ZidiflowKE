@@ -105,6 +105,12 @@ function parseTransactionDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function formatDateInputValue(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .split("T")[0];
+}
+
 function statusClasses(status) {
   if (status === "Complete") {
     return "border-emerald-400/30 bg-emerald-400/15 text-emerald-200";
@@ -414,6 +420,7 @@ export default function MpesaDemoLanding() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
+  const [dailyMetrics, setDailyMetrics] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
@@ -1041,8 +1048,12 @@ export default function MpesaDemoLanding() {
   const handleDelete = async (id) => {
     try {
       const { db, firestoreModule } = await getFirebaseClient();
-      await firestoreModule.deleteDoc(
+      await firestoreModule.updateDoc(
         firestoreModule.doc(db, "transactions", id),
+        {
+          deleted: true,
+          deletedAt: firestoreModule.serverTimestamp(),
+        },
       );
       showDeleteToast();
     } catch (error) {
@@ -1093,6 +1104,7 @@ export default function MpesaDemoLanding() {
 
     if (!user?.uid) {
       setTransactions([]);
+      setDailyMetrics([]);
       setHistoryLoading(false);
       return undefined;
     }
@@ -1142,6 +1154,71 @@ export default function MpesaDemoLanding() {
       if (active) {
         setHistoryLoading(false);
         setHistoryError(error.message || "Unable to load transaction history.");
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady) return undefined;
+
+    if (!user?.uid) {
+      setDailyMetrics([]);
+      return undefined;
+    }
+
+    let unsubscribe = () => {};
+    let active = true;
+
+    const watchDailyMetrics = async () => {
+      const { db, firestoreModule } = await getFirebaseClient();
+
+      if (!active) {
+        return;
+      }
+
+      const now = new Date();
+      const todayStart = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+      );
+      const weekStart = new Date(todayStart);
+      const daysSinceMonday = (todayStart.getDay() + 6) % 7;
+      weekStart.setDate(todayStart.getDate() - daysSinceMonday);
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const periodStart =
+        weekStart < monthStart ? weekStart : monthStart;
+
+      const dailyMetricsQuery = firestoreModule.query(
+        firestoreModule.collection(db, "paymentMetrics", user.uid, "daily"),
+        firestoreModule.where("date", ">=", formatDateInputValue(periodStart)),
+        firestoreModule.orderBy("date", "desc"),
+      );
+
+      unsubscribe = firestoreModule.onSnapshot(
+        dailyMetricsQuery,
+        (snapshot) => {
+          setDailyMetrics(
+            snapshot.docs.map((doc) => ({
+              id: doc.id,
+              ...doc.data(),
+            })),
+          );
+        },
+        () => {
+          setDailyMetrics([]);
+        },
+      );
+    };
+
+    watchDailyMetrics().catch(() => {
+      if (active) {
+        setDailyMetrics([]);
       }
     });
 
@@ -1262,11 +1339,12 @@ export default function MpesaDemoLanding() {
   };
 
   const summary = useMemo(() => {
-    const total = transactions.length;
-    const completed = transactions.filter(
+    const visibleTransactions = transactions.filter((item) => !item.deleted);
+    const total = visibleTransactions.length;
+    const completed = visibleTransactions.filter(
       (item) => item.status === "Complete",
     ).length;
-    const cancelled = transactions.filter(
+    const cancelled = visibleTransactions.filter(
       (item) => item.status === "Cancelled",
     ).length;
 
@@ -1280,49 +1358,85 @@ export default function MpesaDemoLanding() {
       now.getMonth(),
       now.getDate(),
     );
-    const todayEnd = new Date(todayStart);
-    todayEnd.setHours(23, 59, 59, 999);
-
     const weekStart = new Date(todayStart);
     const daysSinceMonday = (todayStart.getDay() + 6) % 7;
     weekStart.setDate(todayStart.getDate() - daysSinceMonday);
 
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const todayKey = formatDateInputValue(todayStart);
+    const weekStartKey = formatDateInputValue(weekStart);
+    const monthStartKey = formatDateInputValue(monthStart);
     const metrics = {
       today: { total: 0, count: 0 },
       week: { total: 0, count: 0 },
       month: { total: 0, count: 0 },
     };
+    const transactionMetrics = {
+      today: { total: 0, count: 0 },
+      week: { total: 0, count: 0 },
+      month: { total: 0, count: 0 },
+    };
+
+    dailyMetrics.forEach((item) => {
+      const metricDate = item.date;
+      const amountValue = Number(item.total) || 0;
+      const countValue = Number(item.count) || 0;
+
+      if (!metricDate) return;
+
+      if (metricDate === todayKey) {
+        metrics.today.total += amountValue;
+        metrics.today.count += countValue;
+      }
+
+      if (metricDate >= weekStartKey && metricDate <= todayKey) {
+        metrics.week.total += amountValue;
+        metrics.week.count += countValue;
+      }
+
+      if (metricDate >= monthStartKey && metricDate <= todayKey) {
+        metrics.month.total += amountValue;
+        metrics.month.count += countValue;
+      }
+    });
 
     transactions.forEach((item) => {
       if (item.status !== "Complete") return;
 
-      const transactionDate = parseTransactionDate(item.date);
+      const metricDate = item.date;
       const amountValue = Number(item.amount) || 0;
 
-      if (!transactionDate) return;
+      if (!metricDate) return;
 
-      if (transactionDate >= todayStart && transactionDate <= todayEnd) {
-        metrics.today.total += amountValue;
-        metrics.today.count += 1;
+      if (metricDate === todayKey) {
+        transactionMetrics.today.total += amountValue;
+        transactionMetrics.today.count += 1;
       }
 
-      if (transactionDate >= weekStart && transactionDate <= todayEnd) {
-        metrics.week.total += amountValue;
-        metrics.week.count += 1;
+      if (metricDate >= weekStartKey && metricDate <= todayKey) {
+        transactionMetrics.week.total += amountValue;
+        transactionMetrics.week.count += 1;
       }
 
-      if (transactionDate >= monthStart && transactionDate <= todayEnd) {
-        metrics.month.total += amountValue;
-        metrics.month.count += 1;
+      if (metricDate >= monthStartKey && metricDate <= todayKey) {
+        transactionMetrics.month.total += amountValue;
+        transactionMetrics.month.count += 1;
+      }
+    });
+
+    ["today", "week", "month"].forEach((period) => {
+      if (transactionMetrics[period].total > metrics[period].total) {
+        metrics[period] = transactionMetrics[period];
       }
     });
 
     return metrics;
-  }, [transactions]);
+  }, [dailyMetrics, transactions]);
 
   const filteredTransactions = useMemo(() => {
-    let filtered = transactions.filter((item) => item.status !== "Cancelled");
+    let filtered = transactions.filter(
+      (item) => item.status !== "Cancelled" && !item.deleted,
+    );
     const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
 
     if (selectedFromDate) {
