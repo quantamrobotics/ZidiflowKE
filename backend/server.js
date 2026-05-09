@@ -91,6 +91,15 @@ function parseMpesaTransactionDate(transactionDate) {
     };
 }
 
+function getFailedPaymentStatus(resultCode) {
+    const code = Number(resultCode);
+
+    if (code === 1032) return "Cancelled";
+    if (code === 1037) return "No Response";
+    if (code === 1) return "Declined";
+    return "Failed";
+}
+
 function getEncryptionKey() {
     if (!encryptionSecret) {
         throw new Error(
@@ -698,7 +707,13 @@ app.post("/callback", async (req, res) => {
                 }
             });
         } else {
-            await db.collection("transactions").doc(checkoutRequestID).delete();
+            await db.collection("transactions").doc(checkoutRequestID).set(
+                {
+                    ...updateData,
+                    status: getFailedPaymentStatus(resultCode),
+                },
+                { merge: true },
+            );
 
             return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
         }
@@ -722,6 +737,10 @@ app.get("/status/:id", requireAuth, async (req, res) => {
 
         if (transaction.uid !== req.user.uid) {
             return res.status(403).json({ error: "You cannot access this transaction." });
+        }
+
+        if (["Cancelled", "No Response", "Declined", "Failed"].includes(transaction.status)) {
+            await doc.ref.delete();
         }
 
         return res.status(200).json(transaction);

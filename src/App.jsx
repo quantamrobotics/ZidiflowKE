@@ -120,7 +120,23 @@ function statusClasses(status) {
     return "border-red-400/30 bg-red-400/15 text-red-200";
   }
 
+  if (status === "No Response") {
+    return "border-slate-300/25 bg-slate-300/10 text-slate-200";
+  }
+
+  if (status === "Declined" || status === "Failed") {
+    return "border-red-400/30 bg-red-400/15 text-red-200";
+  }
+
   return "border-amber-300/30 bg-amber-300/15 text-amber-100";
+}
+
+function getFailedPaymentMessage(status) {
+  if (status === "Cancelled") return "Payment Cancelled.";
+  if (status === "No Response") return "No Response from Customer.";
+  if (status === "Declined") return "Transaction declined.";
+  if (status === "Failed") return "Transaction failed.";
+  return "";
 }
 
 function Spinner({ className = "border-slate-900/30 border-t-slate-900" }) {
@@ -1434,8 +1450,9 @@ export default function MpesaDemoLanding() {
   }, [dailyMetrics, transactions]);
 
   const filteredTransactions = useMemo(() => {
+    const hiddenStatuses = ["Cancelled", "No Response", "Declined", "Failed"];
     let filtered = transactions.filter(
-      (item) => item.status !== "Cancelled" && !item.deleted,
+      (item) => !hiddenStatuses.includes(item.status) && !item.deleted,
     );
     const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
 
@@ -1854,8 +1871,8 @@ export default function MpesaDemoLanding() {
             clearInterval(pollingRef.current);
             setLoading(false);
             setMessageType("error");
-            showToast("Payment cancelled", "error");
-            setMessage("Payment cancelled.");
+            showToast("Payment request not found", "error");
+            setMessage("Payment request not found.");
             return;
           }
 
@@ -1888,8 +1905,21 @@ export default function MpesaDemoLanding() {
             clearInterval(pollingRef.current);
             setLoading(false);
             setMessageType("error");
-            showToast("Payment cancelled", "error");
-            setMessage("Payment cancelled.");
+            showToast("Payment Cancelled", "error");
+            setMessage("Payment Cancelled.");
+            return;
+          }
+
+          const failedPaymentMessage = getFailedPaymentMessage(
+            statusData.status,
+          );
+
+          if (failedPaymentMessage) {
+            clearInterval(pollingRef.current);
+            setLoading(false);
+            setMessageType("error");
+            showToast(failedPaymentMessage, "error");
+            setMessage(failedPaymentMessage);
           }
         } catch (err) {
           clearInterval(pollingRef.current);
