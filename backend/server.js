@@ -606,8 +606,6 @@ app.post("/callback", async (req, res) => {
     try {
         const callback = req.body.Body.stkCallback;
 
-        console.log("FULL CALLBACK:", JSON.stringify(callback, null, 2));
-
         const checkoutRequestID = callback.CheckoutRequestID;
         const merchantRequestID = callback.MerchantRequestID;
         const resultCode = callback.ResultCode;
@@ -658,12 +656,9 @@ app.post("/callback", async (req, res) => {
                 },
                 { merge: true },
             );
-
-            console.log("PAYMENT SUCCESS");
         } else {
             await db.collection("transactions").doc(checkoutRequestID).delete();
 
-            console.log("PAYMENT FAILED - cancelled transaction removed");
             return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
         }
 
@@ -674,7 +669,7 @@ app.post("/callback", async (req, res) => {
 
         return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     } catch (error) {
-        console.log("Callback error:", error.message);
+        console.error("Callback error:", error.message);
         return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     }
 });

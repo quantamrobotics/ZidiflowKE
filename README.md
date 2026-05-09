@@ -1,5 +1,16 @@
 # React + Vite
 
+## Environment
+
+Copy `.env.example` to `.env` for local development and set:
+
+```env
+VITE_BACKEND_BASE_URL=http://localhost:10000
+```
+
+Use the deployed backend URL for production builds.
+The app expects `VITE_BACKEND_BASE_URL` to be set in every environment.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
