@@ -3300,11 +3300,11 @@ export default function MpesaDemoLanding() {
 
                     <div className="max-h-[480px] overflow-y-auto">
                       {historyLoading ? (
-                        <div className="p-6 text-sm text-white/60">
-                          Loading history...
+                        <div className="flex flex-col items-center justify-center gap-3 p-12 text-white/60">
+                          <Loader2 size={24} className="animate-spin text-emerald-400" />
+                          <p className="text-sm font-medium">Updating history...</p>
                         </div>
-                      ) : historyError ? (
-                        <div className="p-6 text-sm text-red-200">
+                      ) : historyError ? (                        <div className="p-6 text-sm text-red-200">
                           {historyError}
                         </div>
                       ) : filteredTransactions.length === 0 ? (
