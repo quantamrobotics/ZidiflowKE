@@ -23,6 +23,7 @@ const db = admin.firestore();
 const app = express();
 
 const mpesaSettingsCollection = db.collection("mpesaSettings");
+const operatorsCollection = db.collection("operators");
 const callbackUrl = process.env.DARAJA_CALLBACK_URL;
 const encryptionSecret =
     process.env.MPESA_SETTINGS_ENCRYPTION_KEY ||
@@ -227,27 +228,143 @@ function buildSettingsResponse(uid, data = {}) {
     };
 }
 
-async function requireAuth(req, res, next) {
-    try {
-        const authHeader = req.headers.authorization || "";
-        const token = authHeader.startsWith("Bearer ")
-            ? authHeader.slice("Bearer ".length)
-            : null;
+function hashPin(pin) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = crypto
+        .pbkdf2Sync(String(pin), salt, 120000, 32, "sha256")
+        .toString("hex");
 
-        if (!token) {
-            return res.status(401).json({ error: "Authentication is required." });
-        }
-
-        const decodedToken = await admin.auth().verifyIdToken(token);
-        req.user = decodedToken;
-        return next();
-    } catch (error) {
-        return res.status(401).json({
-            error: "Invalid or expired authentication token.",
-            details: error.message,
-        });
-    }
+    return `${salt}:${hash}`;
 }
+
+function verifyPin(pin, storedHash) {
+    const [salt, hash] = String(storedHash || "").split(":");
+
+    if (!salt || !hash) return false;
+
+    const candidate = crypto
+        .pbkdf2Sync(String(pin), salt, 120000, 32, "sha256")
+        .toString("hex");
+
+    return crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(hash));
+}
+
+function sanitizeOperatorInput(payload = {}) {
+    return {
+        name: String(payload.name || "").trim(),
+        nationalId: String(payload.nationalId || "").trim(),
+        phone: formatPhone(payload.phone || ""),
+    };
+}
+
+function validateOperatorInput(payload) {
+    if (!payload.name) return "Operator name is required.";
+    if (!payload.nationalId) return "National ID is required.";
+    if (!/^254\d{9}$/.test(payload.phone)) return "Enter a valid operator phone number.";
+    return null;
+}
+
+function sanitizeOperatorForResponse(id, data = {}) {
+    return {
+        id,
+        adminUid: data.adminUid || "",
+        name: data.name || "",
+        nationalId: data.nationalId || "",
+        phone: data.phone || "",
+        status: data.status || "active",
+        isFirstLogin: Boolean(data.isFirstLogin),
+        createdAt: data.createdAt || null,
+        updatedAt: data.updatedAt || null,
+    };
+}
+
+async function generateOperatorId() {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+        const id = String(crypto.randomInt(100000, 1000000));
+        const doc = await operatorsCollection.doc(id).get();
+
+        if (!doc.exists) return id;
+    }
+
+    throw new Error("Unable to generate a unique operator ID. Please try again.");
+}
+
+function getRoleFromToken(decodedToken) {
+    return decodedToken.role === "operator" ? "operator" : "admin";
+}
+
+function requireAuth(options = {}) {
+    return async (req, res, next) => {
+        try {
+            const authHeader = req.headers.authorization || "";
+            const token = authHeader.startsWith("Bearer ")
+                ? authHeader.slice("Bearer ".length)
+                : null;
+
+            if (!token) {
+                return res.status(401).json({ error: "Authentication is required." });
+            }
+
+            const decodedToken = await admin.auth().verifyIdToken(token);
+            const role = getRoleFromToken(decodedToken);
+            const operatorId = role === "operator" ? decodedToken.operatorId : null;
+            const adminUid = role === "operator" ? decodedToken.adminUid : decodedToken.uid;
+
+            req.user = decodedToken;
+            req.authContext = {
+                role,
+                adminUid,
+                operatorId,
+                operatorName: decodedToken.operatorName || "",
+                effectiveUid: adminUid,
+            };
+
+            if (role === "operator") {
+                if (!operatorId || !adminUid) {
+                    return res.status(403).json({ error: "Invalid operator session." });
+                }
+
+                const operatorSnap = await operatorsCollection.doc(operatorId).get();
+
+                if (!operatorSnap.exists || operatorSnap.data().adminUid !== adminUid) {
+                    return res.status(403).json({ error: "Operator account not found." });
+                }
+
+                const operator = operatorSnap.data();
+                req.operator = {
+                    id: operatorId,
+                    ...operator,
+                };
+                req.authContext.operatorName = operator.name || req.authContext.operatorName;
+
+                if (operator.status !== "active" && !options.allowSuspendedOperator) {
+                    return res.status(403).json({
+                        error: "Operator account is suspended.",
+                        operatorSuspended: true,
+                    });
+                }
+            }
+
+            return next();
+        } catch (error) {
+            return res.status(401).json({
+                error: "Invalid or expired authentication token.",
+                details: error.message,
+            });
+        }
+    };
+}
+
+async function requireAdmin(req, res, next) {
+    if (req.authContext?.role !== "admin") {
+        return res.status(403).json({ error: "Administrator access is required." });
+    }
+
+    return next();
+}
+
+const requireActiveAuth = requireAuth();
+const requireProfileAuth = requireAuth({ allowSuspendedOperator: true });
 
 async function getMpesaAccessToken(settings) {
     const endpoints = mpesaEndpoints[normalizeEnvironment(settings.environment)];
@@ -373,7 +490,261 @@ app.post("/auth/check-session", async (req, res) => {
     }
 });
 
-app.get("/settings/mpesa", requireAuth, async (req, res) => {
+app.get("/auth/profile", requireProfileAuth, async (req, res) => {
+    try {
+        if (req.authContext.role === "operator") {
+            return res.status(200).json({
+                role: "operator",
+                adminUid: req.authContext.adminUid,
+                operator: sanitizeOperatorForResponse(
+                    req.authContext.operatorId,
+                    req.operator,
+                ),
+            });
+        }
+
+        const userSnap = await db.collection("users").doc(req.user.uid).get();
+        const settingsSnap = await mpesaSettingsCollection.doc(req.user.uid).get();
+
+        return res.status(200).json({
+            role: "admin",
+            uid: req.user.uid,
+            email: req.user.email || userSnap.data()?.email || "",
+            businessName:
+                settingsSnap.data()?.businessName ||
+                userSnap.data()?.businessName ||
+                "",
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to load profile.",
+            details: error.message,
+        });
+    }
+});
+
+app.post("/auth/operator-login", async (req, res) => {
+    try {
+        const operatorId = String(req.body.operatorId || "").trim();
+        const pin = String(req.body.pin || "").trim();
+
+        if (!/^\d{6}$/.test(operatorId)) {
+            return res.status(400).json({ error: "Enter a valid 6-digit operator ID." });
+        }
+
+        const operatorRef = operatorsCollection.doc(operatorId);
+        const operatorSnap = await operatorRef.get();
+
+        if (!operatorSnap.exists) {
+            return res.status(404).json({ error: "Operator account not found." });
+        }
+
+        const operator = operatorSnap.data();
+
+        if (operator.status !== "active") {
+            return res.status(403).json({
+                error: "Operator account is suspended.",
+                operatorSuspended: true,
+            });
+        }
+
+        if (operator.isFirstLogin) {
+            if (!pin) {
+                return res.status(200).json({
+                    requiresPinSetup: true,
+                    operator: sanitizeOperatorForResponse(operatorId, operator),
+                });
+            }
+
+            if (!/^\d{6}$/.test(pin)) {
+                return res.status(400).json({ error: "PIN must be exactly 6 digits." });
+            }
+
+            await operatorRef.set(
+                {
+                    pin: hashPin(pin),
+                    isFirstLogin: false,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                },
+                { merge: true },
+            );
+        } else if (!pin) {
+            return res.status(200).json({
+                requiresPin: true,
+                operator: sanitizeOperatorForResponse(operatorId, operator),
+            });
+        } else if (!verifyPin(pin, operator.pin)) {
+            return res.status(401).json({ error: "Invalid operator ID or PIN." });
+        }
+
+        const latestOperatorSnap = await operatorRef.get();
+        const latestOperator = latestOperatorSnap.data();
+        const customToken = await admin.auth().createCustomToken(
+            `operator_${operatorId}`,
+            {
+                role: "operator",
+                adminUid: latestOperator.adminUid,
+                operatorId,
+                operatorName: latestOperator.name || "",
+            },
+        );
+
+        return res.status(200).json({
+            customToken,
+            requiresPinSetup: false,
+            operator: sanitizeOperatorForResponse(operatorId, latestOperator),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to log in operator.",
+            details: error.message,
+        });
+    }
+});
+
+app.get("/operators", requireActiveAuth, requireAdmin, async (req, res) => {
+    try {
+        const snapshot = await operatorsCollection
+            .where("adminUid", "==", req.user.uid)
+            .orderBy("createdAt", "desc")
+            .get();
+
+        return res.status(200).json({
+            operators: snapshot.docs.map((doc) =>
+                sanitizeOperatorForResponse(doc.id, doc.data()),
+            ),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to load operators.",
+            details: error.message,
+        });
+    }
+});
+
+app.post("/operators", requireActiveAuth, requireAdmin, async (req, res) => {
+    try {
+        const payload = sanitizeOperatorInput(req.body);
+        const validationError = validateOperatorInput(payload);
+
+        if (validationError) {
+            return res.status(400).json({ error: validationError });
+        }
+
+        const operatorId = await generateOperatorId();
+        const operatorPayload = {
+            id: operatorId,
+            adminUid: req.user.uid,
+            name: payload.name,
+            nationalId: payload.nationalId,
+            phone: payload.phone,
+            pin: "",
+            status: "active",
+            isFirstLogin: true,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+
+        await operatorsCollection.doc(operatorId).set(operatorPayload);
+        const savedSnap = await operatorsCollection.doc(operatorId).get();
+
+        return res.status(201).json({
+            operator: sanitizeOperatorForResponse(operatorId, savedSnap.data()),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to create operator.",
+            details: error.message,
+        });
+    }
+});
+
+app.patch("/operators/:id", requireActiveAuth, requireAdmin, async (req, res) => {
+    try {
+        const operatorId = String(req.params.id || "").trim();
+
+        if (!/^\d{6}$/.test(operatorId)) {
+            return res.status(400).json({ error: "Invalid operator ID." });
+        }
+
+        const operatorRef = operatorsCollection.doc(operatorId);
+        const operatorSnap = await operatorRef.get();
+
+        if (!operatorSnap.exists || operatorSnap.data().adminUid !== req.user.uid) {
+            return res.status(404).json({ error: "Operator not found." });
+        }
+
+        const updatePayload = {
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+
+        if (req.body.name !== undefined || req.body.nationalId !== undefined || req.body.phone !== undefined) {
+            const current = operatorSnap.data();
+            const payload = sanitizeOperatorInput({
+                name: req.body.name ?? current.name,
+                nationalId: req.body.nationalId ?? current.nationalId,
+                phone: req.body.phone ?? current.phone,
+            });
+            const validationError = validateOperatorInput(payload);
+
+            if (validationError) {
+                return res.status(400).json({ error: validationError });
+            }
+
+            updatePayload.name = payload.name;
+            updatePayload.nationalId = payload.nationalId;
+            updatePayload.phone = payload.phone;
+        }
+
+        if (req.body.status !== undefined) {
+            if (!["active", "suspended"].includes(req.body.status)) {
+                return res.status(400).json({ error: "Invalid operator status." });
+            }
+
+            updatePayload.status = req.body.status;
+        }
+
+        if (req.body.resetPin) {
+            updatePayload.pin = "";
+            updatePayload.isFirstLogin = true;
+        }
+
+        await operatorRef.set(updatePayload, { merge: true });
+        const savedSnap = await operatorRef.get();
+
+        return res.status(200).json({
+            operator: sanitizeOperatorForResponse(operatorId, savedSnap.data()),
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to update operator.",
+            details: error.message,
+        });
+    }
+});
+
+app.delete("/operators/:id", requireActiveAuth, requireAdmin, async (req, res) => {
+    try {
+        const operatorId = String(req.params.id || "").trim();
+        const operatorRef = operatorsCollection.doc(operatorId);
+        const operatorSnap = await operatorRef.get();
+
+        if (!operatorSnap.exists || operatorSnap.data().adminUid !== req.user.uid) {
+            return res.status(404).json({ error: "Operator not found." });
+        }
+
+        await operatorRef.delete();
+
+        return res.status(200).json({ message: "Operator deleted." });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to delete operator.",
+            details: error.message,
+        });
+    }
+});
+
+app.get("/settings/mpesa", requireActiveAuth, requireAdmin, async (req, res) => {
     try {
         const doc = await mpesaSettingsCollection.doc(req.user.uid).get();
 
@@ -394,7 +765,7 @@ app.get("/settings/mpesa", requireAuth, async (req, res) => {
     }
 });
 
-app.post("/settings/mpesa", requireAuth, async (req, res) => {
+app.post("/settings/mpesa", requireActiveAuth, requireAdmin, async (req, res) => {
     try {
         const payload = sanitizeSettingsInput(req.body);
         const docRef = mpesaSettingsCollection.doc(req.user.uid);
@@ -456,7 +827,7 @@ app.post("/settings/mpesa", requireAuth, async (req, res) => {
     }
 });
 
-app.post("/settings/mpesa/test", requireAuth, async (req, res) => {
+app.post("/settings/mpesa/test", requireActiveAuth, requireAdmin, async (req, res) => {
     const docRef = mpesaSettingsCollection.doc(req.user.uid);
 
     try {
@@ -526,7 +897,7 @@ app.post("/settings/mpesa/test", requireAuth, async (req, res) => {
     }
 });
 
-app.post("/stkpush", requireAuth, async (req, res) => {
+app.post("/stkpush", requireActiveAuth, async (req, res) => {
     try {
         const { phone, amount } = req.body;
 
@@ -555,7 +926,8 @@ app.post("/stkpush", requireAuth, async (req, res) => {
             });
         }
 
-        const { resolved } = await getStoredMpesaConfiguration(req.user.uid);
+        const effectiveUid = req.authContext.effectiveUid;
+        const { resolved } = await getStoredMpesaConfiguration(effectiveUid);
         const accessToken = await getMpesaAccessToken(resolved);
         const timestamp = getTimestamp();
         const password = Buffer.from(
@@ -590,7 +962,9 @@ app.post("/stkpush", requireAuth, async (req, res) => {
         const checkoutRequestID = stkResponse.data.CheckoutRequestID;
 
         await db.collection("transactions").doc(checkoutRequestID).set({
-            uid: req.user.uid,
+            uid: effectiveUid,
+            operatorId: req.authContext.operatorId || null,
+            operatorName: req.authContext.operatorName || "",
             status: "Pending",
             amount: parsedAmount,
             phone: formattedPhone,
@@ -725,7 +1099,7 @@ app.post("/callback", async (req, res) => {
     }
 });
 
-app.get("/status/:id", requireAuth, async (req, res) => {
+app.get("/status/:id", requireActiveAuth, async (req, res) => {
     try {
         const doc = await db.collection("transactions").doc(req.params.id).get();
 
@@ -735,7 +1109,14 @@ app.get("/status/:id", requireAuth, async (req, res) => {
 
         const transaction = doc.data();
 
-        if (transaction.uid !== req.user.uid) {
+        if (transaction.uid !== req.authContext.effectiveUid) {
+            return res.status(403).json({ error: "You cannot access this transaction." });
+        }
+
+        if (
+            req.authContext.role === "operator" &&
+            transaction.operatorId !== req.authContext.operatorId
+        ) {
             return res.status(403).json({ error: "You cannot access this transaction." });
         }
 
