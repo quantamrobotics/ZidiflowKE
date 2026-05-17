@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars */
 // /* eslint-disable no-undef */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
   CalendarDays,
@@ -22,8 +22,20 @@ import {
   Wallet,
   X,
   XCircle,
+  LayoutDashboard,
+  Users,
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
+import AuthRoleSelector from "./components/AuthRoleSelector";
+import CalculatorModal from "./components/CalculatorModal";
+import GoogleLogo from "./components/GoogleLogo";
+import OperatorLogin from "./components/OperatorLogin";
+import Spinner from "./components/Spinner";
+import AdminOverviewView from "./views/AdminOverviewView";
+import HistoryView from "./views/HistoryView";
+import OperatorsView from "./views/OperatorsView";
+import PaymentsView from "./views/PaymentsView";
+import SettingsView from "./views/SettingsView";
 
 const backendBaseUrl =
   import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/$/, "");
@@ -139,14 +151,6 @@ function getFailedPaymentMessage(status) {
   return "";
 }
 
-function Spinner({ className = "border-slate-900/30 border-t-slate-900" }) {
-  return (
-    <span
-      className={`inline-block h-4 w-4 animate-spin rounded-full border-2 ${className}`}
-    />
-  );
-}
-
 function getFriendlyFirebaseError(error, mode = "general") {
   const code = error?.code || "";
 
@@ -168,6 +172,10 @@ function getFriendlyFirebaseError(error, mode = "general") {
       "Too many attempts. Please wait a moment and try again.",
     "auth/network-request-failed":
       "Network error. Please check your internet connection and try again.",
+    "auth/account-exists-with-different-credential":
+      "That email already exists on ZidiFlow, but Google is not linked to it yet.",
+    "auth/popup-closed-by-user": "Google sign in was cancelled.",
+    "auth/popup-blocked": "Please allow popups to sign in with Google.",
   };
 
   if (messages[code]) {
@@ -183,250 +191,6 @@ function getFriendlyFirebaseError(error, mode = "general") {
   }
 
   return "Something went wrong. Please try again.";
-}
-
-function CalculatorModal({ onClose, onDone }) {
-  const [display, setDisplay] = useState("0");
-  const [expression, setExpression] = useState("");
-  const [lastResult, setLastResult] = useState(null);
-
-  const evaluateExpression = (expr) => {
-    // Simple expression evaluator for basic operations
-    // Replace operators with spaces for splitting
-    const sanitized = expr.replace(/([+\-*/])/g, " $1 ");
-    const tokens = sanitized.trim().split(/\s+/);
-
-    let result = parseFloat(tokens[0]);
-    for (let i = 1; i < tokens.length; i += 2) {
-      const operator = tokens[i];
-      const operand = parseFloat(tokens[i + 1]);
-
-      switch (operator) {
-        case "+":
-          result += operand;
-          break;
-        case "-":
-          result -= operand;
-          break;
-        case "*":
-          result *= operand;
-          break;
-        case "/":
-          if (operand === 0) throw new Error("Division by zero");
-          result /= operand;
-          break;
-        default:
-          throw new Error("Invalid operator");
-      }
-    }
-    return result;
-  };
-
-  const handleEvaluate = useCallback(() => {
-    try {
-      const result = evaluateExpression(expression + display);
-      setDisplay(result.toString());
-      setLastResult(result);
-      setExpression("");
-      return result;
-    } catch (error) {
-      setDisplay("Error");
-      setExpression("");
-      return null;
-    }
-  }, [display, expression]);
-
-  const handleButtonClick = useCallback(
-    (value) => {
-      if (value === "C") {
-        setDisplay("0");
-        setExpression("");
-        setLastResult(null);
-      } else if (value === "DEL") {
-        // Delete last character
-        if (display.length > 1) {
-          setDisplay(display.slice(0, -1));
-        } else {
-          setDisplay("0");
-        }
-      } else if (value === "=") {
-        handleEvaluate();
-      } else if (value === "Done") {
-        if (display !== "Error") {
-          const hasOperator = /[+\-*/]/.test(expression + display);
-          if (hasOperator) {
-            const result = handleEvaluate();
-            if (result !== null) {
-              onDone(result.toString());
-            }
-          } else if (lastResult !== null) {
-            onDone(lastResult.toString());
-          } else {
-            onDone(display);
-          }
-        }
-      } else {
-        if (display === "0" || display === "Error") {
-          setDisplay(value);
-        } else {
-          setDisplay(display + value);
-        }
-      }
-    },
-    [expression, display, lastResult, onDone, handleEvaluate],
-  );
-
-  // Keyboard support
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      const key = event.key;
-
-      // Prevent default behavior for calculator keys
-      if (
-        [
-          "0",
-          "1",
-          "2",
-          "3",
-          "4",
-          "5",
-          "6",
-          "7",
-          "8",
-          "9",
-          "+",
-          "-",
-          "*",
-          "/",
-          ".",
-          "=",
-          "Enter",
-          "Escape",
-          "Backspace",
-          "c",
-          "C",
-        ].includes(key)
-      ) {
-        event.preventDefault();
-      }
-
-      if (key >= "0" && key <= "9") {
-        handleButtonClick(key);
-      } else if (key === "+" || key === "-" || key === "*" || key === "/") {
-        handleButtonClick(key);
-      } else if (key === ".") {
-        handleButtonClick(".");
-      } else if (key === "Enter" || key === "=") {
-        handleButtonClick("=");
-      } else if (key === "Escape") {
-        onClose();
-      } else if (key === "Backspace") {
-        // Clear last character
-        if (display.length > 1) {
-          setDisplay(display.slice(0, -1));
-        } else {
-          setDisplay("0");
-        }
-      } else if (key === "c" || key === "C") {
-        handleButtonClick("C");
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [display, onClose, handleButtonClick]);
-
-  const buttons = [
-    "7",
-    "8",
-    "9",
-    "/",
-    "4",
-    "5",
-    "6",
-    "*",
-    "1",
-    "2",
-    "3",
-    "-",
-    "0",
-    ".",
-    "=",
-    "+",
-    "C",
-    "DEL",
-    "Done",
-  ];
-
-  return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 px-4 py-6 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="calculator-title"
-    >
-      <div className="w-full max-w-sm rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-5 shadow-2xl shadow-black/40">
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
-              <Calculator size={20} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
-                Cost Calculator
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex cursor-pointer h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
-            aria-label="Close calculator"
-          >
-            <X size={18} strokeWidth={1.8} />
-          </button>
-        </div>
-
-        <div className="mb-4 flex h-16 items-center justify-end overflow-hidden rounded-2xl border border-white/10 bg-black/20 px-4">
-          <div
-            className={`text-right font-mono text-white transition-all duration-200 ${
-              display.length > 20
-                ? "text-xs"
-                : display.length > 16
-                  ? "text-sm"
-                  : display.length > 12
-                    ? "text-lg"
-                    : "text-2xl"
-            }`}
-          >
-            {display}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {buttons.map((btn) => (
-            <button
-              key={btn}
-              onClick={() => handleButtonClick(btn)}
-              className={`rounded-xl py-3 text-center font-semibold transition ${
-                btn === "Done"
-                  ? "bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950 hover:scale-[1.01] active:scale-[0.99]"
-                  : btn === "C"
-                    ? "bg-red-500/20 text-red-100 border border-red-500/30 hover:bg-red-500/30"
-                    : btn === "DEL"
-                      ? "bg-orange-500/20 text-orange-100 border border-orange-500/30 hover:bg-orange-500/30"
-                      : btn === "="
-                        ? "bg-emerald-500/20 text-emerald-100 border border-emerald-500/30 hover:bg-emerald-500/30"
-                        : "bg-white/10 text-white hover:bg-white/15 border border-white/10"
-              }`}
-            >
-              {btn}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function MpesaDemoLanding() {
@@ -449,9 +213,13 @@ export default function MpesaDemoLanding() {
   const [logoutLoading, setLogoutLoading] = useState(false);
 
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [authEntryMode, setAuthEntryMode] = useState("select");
   const [selectedFromDate, setSelectedFromDate] = useState("");
   const [selectedToDate, setSelectedToDate] = useState("");
   const [receiptSearch, setReceiptSearch] = useState("");
+  const [selectedOperatorId, setSelectedOperatorId] = useState("");
   const [showDownloadConfirmation, setShowDownloadConfirmation] =
     useState(false);
   const [downloadFormat, setDownloadFormat] = useState("pdf");
@@ -474,6 +242,13 @@ export default function MpesaDemoLanding() {
   const [settingsMessage, setSettingsMessage] = useState("");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
+  const [operators, setOperators] = useState([]);
+  const [operatorSaving, setOperatorSaving] = useState(false);
+  const [newOperator, setNewOperator] = useState({
+    name: "",
+    nationalId: "",
+    phone: "",
+  });
 
   const pollingRef = useRef(null);
   const toastTimeoutRef = useRef(null);
@@ -526,6 +301,7 @@ export default function MpesaDemoLanding() {
       userRef,
       {
         email: currentUser.email || null,
+        role: "admin",
         activeSession: sessionId,
       },
       { merge: true },
@@ -581,9 +357,20 @@ export default function MpesaDemoLanding() {
     authMode === "signup" &&
     confirmPassword.length > 0 &&
     password !== confirmPassword;
+  const userRole = userProfile?.role || (user ? "admin" : null);
+  const isAdmin = userRole === "admin";
+  const isOperator = userRole === "operator";
+  const operatorProfile = userProfile?.operator || null;
+  const operatorSuspended =
+    isOperator && operatorProfile?.status && operatorProfile.status !== "active";
+  const effectiveUserUid = isOperator ? userProfile?.adminUid : user?.uid;
   const hasSavedSecrets =
     mpesaSettingsMeta.hasConsumerSecret && mpesaSettingsMeta.hasPasskey;
   const hasPaymentConfig = mpesaSettingsMeta.configured;
+  const canRequestPayments =
+    Boolean(user) &&
+    !operatorSuspended &&
+    (isOperator || (isAdmin && hasPaymentConfig));
 
   const hasAnyMpesaInput = Object.values(mpesaSettings).some((value) =>
     String(value || "").trim(),
@@ -946,12 +733,327 @@ export default function MpesaDemoLanding() {
       }
 
       await claimSessionLock(userCredential.user);
+      await loadUserProfile(userCredential.user);
       await loadMpesaSettings(userCredential.user);
       setAuthMessage("");
       showToast("Logged in successfully.", "success");
     } catch (error) {
       const friendlyMessage = getFriendlyFirebaseError(error, "login");
       showToast(friendlyMessage, "error");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const loadOperators = async () => {
+    if (!user || userRole !== "admin") return;
+
+    try {
+      const headers = await createAuthorizedHeaders(user);
+      const response = await fetch(`${backendBaseUrl}/operators`, { headers });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to load operators.");
+      }
+
+      setOperators(data.operators || []);
+    } catch (error) {
+      showToast(error.message || "Unable to load operators.", "error");
+    }
+  };
+
+  const handleCreateOperator = async (event) => {
+    event.preventDefault();
+
+    try {
+      setOperatorSaving(true);
+      const headers = await createAuthorizedHeaders(user);
+      const response = await fetch(`${backendBaseUrl}/operators`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(newOperator),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to add operator.");
+      }
+
+      setOperators((current) => [data.operator, ...current]);
+      setNewOperator({ name: "", nationalId: "", phone: "" });
+      showToast(`Operator added. ID: ${data.operator.id}`, "success");
+    } catch (error) {
+      showToast(error.message || "Unable to add operator.", "error");
+    } finally {
+      setOperatorSaving(false);
+    }
+  };
+
+  const updateOperator = async (operator, payload, successMessage) => {
+    try {
+      const headers = await createAuthorizedHeaders(user);
+      const response = await fetch(`${backendBaseUrl}/operators/${operator.id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to update operator.");
+      }
+
+      setOperators((current) =>
+        current.map((item) => (item.id === operator.id ? data.operator : item)),
+      );
+      showToast(successMessage, "success");
+    } catch (error) {
+      showToast(error.message || "Unable to update operator.", "error");
+    }
+  };
+
+  const handleEditOperator = (operator) => {
+    const name = window.prompt("Operator name", operator.name);
+    if (name === null) return;
+
+    const nationalId = window.prompt("National ID", operator.nationalId);
+    if (nationalId === null) return;
+
+    const phone = window.prompt("Phone number", operator.phone);
+    if (phone === null) return;
+
+    updateOperator(
+      operator,
+      { name, nationalId, phone },
+      "Operator details updated.",
+    );
+  };
+
+  const handleToggleOperatorStatus = (operator) => {
+    const nextStatus = operator.status === "active" ? "suspended" : "active";
+    updateOperator(
+      operator,
+      { status: nextStatus },
+      nextStatus === "active" ? "Operator unsuspended." : "Operator suspended.",
+    );
+  };
+
+  const handleResetOperatorPin = (operator) => {
+    updateOperator(
+      operator,
+      { resetPin: true },
+      "Operator PIN reset. They will set a new PIN on next login.",
+    );
+  };
+
+  const handleDeleteOperator = async (operator) => {
+    const confirmed = window.confirm(
+      `Delete operator ${operator.name} (${operator.id})?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const headers = await createAuthorizedHeaders(user);
+      const response = await fetch(`${backendBaseUrl}/operators/${operator.id}`, {
+        method: "DELETE",
+        headers,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to delete operator.");
+      }
+
+      setOperators((current) =>
+        current.filter((item) => item.id !== operator.id),
+      );
+      showToast("Operator deleted.", "delete");
+    } catch (error) {
+      showToast(error.message || "Unable to delete operator.", "error");
+    }
+  };
+
+  const loadUserProfile = async (currentUser = getCurrentAuthUser()) => {
+    if (!currentUser) {
+      setUserProfile(null);
+      return null;
+    }
+
+    try {
+      setProfileLoading(true);
+      const token = await currentUser.getIdToken();
+      const response = await fetch(`${backendBaseUrl}/auth/profile`, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to load account profile.");
+      }
+
+      setUserProfile(data);
+      return data;
+    } catch (error) {
+      const fallbackProfile = {
+        role: "admin",
+        uid: currentUser.uid,
+        email: currentUser.email || "",
+        businessName: "",
+      };
+      setUserProfile(fallbackProfile);
+      return fallbackProfile;
+    } finally {
+      setProfileLoading(false);
+    }
+  };
+
+  const verifyRegisteredSession = async (loginEmail) => {
+    const normalizedEmail = String(loginEmail || "").trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      throw new Error("Unable to read the selected Google account email.");
+    }
+
+    const deviceSessionId = getOrCreateDeviceSessionId();
+    const sessionCheckResponse = await fetch(
+      `${backendBaseUrl}/auth/check-session`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          deviceSessionId,
+        }),
+      },
+    );
+
+    const sessionCheckData = await sessionCheckResponse.json();
+
+    if (!sessionCheckResponse.ok) {
+      throw new Error(sessionCheckData?.error || "Unable to verify session.");
+    }
+
+    if (!sessionCheckData.exists) {
+      throw new Error(
+        "No ZidiFlow account exists with that Google email. Please sign up first.",
+      );
+    }
+
+    if (sessionCheckData.blocked) {
+      throw new Error(
+        "User is already Logged in into another device, please log out and try again.",
+      );
+    }
+
+    return normalizedEmail;
+  };
+
+  const handleGoogleLogin = async () => {
+    try {
+      setAuthLoading(true);
+      setAuthMessage("");
+
+      const { auth, authModule } = await getFirebaseClient();
+      const provider = new authModule.GoogleAuthProvider();
+      provider.setCustomParameters({
+        prompt: "select_account",
+      });
+
+      const userCredential = await authModule.signInWithPopup(auth, provider);
+
+      try {
+        const normalizedEmail = await verifyRegisteredSession(
+          userCredential.user.email,
+        );
+
+        if (!userCredential.user.emailVerified) {
+          await authModule.signOut(auth);
+          throw new Error("Please verify your Google email before logging in.");
+        }
+
+        await claimSessionLock(userCredential.user);
+        await loadUserProfile(userCredential.user);
+        await loadMpesaSettings(userCredential.user);
+        setEmail(normalizedEmail);
+        setPassword("");
+        setConfirmPassword("");
+        setShowPassword(false);
+        showToast("Logged in successfully with Google.", "success");
+      } catch (sessionError) {
+        await authModule.signOut(auth);
+        localStorage.removeItem("deviceSessionId");
+        throw sessionError;
+      }
+    } catch (error) {
+      const messageText =
+        error?.code === "auth/popup-closed-by-user"
+          ? "Google sign in was cancelled."
+          : error?.code === "auth/popup-blocked"
+            ? "Please allow popups to sign in with Google."
+            : error.message || getFriendlyFirebaseError(error, "login");
+      setAuthMessage(messageText);
+      showToast(messageText, "error");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleOperatorLogin = async ({ operatorId, pin }) => {
+    if (!/^\d{6}$/.test(operatorId)) {
+      showToast("Enter a valid 6-digit operator ID.", "error");
+      return null;
+    }
+
+    if (pin && !/^\d{6}$/.test(pin)) {
+      showToast("PIN must be exactly 6 digits.", "error");
+      return null;
+    }
+
+    try {
+      setAuthLoading(true);
+      setAuthMessage("");
+
+      const response = await fetch(`${backendBaseUrl}/auth/operator-login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ operatorId, pin }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Unable to log in operator.");
+      }
+
+      if (data.requiresPinSetup) {
+        showToast("Create your 6-digit PIN to finish operator setup.", "success");
+        return data;
+      }
+
+      const { auth, authModule } = await getFirebaseClient();
+      const userCredential = await authModule.signInWithCustomToken(
+        auth,
+        data.customToken,
+      );
+
+      await loadUserProfile(userCredential.user);
+      setAuthEntryMode("select");
+      setActiveView("payments");
+      showToast("Operator logged in successfully.", "success");
+      return data;
+    } catch (error) {
+      const messageText = error.message || "Unable to log in operator.";
+      setAuthMessage(messageText);
+      showToast(messageText, "error");
+      return null;
     } finally {
       setAuthLoading(false);
     }
@@ -981,10 +1083,13 @@ export default function MpesaDemoLanding() {
 
           if (!currentUser) {
             sessionMismatchHandledRef.current = false;
+            setUserProfile(null);
+            setAuthEntryMode("select");
             setMpesaSettings(emptyMpesaSettings);
             setMpesaSettingsMeta(emptyMpesaSettingsMeta);
             setSettingsMessage("");
             setShowSettingsPanel(false);
+            setOperators([]);
           }
         });
       } catch (error) {
@@ -1008,7 +1113,15 @@ export default function MpesaDemoLanding() {
   }, []);
 
   useEffect(() => {
-    if (!user?.uid) return undefined;
+    if (!authReady || !user) return;
+
+    loadUserProfile(user);
+    // loadUserProfile intentionally reads the latest auth helper refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!user?.uid || userRole !== "admin") return undefined;
 
     let unsubscribe = () => {};
     let active = true;
@@ -1059,7 +1172,19 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [user]);
+  }, [user, userRole]);
+
+  useEffect(() => {
+    if (!user?.uid || userRole !== "operator") return undefined;
+
+    const intervalId = window.setInterval(() => {
+      loadUserProfile(user);
+    }, 10000);
+
+    return () => window.clearInterval(intervalId);
+    // loadUserProfile intentionally reads the latest auth helper refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, userRole]);
 
   const handleDelete = async (id) => {
     try {
@@ -1096,16 +1221,22 @@ export default function MpesaDemoLanding() {
     try {
       setLogoutLoading(true);
 
-      await clearSessionLock(user);
+      if (userRole === "admin") {
+        await clearSessionLock(user);
+      }
       localStorage.removeItem("deviceSessionId");
       const { auth, authModule } = await getFirebaseClient();
       await authModule.signOut(auth);
       setTransactions([]);
+      setDailyMetrics([]);
+      setOperators([]);
+      setUserProfile(null);
       setHistoryError("");
       setEmail("");
       setPassword("");
       setConfirmPassword("");
       setShowPassword(false);
+      setAuthEntryMode("select");
       setAuthMessage("");
       showToast("Logged out successfully.", "success");
     } catch (error) {
@@ -1118,7 +1249,7 @@ export default function MpesaDemoLanding() {
   useEffect(() => {
     if (!authReady) return undefined;
 
-    if (!user?.uid) {
+    if (!user?.uid || !effectiveUserUid || profileLoading) {
       setTransactions([]);
       setDailyMetrics([]);
       setHistoryLoading(false);
@@ -1139,7 +1270,7 @@ export default function MpesaDemoLanding() {
 
       const transactionsQuery = firestoreModule.query(
         firestoreModule.collection(db, "transactions"),
-        firestoreModule.where("uid", "==", user.uid),
+        firestoreModule.where("uid", "==", effectiveUserUid),
         firestoreModule.orderBy("date", "desc"),
         firestoreModule.orderBy("time", "desc"),
         firestoreModule.limit(50),
@@ -1153,7 +1284,11 @@ export default function MpesaDemoLanding() {
             ...doc.data(),
           }));
 
-          setTransactions(rows);
+          setTransactions(
+            isOperator
+              ? rows.filter((row) => row.operatorId === operatorProfile?.id)
+              : rows,
+          );
           setHistoryError("");
           setHistoryLoading(false);
         },
@@ -1177,12 +1312,12 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user]);
+  }, [authReady, user, effectiveUserUid, isOperator, operatorProfile?.id, profileLoading]);
 
   useEffect(() => {
     if (!authReady) return undefined;
 
-    if (!user?.uid) {
+    if (!user?.uid || userRole !== "admin") {
       setDailyMetrics([]);
       return undefined;
     }
@@ -1242,10 +1377,10 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user]);
+  }, [authReady, user, userRole]);
 
   useEffect(() => {
-    if (!authReady || !user?.uid) return;
+    if (!authReady || !user?.uid || userRole !== "admin") return;
 
     let cancelled = false;
 
@@ -1287,7 +1422,18 @@ export default function MpesaDemoLanding() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, [authReady, user, userRole]);
+
+  useEffect(() => {
+    if (!authReady || !user?.uid || userRole !== "admin") {
+      setOperators([]);
+      return;
+    }
+
+    loadOperators();
+    // loadOperators intentionally reads the latest authenticated admin state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user, userRole]);
 
   useEffect(() => {
     successAudioRef.current = new Audio(successSoundPath);
@@ -1472,12 +1618,20 @@ export default function MpesaDemoLanding() {
       );
     }
 
+    if (isAdmin && selectedOperatorId) {
+      filtered = filtered.filter(
+        (item) => (item.operatorId || "") === selectedOperatorId,
+      );
+    }
+
     return filtered;
   }, [
     transactions,
     selectedFromDate,
     selectedToDate,
     receiptSearch,
+    selectedOperatorId,
+    isAdmin,
   ]);
 
   const filteredSummary = useMemo(() => {
@@ -1541,10 +1695,13 @@ export default function MpesaDemoLanding() {
         ],
         ["Generated On", new Date().toLocaleString()],
         [],
-        ["Date", "M-Pesa Code", "Amount"],
+        isAdmin
+          ? ["Date", "M-Pesa Code", "Operator", "Amount"]
+          : ["Date", "M-Pesa Code", "Amount"],
         ...filteredTransactions.map((item) => [
           item.date || "",
           item.mpesaCode || "",
+          ...(isAdmin ? [item.operatorName || "Admin"] : []),
           `${item.amount}`,
         ]),
         [],
@@ -1657,10 +1814,15 @@ export default function MpesaDemoLanding() {
 
     autoTable(doc, {
       startY: 70,
-      head: [["Date", "M-Pesa Code", "Amount"]],
+      head: [
+        isAdmin
+          ? ["Date", "M-Pesa Code", "Operator", "Amount"]
+          : ["Date", "M-Pesa Code", "Amount"],
+      ],
       body: data.map((item) => [
         item.date || "—",
         item.mpesaCode || "—",
+        ...(isAdmin ? [item.operatorName || "Admin"] : []),
         `KES ${formatAmount(item.amount)}`,
       ]),
       headStyles: {
@@ -1740,37 +1902,88 @@ export default function MpesaDemoLanding() {
     }
   };
 
-  const navItems = [
-    {
-      id: "payments",
-      label: "Payments",
-      description: "Request STK payments",
-      icon: CreditCard,
-    },
-    {
-      id: "history",
-      label: "History",
-      description: `${filteredTransactions.length} records`,
-      icon: History,
-    },
-    {
-      id: "settings",
-      label: "Settings",
-      description: hasPaymentConfig ? "Configured" : "Needs setup",
-      icon: Settings,
-    },
-  ];
+  const navItems = useMemo(
+    () =>
+      isAdmin
+        ? [
+        {
+          id: "overview",
+          label: "Overview",
+          description: "Business insights",
+          icon: LayoutDashboard,
+        },
+        {
+          id: "payments",
+          label: "Payments",
+          description: "Request STK payments",
+          icon: CreditCard,
+        },
+        {
+          id: "operators",
+          label: "Operators",
+          description: `${operators.length} employees`,
+          icon: Users,
+        },
+        {
+          id: "history",
+          label: "History",
+          description: `${filteredTransactions.length} records`,
+          icon: History,
+        },
+        {
+          id: "settings",
+          label: "Settings",
+          description: hasPaymentConfig ? "Configured" : "Needs setup",
+          icon: Settings,
+        },
+      ]
+        : [
+        {
+          id: "payments",
+          label: "Payments",
+          description: "Request STK payments",
+          icon: CreditCard,
+        },
+        {
+          id: "history",
+          label: "History",
+          description: `${filteredTransactions.length} records`,
+          icon: History,
+        },
+      ],
+    [filteredTransactions.length, hasPaymentConfig, isAdmin, operators.length],
+  );
   const currentView =
     navItems.find((item) => item.id === activeView) || navItems[0];
   const CurrentViewIcon = currentView.icon;
-  const paymentStatusLabel = hasPaymentConfig ? "Ready" : "Setup needed";
-  const paymentStatusClasses = hasPaymentConfig
-    ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
-    : "border-amber-300/20 bg-amber-400/10 text-amber-100";
-  const paymentFeedbackText = !hasPaymentConfig
-    ? "Account needs setup to allow payment requests."
-    : message;
-  const paymentFeedbackType = !hasPaymentConfig ? "warning" : messageType;
+  useEffect(() => {
+    if (!user || navItems.some((item) => item.id === activeView)) return;
+
+    setActiveView(navItems[0]?.id || "payments");
+  }, [activeView, navItems, user]);
+
+  const paymentStatusLabel = operatorSuspended
+    ? "Suspended"
+    : isOperator
+      ? "Operator"
+      : hasPaymentConfig
+        ? "Ready"
+        : "Setup needed";
+  const paymentStatusClasses = operatorSuspended
+    ? "border-red-300/20 bg-red-400/10 text-red-100"
+    : isOperator || hasPaymentConfig
+      ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
+      : "border-amber-300/20 bg-amber-400/10 text-amber-100";
+  const paymentFeedbackText = operatorSuspended
+    ? "Your operator account is suspended. Only logout is available."
+    : !canRequestPayments
+      ? "Account needs setup to allow payment requests."
+      : message;
+  const paymentFeedbackType = operatorSuspended
+    ? "error"
+    : !canRequestPayments
+      ? "warning"
+      : messageType;
   const paymentFeedbackClasses =
     paymentFeedbackType === "error"
       ? "text-red-300"
@@ -1792,9 +2005,13 @@ export default function MpesaDemoLanding() {
     setMessageType("idle");
     setMessage("");
 
-    if (!hasPaymentConfig) {
+    if (!canRequestPayments) {
       setMessageType("error");
-      setMessage("Account needs setup to allow payment requests.");
+      setMessage(
+        operatorSuspended
+          ? "Your operator account is suspended. Only logout is available."
+          : "Account needs setup to allow payment requests.",
+      );
       return;
     }
 
@@ -1839,6 +2056,8 @@ export default function MpesaDemoLanding() {
         body: JSON.stringify({
           phone: formattedPhone,
           amount: parsedAmount,
+          operatorId: operatorProfile?.id || null,
+          operatorName: operatorProfile?.name || "",
         }),
       });
 
@@ -2221,7 +2440,11 @@ export default function MpesaDemoLanding() {
                 </div>
                 <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white/80">
                   <User size={16} className="shrink-0 text-emerald-100" />
-                  <span className="min-w-0 truncate">{user.email}</span>
+                  <span className="min-w-0 truncate">
+                    {isOperator
+                      ? `${operatorProfile?.name || "Operator"} (${operatorProfile?.id || ""})`
+                      : user.email}
+                  </span>
                 </div>
                 <button
                   onClick={handleLogout}
@@ -2271,11 +2494,37 @@ export default function MpesaDemoLanding() {
                   <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
                 </div>
               </div>
+            ) : authEntryMode === "select" ? (
+              <AuthRoleSelector
+                onChooseAdmin={() => setAuthEntryMode("admin")}
+                onChooseOperator={() => setAuthEntryMode("operator")}
+              />
+            ) : authEntryMode === "operator" ? (
+              <OperatorLogin
+                authLoading={authLoading}
+                onBack={() => {
+                  setAuthEntryMode("select");
+                  setAuthMessage("");
+                }}
+                onSubmit={handleOperatorLogin}
+                Spinner={Spinner}
+              />
             ) : (
               <div
                 className="flex w-full max-w-md flex-col gap-3"
                 aria-busy={authLoading}
               >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthEntryMode("select");
+                    setAuthMessage("");
+                  }}
+                  disabled={authLoading}
+                  className="self-start text-sm font-medium text-white/65 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Back
+                </button>
                 <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
                   <button
                     type="button"
@@ -2553,6 +2802,32 @@ export default function MpesaDemoLanding() {
                       "Log in"
                     )}
                   </button>
+
+                  {authMode === "login" && (
+                    <>
+                      <div className="flex items-center gap-3 py-1">
+                        <div className="h-px flex-1 bg-white/15" />
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
+                          Or
+                        </span>
+                        <div className="h-px flex-1 bg-white/15" />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleGoogleLogin}
+                        disabled={authLoading}
+                        className="inline-flex cursor-pointer items-center justify-center gap-3 rounded-2xl border border-white/20 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-70"
+                      >
+                        {authLoading ? (
+                          <Spinner />
+                        ) : (
+                          <GoogleLogo className="h-5 w-5 shrink-0" />
+                        )}
+                        Sign in with Google
+                      </button>
+                    </>
+                  )}
                 </form>
 
                 {authMessage && (
@@ -2565,7 +2840,21 @@ export default function MpesaDemoLanding() {
           </div>
         )}
 
-        {user && (
+        {user && operatorSuspended ? (
+          <div className="rounded-[2rem] border border-red-300/20 bg-red-500/10 p-6 text-center shadow-2xl shadow-black/30 backdrop-blur-2xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-red-200/80">
+              Operator Suspended
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold text-white">
+              Access is currently disabled
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-white/65">
+              Your operator account has been suspended by the administrator.
+              Payments, history, and downloads are unavailable until the
+              account is unsuspended.
+            </p>
+          </div>
+        ) : user && (
           <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
             <aside className="hidden lg:block">
               <div className="sticky top-6 rounded-[1.75rem] border border-white/10 bg-white/10 p-3 shadow-2xl shadow-black/20 backdrop-blur-2xl">
@@ -2660,749 +2949,87 @@ export default function MpesaDemoLanding() {
               </div> */}
 
               <div className="grid gap-6">
-                <section
-                  className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "settings" ? "" : "hidden"}`}
-                >
-                  <div className="mb-6">
-                    <p className="text-sm font-medium text-emerald-200">
-                      Settings
-                    </p>
-                    <h2 className="mt-1 text-2xl font-semibold text-white">
-                      Payment setup
-                    </h2>
-                  </div>
+                <AdminOverviewView
+                  activeView={activeView}
+                  collectionMetrics={collectionMetrics}
+                  formatAmount={formatAmount}
+                  operators={operators}
+                  summary={summary}
+                />
 
-                  {user ? (
-                    <div className="space-y-5">
-                      {!showSettingsPanel ? (
-                        <div className="relative rounded-2xl border border-white/10 bg-black/20 p-5">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="space-y-4">
-                              <div>
-                                <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                                  Status
-                                </p>
-                                <p
-                                  className={`mt-1 text-sm font-semibold ${
-                                    hasPaymentConfig
-                                      ? "text-emerald-400"
-                                      : "text-amber-400"
-                                  }`}
-                                >
-                                  {hasPaymentConfig
-                                    ? "Configured"
-                                    : "Needs setup"}
-                                </p>
-                              </div>
+                <SettingsView
+                  activeView={activeView}
+                  formatDateTimeLabel={formatDateTimeLabel}
+                  handleSaveSettings={handleSaveSettings}
+                  handleTestSettings={handleTestSettings}
+                  hasPaymentConfig={hasPaymentConfig}
+                  mpesaSettings={mpesaSettings}
+                  mpesaSettingsMeta={mpesaSettingsMeta}
+                  setShowSettingsPanel={setShowSettingsPanel}
+                  settingsLoading={settingsLoading}
+                  settingsMessage={settingsMessage}
+                  settingsSaving={settingsSaving}
+                  settingsTesting={settingsTesting}
+                  showSettingsPanel={showSettingsPanel}
+                  Spinner={Spinner}
+                  updateMpesaField={updateMpesaField}
+                  user={user}
+                />
 
-                              <div className="grid gap-4 sm:grid-cols-2">
-                                <div>
-                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                                    Business Name
-                                  </p>
-                                  <p className="mt-1 text-sm text-white/85">
-                                    {mpesaSettings.businessName || "—"}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                                    Paybill / Till No.
-                                  </p>
-                                  <p className="mt-1 text-sm text-white/85">
-                                    {mpesaSettings.shortcode || "—"}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                                    Account Reference
-                                  </p>
-                                  <p className="mt-1 text-sm text-white/85">
-                                    {mpesaSettings.defaultAccountReference ||
-                                      "—"}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                                    Payment Description
-                                  </p>
-                                  <p className="mt-1 text-sm text-white/85">
-                                    {mpesaSettings.defaultTransactionDesc ||
-                                      "—"}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
+                <OperatorsView
+                  activeView={activeView}
+                  formatPhoneDisplay={formatPhoneDisplay}
+                  newOperator={newOperator}
+                  onCreateOperator={handleCreateOperator}
+                  onDeleteOperator={handleDeleteOperator}
+                  onEditOperator={handleEditOperator}
+                  onResetOperatorPin={handleResetOperatorPin}
+                  onToggleOperatorStatus={handleToggleOperatorStatus}
+                  operators={operators}
+                  operatorSaving={operatorSaving}
+                  setNewOperator={setNewOperator}
+                  Spinner={Spinner}
+                />
 
-                            <button
-                              onClick={() => setShowSettingsPanel(true)}
-                              className="inline-flex cursor-pointer h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
-                              title="Edit settings"
-                            >
-                              <Pencil size={18} strokeWidth={1.8} />
-                            </button>
-                          </div>
+                <PaymentsView
+                  activeView={activeView}
+                  amount={amount}
+                  handleSubmit={handleSubmit}
+                  hasPaymentConfig={canRequestPayments}
+                  loading={loading}
+                  paymentFeedbackClasses={paymentFeedbackClasses}
+                  paymentFeedbackText={paymentFeedbackText}
+                  phone={phone}
+                  setAmount={setAmount}
+                  setPhone={setPhone}
+                  setShowCalculator={setShowCalculator}
+                  user={user}
+                />
 
-                          <div className="mt-6 border-t border-white/5 pt-4">
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                              Last test
-                            </p>
-                            <p className="mt-2 text-sm text-white/85">
-                              {formatDateTimeLabel(
-                                mpesaSettingsMeta.lastTestedAt,
-                              )}
-                            </p>
-                            {mpesaSettingsMeta.lastTestMessage && (
-                              <p
-                                className={`mt-1 text-xs ${
-                                  mpesaSettingsMeta.lastTestStatus === "success"
-                                    ? "text-emerald-400/80"
-                                    : "text-red-400/80"
-                                }`}
-                              >
-                                {mpesaSettingsMeta.lastTestMessage}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="sm:col-span-2">
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Business Name
-                              </label>
-                              <input
-                                type="text"
-                                value={mpesaSettings.businessName}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "businessName",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder="ZidiFlow Limited"
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Environment
-                              </label>
-                              <select
-                                value={mpesaSettings.environment}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "environment",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                className="w-full cursor-pointer rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              >
-                                <option
-                                  value="production"
-                                  className="bg-slate-950"
-                                >
-                                  Production (Live)
-                                </option>
-                                <option
-                                  value="sandbox"
-                                  className="bg-slate-950"
-                                >
-                                  Sandbox (Test)
-                                </option>
-                              </select>
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Shortcode
-                              </label>
-                              <input
-                                type="text"
-                                value={mpesaSettings.shortcode}
-                                onChange={(e) =>
-                                  updateMpesaField("shortcode", e.target.value)
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder="174379"
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Consumer Key
-                              </label>
-                              <input
-                                type="text"
-                                value={mpesaSettings.consumerKey}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "consumerKey",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder="Consumer Key"
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Consumer Secret
-                              </label>
-                              <input
-                                type="password"
-                                value={mpesaSettings.consumerSecret}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "consumerSecret",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder={
-                                  mpesaSettingsMeta.hasConsumerSecret
-                                    ? "Saved securely. Enter only to replace."
-                                    : "Consumer Secret"
-                                }
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                LNM Passkey
-                              </label>
-                              <input
-                                type="password"
-                                value={mpesaSettings.passkey}
-                                onChange={(e) =>
-                                  updateMpesaField("passkey", e.target.value)
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder={
-                                  mpesaSettingsMeta.hasPasskey
-                                    ? "Saved securely. Enter only to replace."
-                                    : "LNM Passkey"
-                                }
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Default Account Reference
-                              </label>
-                              <input
-                                type="text"
-                                value={mpesaSettings.defaultAccountReference}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "defaultAccountReference",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder="Invoice / Business reference"
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="mb-2 block text-sm font-medium text-white/85">
-                                Default Transaction Description
-                              </label>
-                              <input
-                                type="text"
-                                value={mpesaSettings.defaultTransactionDesc}
-                                onChange={(e) =>
-                                  updateMpesaField(
-                                    "defaultTransactionDesc",
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={
-                                  settingsLoading ||
-                                  settingsSaving ||
-                                  settingsTesting
-                                }
-                                placeholder="Customer payment"
-                                className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/75">
-                            Paste your Daraja app credentials here. Use
-                            `Production` for live money and `Sandbox` while
-                            testing.
-                          </div>
-
-                          {settingsMessage && (
-                            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
-                              {settingsMessage}
-                            </div>
-                          )}
-
-                          <div className="flex flex-col gap-3 sm:flex-row">
-                            <button
-                              type="button"
-                              onClick={handleSaveSettings}
-                              disabled={
-                                settingsLoading ||
-                                settingsSaving ||
-                                settingsTesting
-                              }
-                              className="flex-1 cursor-pointer rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
-                            >
-                              {settingsSaving ? (
-                                <span className="inline-flex items-center gap-2">
-                                  <Spinner />
-                                  Saving...
-                                </span>
-                              ) : (
-                                "Save Settings"
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={handleTestSettings}
-                              disabled={
-                                settingsLoading ||
-                                settingsSaving ||
-                                settingsTesting
-                              }
-                              className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-                            >
-                              {settingsTesting ? (
-                                <span className="inline-flex items-center gap-2">
-                                  <Spinner />
-                                  Testing...
-                                </span>
-                              ) : (
-                                "Test Connection"
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowSettingsPanel(false)}
-                              disabled={
-                                settingsLoading ||
-                                settingsSaving ||
-                                settingsTesting
-                              }
-                              className="flex-1 cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-sm leading-7 text-white/75">
-                      Log in to save and test your M-Pesa credentials.
-                    </div>
-                  )}
-                </section>
-
-                <section
-                  className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "payments" ? "" : "hidden"}`}
-                >
-                  <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-emerald-200">
-                        Payments
-                      </p>
-                      <h2 className="mt-1 text-2xl font-semibold text-white">
-                        Request payment
-                      </h2>
-                    </div>
-                  </div>
-
-                  <form className="space-y-5" onSubmit={handleSubmit}>
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/85">
-                        Payment Amount (KES)
-                      </label>
-                      <div className="relative">
-                        <CreditCard
-                          size={18}
-                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                        />
-                        <input
-                          type="number"
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                          placeholder="100"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 pr-14 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30 input-no-spinner"
-                        />
-                        <Calculator
-                          size={18}
-                          onClick={() => setShowCalculator(true)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-white cursor-pointer transition hover:scale-110 active:scale-95"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/85">
-                        M-Pesa Phone Number
-                      </label>
-                      <div className="relative">
-                        <Phone
-                          size={18}
-                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                        />
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="254712345678"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading || !user || !hasPaymentConfig}
-                      className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {loading ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Loader2 size={18} className="animate-spin" />
-                          Processing...
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2">
-                          <CreditCard size={18} />
-                          Request Payment
-                        </span>
-                      )}
-                    </button>
-                  </form>
-
-                  {paymentFeedbackText && (
-                    <p
-                      className={`mt-3 text-center text-sm font-medium leading-6 ${paymentFeedbackClasses}`}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {paymentFeedbackText}
-                    </p>
-                  )}
-                </section>
-
-                <section
-                  ref={historyRef}
-                  className={`min-w-0 rounded-[2rem] border border-white/20 bg-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 ${activeView === "history" ? "" : "hidden"}`}
-                >
-                  <div className="mb-6 flex flex-col gap-3">
-                    <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-                      <div className="text-center sm:text-left">
-                        <p className="text-sm font-medium text-emerald-200">
-                          Recent activity
-                        </p>
-                        <h2 className="mt-1 text-2xl font-semibold text-white">
-                          History
-                        </h2>
-                      </div>
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-3 py-2 text-xs font-medium text-emerald-100">
-                          <span className="text-emerald-100/65">Collected</span>{" "}
-                          <span className="font-semibold">
-                            KES {formatAmount(filteredSummary.totalCollected)}
-                          </span>
-                        </div>
-                        <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white/80">
-                          {historyLoading
-                            ? "Loading..."
-                            : historyError
-                              ? "History unavailable"
-                              : `${filteredTransactions.length} records`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 md:grid-cols-3">
-                      {[
-                        { label: "Today", metric: collectionMetrics.today, type: 'today' },
-                        { label: "This week", metric: collectionMetrics.week, type: 'week' },
-                        { label: "This month", metric: collectionMetrics.month, type: 'month' },
-                      ].map(({ label, metric, type }) => (
-                        <div
-                          key={label}
-                          onClick={() => {
-                            const now = new Date();
-                            const todayStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-                            
-                            if (type === 'today') {
-                              setSelectedFromDate(todayStr);
-                              setSelectedToDate(todayStr);
-                            } else if (type === 'week') {
-                              const weekStart = new Date(now);
-                              const daysSinceMonday = (now.getDay() + 6) % 7;
-                              weekStart.setDate(now.getDate() - daysSinceMonday);
-                              const weekStartStr = new Date(weekStart.getTime() - weekStart.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-                              setSelectedFromDate(weekStartStr);
-                              setSelectedToDate(todayStr);
-                            } else if (type === 'month') {
-                              const monthStartStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-                              setSelectedFromDate(monthStartStr);
-                              setSelectedToDate(todayStr);
-                            }
-                          }}
-                          className="cursor-pointer rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:border-emerald-400/30 hover:bg-emerald-400/5 group active:scale-[0.98]"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45 group-hover:text-emerald-200/70 transition-colors">
-                              {label}
-                            </p>
-                            <CalendarDays
-                              size={16}
-                              className="shrink-0 text-emerald-200/80 group-hover:text-emerald-300 transition-colors"
-                            />
-                          </div>
-                          <p className="mt-3 text-xl font-semibold text-white group-hover:text-emerald-50 transition-colors">
-                            KES {formatAmount(metric.total)}
-                          </p>
-                          <p className="mt-1 text-xs text-white/50 group-hover:text-emerald-200/40 transition-colors">
-                            {metric.count} complete{" "}
-                            {metric.count === 1 ? "payment" : "payments"}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-col gap-3">
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,170px)_minmax(150px,170px)_minmax(180px,1fr)_auto] xl:items-end">
-                        <div className="min-w-0">
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                            From date
-                          </label>
-                          <input
-                            type="date"
-                            value={selectedFromDate}
-                            max={selectedToDate || undefined}
-                            onChange={(e) =>
-                              setSelectedFromDate(e.target.value)
-                            }
-                            className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                            To date
-                          </label>
-                          <input
-                            type="date"
-                            value={selectedToDate}
-                            min={selectedFromDate || undefined}
-                            onChange={(e) => setSelectedToDate(e.target.value)}
-                            className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                            Receipt code
-                          </label>
-                          <div className="relative">
-                            <Search
-                              size={16}
-                              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                            />
-                            <input
-                              type="search"
-                              value={receiptSearch}
-                              onChange={(e) =>
-                                setReceiptSearch(e.target.value.toUpperCase())
-                              }
-                              placeholder="Search code"
-                              className="w-full cursor-pointer select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 pl-10 text-sm uppercase text-white placeholder:normal-case placeholder:text-white/35 outline-none backdrop-blur-xl transition focus:border-emerald-400/40"
-                            />
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleDownloadRecords}
-                          disabled={filteredTransactions.length === 0}
-                          className="inline-flex cursor-pointer w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 xl:w-auto"
-                        >
-                          <Download size={17} strokeWidth={1.9} />
-                          Download Records
-                        </button>
-                      </div>
-
-                      {(selectedFromDate || selectedToDate || receiptSearch.trim()) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedFromDate("");
-                            setSelectedToDate("");
-                            setReceiptSearch("");
-                          }}
-                          className="self-start cursor-pointer rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/15 sm:self-end"
-                        >
-                          Clear filters
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-xl backdrop-blur-xl">
-                    <div className="hidden lg:grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-2 border-b border-white/15 bg-white/10 px-4 py-4 text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
-                      <div>Date</div>
-                      <div>Time</div>
-                      <div>Phone</div>
-                      <div>Amount</div>
-                      <div>M-Pesa Code</div>
-                      <div>Status</div>
-                      <div>Action</div>
-                    </div>
-
-                    <div className="max-h-[480px] overflow-y-auto">
-                      {historyLoading ? (
-                        <div className="flex flex-col items-center justify-center gap-3 p-12 text-white/60">
-                          <Loader2 size={24} className="animate-spin text-emerald-400" />
-                          <p className="text-sm font-medium">Updating history...</p>
-                        </div>
-                      ) : historyError ? (                        <div className="p-6 text-sm text-red-200">
-                          {historyError}
-                        </div>
-                      ) : filteredTransactions.length === 0 ? (
-                        <div className="p-6 text-sm text-white/60">
-                          No transactions found.
-                        </div>
-                      ) : (
-                        <>
-                          <div className="hidden lg:block">
-                            {filteredTransactions.map((item) => (
-                              <div
-                                key={item.id}
-                                className="grid grid-cols-[1fr_1fr_1.3fr_1fr_1.2fr_1fr_0.7fr] gap-3 border-b border-white/5 px-4 py-4 text-sm text-white/85"
-                              >
-                                <div className="text-white/70">
-                                  {item.date || "—"}
-                                </div>
-                                <div className="text-white/70">
-                                  {item.time || "—"}
-                                </div>
-                                <div>{formatPhoneDisplay(item.phone)}</div>
-                                <div>KES {formatAmount(item.amount)}</div>
-                                <div className="font-medium text-emerald-100">
-                                  {item.mpesaCode || "—"}
-                                </div>
-                                <div>
-                                  <span
-                                    className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${statusClasses(item.status)}`}
-                                  >
-                                    {item.status || "Pending"}
-                                  </span>
-                                </div>
-                                <div>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDelete(item.id)}
-                                    className="inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition hover:border-red-300/30 hover:bg-red-500/15 hover:text-red-200"
-                                    title="Delete transaction"
-                                  >
-                                    <Trash2 size={15} strokeWidth={1.8} />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="space-y-3 lg:hidden p-2">
-                            {filteredTransactions.map((item) => (
-                              <article
-                                key={item.id}
-                                className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm"
-                              >
-                                <div className="mb-1 text-xs uppercase tracking-wide text-white/50">
-                                  {item.date || "—"} • {item.time || "—"}
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 text-white/85">
-                                  <div className="text-[11px] text-white/60">
-                                    Phone
-                                  </div>
-                                  <div>{formatPhoneDisplay(item.phone)}</div>
-                                  <div className="text-[11px] text-white/60">
-                                    Amount
-                                  </div>
-                                  <div>KES {formatAmount(item.amount)}</div>
-                                  <div className="text-[11px] text-white/60">
-                                    M-Pesa Code
-                                  </div>
-                                  <div className="font-medium text-emerald-100">
-                                    {item.mpesaCode || "—"}
-                                  </div>
-                                  <div className="text-[11px] text-white/60">
-                                    Status
-                                  </div>
-                                  <div>
-                                    <span
-                                      className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${statusClasses(item.status)}`}
-                                    >
-                                      {item.status || "Pending"}
-                                    </span>
-                                  </div>
-                                  <div className="col-span-2 mt-2 flex justify-end">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDelete(item.id)}
-                                      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition hover:bg-red-500/20 hover:text-red-300"
-                                    >
-                                      🗑 Delete
-                                    </button>
-                                  </div>
-                                </div>
-                              </article>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </section>
+                <HistoryView
+                  activeView={activeView}
+                  collectionMetrics={collectionMetrics}
+                  filteredSummary={filteredSummary}
+                  filteredTransactions={filteredTransactions}
+                  formatAmount={formatAmount}
+                  formatPhoneDisplay={formatPhoneDisplay}
+                  handleDelete={handleDelete}
+                  handleDownloadRecords={handleDownloadRecords}
+                  historyError={historyError}
+                  historyLoading={historyLoading}
+                  historyRef={historyRef}
+                  isAdmin={isAdmin}
+                  operators={operators}
+                  receiptSearch={receiptSearch}
+                  selectedOperatorId={selectedOperatorId}
+                  selectedFromDate={selectedFromDate}
+                  selectedToDate={selectedToDate}
+                  setReceiptSearch={setReceiptSearch}
+                  setSelectedOperatorId={setSelectedOperatorId}
+                  setSelectedFromDate={setSelectedFromDate}
+                  setSelectedToDate={setSelectedToDate}
+                  statusClasses={statusClasses}
+                />
               </div>
             </main>
           </div>
