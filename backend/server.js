@@ -579,15 +579,17 @@ app.post("/auth/operator-login", async (req, res) => {
 
         const latestOperatorSnap = await operatorRef.get();
         const latestOperator = latestOperatorSnap.data();
-        const customToken = await admin.auth().createCustomToken(
-            `operator_${operatorId}`,
-            {
-                role: "operator",
-                adminUid: latestOperator.adminUid,
-                operatorId,
-                operatorName: latestOperator.name || "",
-            },
-        );
+
+         // Use the operatorId directly as the UID for simplicity and consistency
+         const customToken = await admin.auth().createCustomToken(
+             operatorId,
+             {
+                 role: "operator",
+                    adminUid: latestOperator.adminUid,
+                    operatorId: operatorId,
+                    operatorName: latestOperator.name || "",
+                },
+            );
 
         return res.status(200).json({
             customToken,

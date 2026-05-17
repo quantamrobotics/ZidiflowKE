@@ -1037,8 +1037,10 @@ export default function MpesaDemoLanding() {
         showToast("Create your 6-digit PIN to finish operator setup.", "success");
         return data;
       }
-
       const { auth, authModule } = await getFirebaseClient();
+      
+      await authModule.signOut(auth).catch(() => {});
+
       const userCredential = await authModule.signInWithCustomToken(
         auth,
         data.customToken,
