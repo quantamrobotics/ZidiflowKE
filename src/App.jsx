@@ -1033,14 +1033,25 @@ export default function MpesaDemoLanding() {
         throw new Error(data?.error || "Unable to log in operator.");
       }
 
-      if (data.requiresPinSetup) {
-        showToast("Create your 6-digit PIN to finish operator setup.", "success");
+      if (data.requiresPinSetup || data.requiresPin) {
+        if (data.requiresPinSetup) {
+          showToast("Create your 6-digit PIN to finish operator setup.", "success");
+        }
         return data;
       }
       const { auth, authModule } = await getFirebaseClient();
       
+      console.log("[Auth] Cleaning up previous session...");
       await authModule.signOut(auth).catch(() => {});
+      
+      // Wait for Auth state to settle
+      await new Promise(resolve => setTimeout(resolve, 500));
 
+      if (!data.customToken) {
+        throw new Error("Server did not return an authentication token.");
+      }
+
+      console.log("[Auth] Attempting sign-in with custom token. Length:", data.customToken.length);
       const userCredential = await authModule.signInWithCustomToken(
         auth,
         data.customToken,
