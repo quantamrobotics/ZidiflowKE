@@ -6,7 +6,10 @@ import {
   Trash2, 
   Filter,
   ChevronDown,
-  ArrowRight
+  ArrowRight,
+  Clock,
+  User,
+  CreditCard
 } from "lucide-react";
 
 export default function HistoryView({
@@ -51,7 +54,7 @@ export default function HistoryView({
           <button
             onClick={handleDownloadRecords}
             disabled={filteredTransactions.length === 0}
-            className="flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-50"
+            className="hidden sm:flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-50"
           >
             <Download size={16} /> Export CSV
           </button>
@@ -101,7 +104,7 @@ export default function HistoryView({
 
       {/* Advanced Filter Bar */}
       <div className="rounded-[2rem] border border-white/5 bg-white/[0.02] p-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${isAdmin ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
           <div className="space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Receipt Number</span>
             <div className="relative">
@@ -116,40 +119,45 @@ export default function HistoryView({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Staff Member</span>
-            <select
-              value={selectedOperatorId}
-              onChange={(e) => setSelectedOperatorId(e.target.value)}
-              className="w-full cursor-pointer rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40 appearance-none"
-            >
-              <option value="" className="bg-slate-900">All Personnel</option>
-              {operators.map((op) => (
-                <option key={op.id} value={op.id} className="bg-slate-900">{op.name}</option>
-              ))}
-            </select>
-          </div>
+          {isAdmin && (
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Staff Member</span>
+              <div className="relative">
+                <select
+                  value={selectedOperatorId}
+                  onChange={(e) => setSelectedOperatorId(e.target.value)}
+                  className="w-full cursor-pointer rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40 appearance-none"
+                >
+                  <option value="" className="bg-slate-900">All Personnel</option>
+                  {operators.map((op) => (
+                    <option key={op.id} value={op.id} className="bg-slate-900">{op.name}</option>
+                  ))}
+                </select>
+                <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+              </div>
+            </div>
+          )}
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 xl:col-span-2">
             <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Date Range</span>
             <div className="flex items-center gap-2">
               <input
                 type="date"
                 value={selectedFromDate}
                 onChange={(e) => setSelectedFromDate(e.target.value)}
-                className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-[11px] text-white outline-none"
+                className="flex-1 rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-[11px] text-white outline-none"
               />
               <span className="text-slate-600">/</span>
               <input
                 type="date"
                 value={selectedToDate}
                 onChange={(e) => setSelectedToDate(e.target.value)}
-                className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-[11px] text-white outline-none"
+                className="flex-1 rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-[11px] text-white outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-end">
+          <div className="flex items-end gap-2">
             <button
               onClick={() => {
                 setSelectedFromDate("");
@@ -157,17 +165,25 @@ export default function HistoryView({
                 setReceiptSearch("");
                 setSelectedOperatorId("");
               }}
-              className="w-full rounded-xl border border-white/5 bg-white/5 py-2.5 text-xs font-bold text-slate-400 transition hover:bg-white/10 hover:text-white"
+              className="flex-1 rounded-xl border border-white/5 bg-white/5 py-2.5 text-xs font-bold text-slate-400 transition hover:bg-white/10 hover:text-white"
             >
               Reset Filters
+            </button>
+            <button
+              onClick={handleDownloadRecords}
+              className="sm:hidden flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-900"
+            >
+              <Download size={18} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Ledger Table */}
+      {/* Main Ledger Content */}
       <div className="overflow-hidden rounded-3xl border border-white/5 bg-white/[0.02]">
-        <div className="overflow-x-auto">
+        
+        {/* Desktop Table Layout */}
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-white/5 bg-white/[0.02]">
@@ -233,6 +249,62 @@ export default function HistoryView({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile Card Layout */}
+        <div className="lg:hidden divide-y divide-white/5">
+           {historyLoading ? (
+             <div className="px-6 py-20 text-center">
+                <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
+                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Ledger...</p>
+             </div>
+           ) : filteredTransactions.length === 0 ? (
+             <div className="px-6 py-20 text-center text-slate-500 italic text-sm">
+                No matching records found.
+             </div>
+           ) : (
+             filteredTransactions.map((item) => (
+               <div key={item.id} className="p-5 space-y-4">
+                  <div className="flex items-start justify-between">
+                     <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-slate-400">
+                           <Clock size={18} />
+                        </div>
+                        <div>
+                           <p className="text-xs font-bold text-white">{item.date}</p>
+                           <p className="text-[10px] font-bold text-slate-500">{item.time}</p>
+                        </div>
+                     </div>
+                     <span className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${statusClasses(item.status)}`}>
+                        {item.status}
+                     </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 rounded-2xl bg-white/[0.02] p-4 border border-white/5">
+                     <div className="space-y-1">
+                        <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Reference</p>
+                        <p className="text-xs font-bold text-white">{formatPhoneDisplay(item.phone)}</p>
+                     </div>
+                     <div className="space-y-1">
+                        <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Amount</p>
+                        <p className="text-xs font-black text-emerald-400">KES {formatAmount(item.amount)}</p>
+                     </div>
+                     <div className="col-span-2 pt-2 border-t border-white/5 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                           <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">M-Pesa Code</p>
+                           <p className="text-xs font-mono font-bold text-white">{item.mpesaCode || "—"}</p>
+                        </div>
+                        <button
+                          onClick={() => handleDelete(item.id)}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/10 text-red-400 border border-red-500/20"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                     </div>
+                  </div>
+               </div>
+             ))
+           )}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Calculator, Phone, Wallet, ArrowRight, Loader2, ShieldCheck, AlertCircle } from "lucide-react";
+import { Calculator, Phone, Wallet, ArrowRight, Loader2, ShieldCheck, AlertCircle, SendHorizontal } from "lucide-react";
 
 export default function PaymentsView({
   activeView,
@@ -99,7 +99,7 @@ export default function PaymentsView({
                   </>
                 ) : (
                   <>
-                    Request Payment <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+                     Request Payment <SendHorizontal size={18} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5" />
                   </>
                 )}
               </div>

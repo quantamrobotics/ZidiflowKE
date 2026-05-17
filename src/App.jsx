@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  ShieldAlert,
   Trash2,
   User,
   Wallet,
@@ -25,7 +26,11 @@ import {
   LayoutDashboard,
   Users,
   Activity,
+  ArrowLeft,
   TrendingUp,
+  SendHorizontal,
+  Clock,
+  ChevronDown
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
 import AuthRoleSelector from "./components/AuthRoleSelector";
@@ -203,6 +208,7 @@ export default function MpesaDemoLanding() {
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
   const [dailyMetrics, setDailyMetrics] = useState([]);
+  const [metricsLoading, setMetricsLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [authReady, setAuthReady] = useState(false);
@@ -233,7 +239,7 @@ export default function MpesaDemoLanding() {
   const [authMessage, setAuthMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [activeView, setActiveView] = useState("payments");
+  const [activeView, setActiveView] = useState("");
   const [mpesaSettings, setMpesaSettings] = useState(emptyMpesaSettings);
   const [mpesaSettingsMeta, setMpesaSettingsMeta] = useState(
     emptyMpesaSettingsMeta,
@@ -245,6 +251,7 @@ export default function MpesaDemoLanding() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [operators, setOperators] = useState([]);
+  const [operatorsLoading, setOperatorsLoading] = useState(false);
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [newOperator, setNewOperator] = useState({
     name: "",
@@ -359,7 +366,8 @@ export default function MpesaDemoLanding() {
     authMode === "signup" &&
     confirmPassword.length > 0 &&
     password !== confirmPassword;
-  const userRole = userProfile?.role || (user ? "admin" : null);
+  
+  const userRole = userProfile?.role || null;
   const isAdmin = userRole === "admin";
   const isOperator = userRole === "operator";
   const operatorProfile = userProfile?.operator || null;
@@ -601,15 +609,6 @@ export default function MpesaDemoLanding() {
       return;
     }
 
-    if (hasAnyMpesaInput) {
-      const paymentValidationError = validateMpesaPayload();
-
-      if (paymentValidationError) {
-        showToast(paymentValidationError, "error");
-        return;
-      }
-    }
-
     try {
       setAuthLoading(true);
 
@@ -620,24 +619,6 @@ export default function MpesaDemoLanding() {
         password,
       );
 
-      let paymentSetupMessage = "";
-
-      if (hasAnyMpesaInput) {
-        try {
-          await saveMpesaSettings(userCredential.user, {
-            showSuccessToast: false,
-          });
-          const testResult = await testMpesaSettings(userCredential.user, {
-            showSuccessToast: false,
-          });
-          paymentSetupMessage = testResult.message;
-        } catch (paymentError) {
-          paymentSetupMessage = `Account created, but payment connection needs review: ${
-            paymentError.message || "connection test failed"
-          }`;
-        }
-      }
-
       await authModule.sendEmailVerification(userCredential.user);
 
       await authModule.signOut(auth);
@@ -647,11 +628,7 @@ export default function MpesaDemoLanding() {
       setPassword("");
       setConfirmPassword("");
       setShowPassword(false);
-      setAuthMessage(
-        paymentSetupMessage
-          ? `Verify your email, then log in to continue. ${paymentSetupMessage}`
-          : "",
-      );
+      setAuthMessage("");
 
       showToast(
         "Account created. Please check your email and verify before logging in.",
@@ -751,6 +728,7 @@ export default function MpesaDemoLanding() {
     if (!user || userRole !== "admin") return;
 
     try {
+      setOperatorsLoading(true);
       const headers = await createAuthorizedHeaders(user);
       const response = await fetch(`${backendBaseUrl}/operators`, { headers });
       const data = await response.json();
@@ -762,6 +740,8 @@ export default function MpesaDemoLanding() {
       setOperators(data.operators || []);
     } catch (error) {
       showToast(error.message || "Unable to load operators.", "error");
+    } finally {
+      setOperatorsLoading(false);
     }
   };
 
@@ -794,6 +774,8 @@ export default function MpesaDemoLanding() {
 
   const updateOperator = async (operator, payload, successMessage) => {
     try {
+      // Use saving state for visual feedback
+      setOperatorSaving(true);
       const headers = await createAuthorizedHeaders(user);
       const response = await fetch(`${backendBaseUrl}/operators/${operator.id}`, {
         method: "PATCH",
@@ -812,22 +794,17 @@ export default function MpesaDemoLanding() {
       showToast(successMessage, "success");
     } catch (error) {
       showToast(error.message || "Unable to update operator.", "error");
+    } finally {
+      setOperatorSaving(false);
     }
   };
 
-  const handleEditOperator = (operator) => {
-    const name = window.prompt("Operator name", operator.name);
-    if (name === null) return;
+  const handleEditOperator = async (operator, updatedData) => {
+    if (!updatedData) return;
 
-    const nationalId = window.prompt("National ID", operator.nationalId);
-    if (nationalId === null) return;
-
-    const phone = window.prompt("Phone number", operator.phone);
-    if (phone === null) return;
-
-    updateOperator(
+    await updateOperator(
       operator,
-      { name, nationalId, phone },
+      updatedData,
       "Operator details updated.",
     );
   };
@@ -857,6 +834,7 @@ export default function MpesaDemoLanding() {
     if (!confirmed) return;
 
     try {
+      setOperatorSaving(true);
       const headers = await createAuthorizedHeaders(user);
       const response = await fetch(`${backendBaseUrl}/operators/${operator.id}`, {
         method: "DELETE",
@@ -874,6 +852,8 @@ export default function MpesaDemoLanding() {
       showToast("Operator deleted.", "delete");
     } catch (error) {
       showToast(error.message || "Unable to delete operator.", "error");
+    } finally {
+      setOperatorSaving(false);
     }
   };
 
@@ -894,6 +874,16 @@ export default function MpesaDemoLanding() {
       });
       const data = await response.json();
 
+      if (response.status === 403 && data.operatorSuspended) {
+        const suspendedProfile = {
+          role: "operator",
+          uid: currentUser.uid,
+          operator: { status: "suspended", id: data.operatorId || "" }
+        };
+        setUserProfile(suspendedProfile);
+        return suspendedProfile;
+      }
+
       if (!response.ok) {
         throw new Error(data?.error || "Unable to load account profile.");
       }
@@ -901,8 +891,10 @@ export default function MpesaDemoLanding() {
       setUserProfile(data);
       return data;
     } catch (error) {
+      const likelyOperator = currentUser.uid.startsWith("operator_");
+      
       const fallbackProfile = {
-        role: "admin",
+        role: likelyOperator ? "operator" : "admin",
         uid: currentUser.uid,
         email: currentUser.email || "",
         businessName: "",
@@ -1046,14 +1038,12 @@ export default function MpesaDemoLanding() {
       console.log("[Auth] Cleaning up previous session...");
       await authModule.signOut(auth).catch(() => {});
       
-      // Wait for Auth state to settle
       await new Promise(resolve => setTimeout(resolve, 500));
 
       if (!data.customToken) {
         throw new Error("Server did not return an authentication token.");
       }
 
-      console.log("[Auth] Attempting sign-in with custom token. Length:", data.customToken.length);
       const userCredential = await authModule.signInWithCustomToken(
         auth,
         data.customToken,
@@ -1131,7 +1121,6 @@ export default function MpesaDemoLanding() {
     if (!authReady || !user) return;
 
     loadUserProfile(user);
-    // loadUserProfile intentionally reads the latest auth helper refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user]);
 
@@ -1197,7 +1186,6 @@ export default function MpesaDemoLanding() {
     }, 10000);
 
     return () => window.clearInterval(intervalId);
-    // loadUserProfile intentionally reads the latest auth helper refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, userRole]);
 
@@ -1375,9 +1363,11 @@ export default function MpesaDemoLanding() {
               ...doc.data(),
             })),
           );
+          setMetricsLoading(false);
         },
         () => {
           setDailyMetrics([]);
+          setMetricsLoading(false);
         },
       );
     };
@@ -1385,6 +1375,7 @@ export default function MpesaDemoLanding() {
     watchDailyMetrics().catch(() => {
       if (active) {
         setDailyMetrics([]);
+        setMetricsLoading(false);
       }
     });
 
@@ -1446,7 +1437,6 @@ export default function MpesaDemoLanding() {
     }
 
     loadOperators();
-    // loadOperators intentionally reads the latest authenticated admin state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userRole]);
 
@@ -1779,12 +1769,10 @@ export default function MpesaDemoLanding() {
     const primaryColor = [16, 185, 129];
     const secondaryColor = [241, 245, 249];
 
-    // Helper for multi-page headers/footers
     const addTemplate = (d) => {
       const pageCount = d.internal.getNumberOfPages();
       for (let i = 1; i <= pageCount; i++) {
         d.setPage(i);
-        // Footer
         d.setFontSize(8);
         d.setTextColor(150);
         d.text(
@@ -1855,14 +1843,10 @@ export default function MpesaDemoLanding() {
         fillColor: [250, 250, 250],
       },
       margin: { top: 70, bottom: 25 },
-      didDrawPage: (data) => {
-        // We could add floating headers here if needed
-      },
     });
 
     const finalY = (doc).lastAutoTable.finalY || 70;
 
-    // Check if summary fits on page, else add new page
     let summaryY = finalY + 15;
     if (summaryY > 250) {
       doc.addPage();
@@ -1968,14 +1952,25 @@ export default function MpesaDemoLanding() {
       ],
     [filteredTransactions.length, hasPaymentConfig, isAdmin, operators.length],
   );
+
   const currentView =
     navItems.find((item) => item.id === activeView) || navItems[0];
-  const CurrentViewIcon = currentView.icon;
+  
   useEffect(() => {
-    if (!user || navItems.some((item) => item.id === activeView)) return;
+    if (!authReady || !user || !userRole) return;
+    
+    if (!activeView) {
+      setActiveView(isAdmin ? "overview" : "payments");
+      return;
+    }
 
-    setActiveView(navItems[0]?.id || "payments");
-  }, [activeView, navItems, user]);
+    const isAdminView = ["overview", "operators", "settings"].includes(activeView);
+    if (isOperator && isAdminView) {
+      setActiveView("payments");
+    }
+  }, [activeView, user, userRole, isOperator, isAdmin, authReady]);
+
+  const workspaceReady = authReady && user && userRole;
 
   const paymentStatusLabel = operatorSuspended
     ? "Suspended"
@@ -2193,8 +2188,9 @@ export default function MpesaDemoLanding() {
 
       {/* Auth Screen (Overlay) */}
       {!user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050806] px-4">
-          {!authReady ? (
+        <div className="fixed inset-0 z-50 bg-[#050806] overflow-y-auto">
+          <div className="min-h-full w-full flex flex-col items-center justify-center px-4 py-12 sm:py-0">
+            {!authReady ? (
             <div className="flex flex-col items-center gap-6 animate-pulse">
               <div className="h-16 w-16 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center">
                 <Spinner className="h-6 w-6 border-emerald-500/30 border-t-emerald-500" />
@@ -2220,6 +2216,17 @@ export default function MpesaDemoLanding() {
             </div>
           ) : (
             <div className="w-full max-w-md space-y-8 animate-slide-up">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthEntryMode("select");
+                  setAuthMessage("");
+                }}
+                className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
+              >
+                <ArrowLeft size={14} /> Change Role
+              </button>
+
               <div className="text-center">
                 <h2 className="text-3xl font-bold tracking-tight text-white">Administrator Access</h2>
                 <p className="mt-2 text-slate-400">Secure sign-in for ZidiFlow management.</p>
@@ -2273,6 +2280,23 @@ export default function MpesaDemoLanding() {
                       </button>
                     </div>
                   </div>
+                  {authMode === "signup" && (
+                    <div className="space-y-1 animate-slide-up">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Verify Password</label>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none focus:border-emerald-500/40"
+                        />
+                      </div>
+                      {passwordMismatch && (
+                        <p className="px-1 text-[10px] font-medium text-red-400">Passwords do not match.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -2283,19 +2307,23 @@ export default function MpesaDemoLanding() {
                   {authLoading ? <Spinner className="border-black/20 border-t-black" /> : authMode === "login" ? "Verify & Enter" : "Establish Account"}
                 </button>
 
-                <div className="relative flex items-center gap-4 py-2">
-                  <div className="h-px flex-1 bg-white/5" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">Enterprise SSO</span>
-                  <div className="h-px flex-1 bg-white/5" />
-                </div>
+                {authMode === "login" && (
+                  <div className="animate-slide-up space-y-4">
+                    <div className="relative flex items-center gap-4 py-2">
+                      <div className="h-px flex-1 bg-white/5" />
+                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">Enterprise SSO</span>
+                      <div className="h-px flex-1 bg-white/5" />
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  className="flex w-full items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/5 py-4 text-sm font-bold text-white transition-all hover:bg-white/10"
-                >
-                  <GoogleLogo className="h-5 w-5" /> Sign in with Google
-                </button>
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      className="flex w-full items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/5 py-4 text-sm font-bold text-white transition-all hover:bg-white/10"
+                    >
+                      <GoogleLogo className="h-5 w-5" /> Sign in with Google
+                    </button>
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -2308,11 +2336,22 @@ export default function MpesaDemoLanding() {
             </div>
           )}
         </div>
-      )}
+      </div>
+    )}
 
       {/* Main App Layout */}
       {user && (
         <div className="flex min-h-screen">
+          {/* Global Loading / Settlement Overlay */}
+          {!workspaceReady && (
+            <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-[#050806]">
+               <div className="h-16 w-16 rounded-2xl bg-white/5 flex items-center justify-center mb-6">
+                  <Spinner className="h-6 w-6 border-emerald-500/30 border-t-emerald-500" />
+               </div>
+               <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-500/60">Configuring Workspace</p>
+            </div>
+          )}
+
           {/* Pro Sidebar */}
           <aside className="fixed left-0 top-0 z-40 h-full w-72 border-r border-white/5 bg-[#0a0f0d] hidden lg:block">
             <div className="flex h-full flex-col p-6">
@@ -2379,111 +2418,148 @@ export default function MpesaDemoLanding() {
                 </div>
                 <div className="flex items-baseline gap-2">
                    <h2 className="text-lg font-bold text-white">{currentView.label}</h2>
-                   <div className="h-1 w-1 rounded-full bg-slate-700" />
-                   <span className="text-xs font-medium text-slate-500">{currentView.description}</span>
+                   <div className="h-1 w-1 rounded-full bg-slate-700 hidden sm:block" />
+                   <span className="text-xs font-medium text-slate-500 hidden sm:block">{currentView.description}</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-4">
-                <button 
-                  type="button"
-                  onClick={() => setShowCalculator(true)}
-                  className="flex h-10 items-center gap-2 rounded-xl border border-white/5 bg-white/5 px-4 text-xs font-bold text-slate-300 transition hover:bg-white/10"
-                >
-                  <Calculator size={16} /> <span className="hidden sm:inline">Calculator</span>
-                </button>
-                <div className="h-8 w-px bg-white/5 hidden sm:block" />
-                <div className={`hidden sm:flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest ${
-                  hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"
-                }`}>
-                  <ShieldCheck size={12} /> {hasPaymentConfig ? "System Ready" : "Setup Required"}
+                {isAdmin && (
+                  <div className={`hidden sm:flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest ${
+                    hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"
+                  }`}>
+                    <ShieldCheck size={12} /> {hasPaymentConfig ? "System Ready" : "Setup Required"}
+                  </div>
+                )}
+                <div className="h-8 w-px bg-white/5" />
+                
+                {/* Account Menu Button */}
+                <div className="relative" ref={userMenuRef}>
+                   <button 
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10 text-emerald-400 transition hover:bg-white/10"
+                   >
+                     <User size={20} />
+                   </button>
+                   
+                   {showUserMenu && (
+                     <div className="absolute right-0 mt-3 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f0d] shadow-2xl animate-slide-up">
+                        <div className="border-b border-white/5 bg-white/[0.02] p-4">
+                           <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Authenticated As</p>
+                           <p className="mt-1 truncate text-sm font-bold text-white">{isOperator ? operatorProfile?.name : user.email}</p>
+                           <p className="text-[10px] font-bold text-slate-500">{userRole === 'admin' ? 'Administrator' : 'Staff Operator'}</p>
+                        </div>
+                        <div className="p-2">
+                           <button 
+                            disabled={logoutLoading}
+                            onClick={handleLogout}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                           >
+                              {logoutLoading ? <Spinner className="h-4 w-4 border-red-500/30 border-t-red-400" /> : <LogOut size={16} />} 
+                              {logoutLoading ? "Terminating..." : "Sign Out of ZidiFlow"}
+                           </button>
+                        </div>
+                     </div>
+                   )}
                 </div>
               </div>
             </header>
 
             {/* Viewport Content */}
-            <main className="p-6 sm:p-10 max-w-6xl mx-auto">
-              <AdminOverviewView
-                activeView={activeView}
-                collectionMetrics={collectionMetrics}
-                formatAmount={formatAmount}
-                operators={operators}
-                summary={summary}
-              />
+            <main className="p-6 sm:p-10 max-w-6xl mx-auto pb-32 lg:pb-10">
+              {workspaceReady && (
+                <>
+                  {operatorSuspended && (
+                    <div className="animate-slide-up rounded-[2.5rem] border border-red-500/20 bg-red-500/5 p-10 text-center shadow-2xl mb-8">
+                       <h2 className="text-2xl font-black text-white uppercase">Account Suspended</h2>
+                       <p className="mt-2 text-slate-400">Please contact your administrator.</p>
+                    </div>
+                  )}
 
-              <PaymentsView
-                activeView={activeView}
-                amount={amount}
-                handleSubmit={handleSubmit}
-                hasPaymentConfig={canRequestPayments}
-                loading={loading}
-                paymentFeedbackClasses={paymentFeedbackClasses}
-                paymentFeedbackText={paymentFeedbackText}
-                phone={phone}
-                setAmount={setAmount}
-                setPhone={setPhone}
-                setShowCalculator={setShowCalculator}
-                user={user}
-              />
+                  <AdminOverviewView
+                    activeView={activeView}
+                    collectionMetrics={collectionMetrics}
+                    formatAmount={formatAmount}
+                    operators={operators}
+                    summary={summary}
+                    loading={metricsLoading}
+                  />
 
-              <HistoryView
-                activeView={activeView}
-                collectionMetrics={collectionMetrics}
-                filteredSummary={filteredSummary}
-                filteredTransactions={filteredTransactions}
-                formatAmount={formatAmount}
-                formatPhoneDisplay={formatPhoneDisplay}
-                handleDelete={handleDelete}
-                handleDownloadRecords={handleDownloadRecords}
-                historyError={historyError}
-                historyLoading={historyLoading}
-                historyRef={historyRef}
-                isAdmin={isAdmin}
-                operators={operators}
-                receiptSearch={receiptSearch}
-                selectedOperatorId={selectedOperatorId}
-                selectedFromDate={selectedFromDate}
-                selectedToDate={selectedToDate}
-                setReceiptSearch={setReceiptSearch}
-                setSelectedOperatorId={setSelectedOperatorId}
-                setSelectedFromDate={setSelectedFromDate}
-                setSelectedToDate={setSelectedToDate}
-                statusClasses={statusClasses}
-              />
+                  <PaymentsView
+                    activeView={activeView}
+                    amount={amount}
+                    handleSubmit={handleSubmit}
+                    hasPaymentConfig={canRequestPayments}
+                    loading={loading}
+                    paymentFeedbackClasses={paymentFeedbackClasses}
+                    paymentFeedbackText={paymentFeedbackText}
+                    phone={phone}
+                    setAmount={setAmount}
+                    setPhone={setPhone}
+                    setShowCalculator={setShowCalculator}
+                    user={user}
+                  />
 
-              <OperatorsView
-                activeView={activeView}
-                formatPhoneDisplay={formatPhoneDisplay}
-                newOperator={newOperator}
-                onCreateOperator={handleCreateOperator}
-                onDeleteOperator={handleDeleteOperator}
-                onEditOperator={handleEditOperator}
-                onResetOperatorPin={handleResetOperatorPin}
-                onToggleOperatorStatus={handleToggleOperatorStatus}
-                operators={operators}
-                operatorSaving={operatorSaving}
-                setNewOperator={setNewOperator}
-                Spinner={Spinner}
-              />
+                  <HistoryView
+                    activeView={activeView}
+                    collectionMetrics={collectionMetrics}
+                    filteredSummary={filteredSummary}
+                    filteredTransactions={filteredTransactions}
+                    formatAmount={formatAmount}
+                    formatPhoneDisplay={formatPhoneDisplay}
+                    handleDelete={handleDelete}
+                    handleDownloadRecords={handleDownloadRecords}
+                    historyError={historyError}
+                    historyLoading={historyLoading}
+                    historyRef={historyRef}
+                    isAdmin={isAdmin}
+                    operators={operators}
+                    receiptSearch={receiptSearch}
+                    selectedOperatorId={selectedOperatorId}
+                    selectedFromDate={selectedFromDate}
+                    selectedToDate={selectedToDate}
+                    setReceiptSearch={setReceiptSearch}
+                    setSelectedOperatorId={setSelectedOperatorId}
+                    setSelectedFromDate={setSelectedFromDate}
+                    setSelectedToDate={setSelectedToDate}
+                    statusClasses={statusClasses}
+                  />
 
-              <SettingsView
-                activeView={activeView}
-                formatDateTimeLabel={formatDateTimeLabel}
-                handleSaveSettings={handleSaveSettings}
-                handleTestSettings={handleTestSettings}
-                hasPaymentConfig={hasPaymentConfig}
-                mpesaSettings={mpesaSettings}
-                mpesaSettingsMeta={mpesaSettingsMeta}
-                setShowSettingsPanel={setShowSettingsPanel}
-                settingsLoading={settingsLoading}
-                settingsMessage={settingsMessage}
-                settingsSaving={settingsSaving}
-                settingsTesting={settingsTesting}
-                showSettingsPanel={showSettingsPanel}
-                Spinner={Spinner}
-                updateMpesaField={updateMpesaField}
-                user={user}
-              />
+                  <OperatorsView
+                    activeView={activeView}
+                    formatPhoneDisplay={formatPhoneDisplay}
+                    newOperator={newOperator}
+                    onCreateOperator={handleCreateOperator}
+                    onDeleteOperator={handleDeleteOperator}
+                    onEditOperator={handleEditOperator}
+                    onResetOperatorPin={handleResetOperatorPin}
+                    onToggleOperatorStatus={handleToggleOperatorStatus}
+                    operators={operators}
+                    operatorSaving={operatorSaving}
+                    setNewOperator={setNewOperator}
+                    Spinner={Spinner}
+                  />
+
+                  <SettingsView
+                    activeView={activeView}
+                    formatDateTimeLabel={formatDateTimeLabel}
+                    handleSaveSettings={handleSaveSettings}
+                    handleTestSettings={handleTestSettings}
+                    hasPaymentConfig={hasPaymentConfig}
+                    mpesaSettings={mpesaSettings}
+                    mpesaSettingsMeta={mpesaSettingsMeta}
+                    setShowSettingsPanel={setShowSettingsPanel}
+                    settingsLoading={settingsLoading}
+                    settingsMessage={settingsMessage}
+                    settingsSaving={settingsSaving}
+                    settingsTesting={settingsTesting}
+                    showSettingsPanel={showSettingsPanel}
+                    Spinner={Spinner}
+                    updateMpesaField={updateMpesaField}
+                    user={user}
+                  />
+                </>
+              )}
             </main>
 
             {/* Mobile Navigation Dock */}
@@ -2559,6 +2635,32 @@ export default function MpesaDemoLanding() {
                 >
                   Go Back
                 </button>
+              </div>
+           </div>
+        </div>
+      )}
+
+      {user && workspaceReady && operatorSuspended && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-300">
+           <div className="glass-panel w-full max-w-lg rounded-[3rem] border border-red-500/20 bg-red-500/[0.03] p-12 text-center shadow-2xl animate-slide-up">
+              <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-red-500/10 text-red-500 ring-1 ring-red-500/20">
+                 <ShieldAlert size={48} />
+              </div>
+              <h2 className="text-3xl font-black tracking-tight text-white uppercase">Account Suspended</h2>
+              <p className="mt-6 mx-auto max-w-md text-slate-400 leading-relaxed font-medium text-lg">
+                Your terminal access has been temporarily disabled by the business administrator.
+              </p>
+              <div className="mt-12 flex flex-col gap-4">
+                 <button 
+                   type="button"
+                   onClick={handleLogout}
+                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+                 >
+                    <LogOut size={20} /> Secure Logout
+                 </button>
+                 <div className="flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                    <ShieldCheck size={12} /> Verification ID: {operatorProfile?.id}
+                 </div>
               </div>
            </div>
         </div>

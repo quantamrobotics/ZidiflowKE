@@ -1,4 +1,6 @@
 import { Users, UserPlus, Pencil, Trash2, ShieldCheck, ShieldAlert, KeyRound, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import OperatorEditModal from "../components/OperatorEditModal";
 
 export default function OperatorsView({
   activeView,
@@ -10,10 +12,13 @@ export default function OperatorsView({
   onResetOperatorPin,
   onToggleOperatorStatus,
   operators,
+  operatorsLoading,
   operatorSaving,
   setNewOperator,
   Spinner,
 }) {
+  const [editingOperator, setEditingOperator] = useState(null);
+
   if (activeView !== "operators") return null;
 
   return (
@@ -26,7 +31,9 @@ export default function OperatorsView({
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-white/5 bg-white/5 px-4 py-2">
            <Users size={16} className="text-slate-500" />
-           <span className="text-sm font-bold text-white">{operators.length}</span>
+           <span className="text-sm font-bold text-white">
+             {operatorsLoading ? <Spinner className="h-3 w-3" /> : operators.length}
+           </span>
            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Total Personnel</span>
         </div>
       </div>
@@ -88,7 +95,12 @@ export default function OperatorsView({
 
       {/* Operators List */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {operators.map((op) => (
+        {operatorsLoading && operators.length === 0 ? (
+          <div className="lg:col-span-2 flex flex-col items-center justify-center py-20">
+             <Spinner className="h-10 w-10 border-emerald-500/30 border-t-emerald-500" />
+             <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Retrieving Staff Data...</p>
+          </div>
+        ) : operators.map((op) => (
           <div key={op.id} className="glass-panel group rounded-3xl border border-white/5 bg-white/[0.01] p-6 transition-all hover:border-emerald-500/20 hover:bg-white/[0.03]">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
@@ -120,30 +132,34 @@ export default function OperatorsView({
             <div className="mt-6 flex items-center justify-between">
                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => onEditOperator(op)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                    disabled={operatorSaving}
+                    onClick={() => setEditingOperator(op)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                     title="Edit Details"
                   >
                     <Pencil size={14} />
                   </button>
                   <button
+                    disabled={operatorSaving}
                     onClick={() => onResetOperatorPin(op)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-amber-400"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-amber-400 disabled:opacity-50"
                     title="Reset Security PIN"
                   >
                     <KeyRound size={14} />
                   </button>
                   <button
+                    disabled={operatorSaving}
                     onClick={() => onToggleOperatorStatus(op)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-blue-400"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-blue-400 disabled:opacity-50"
                     title={op.status === 'active' ? 'Suspend Access' : 'Restore Access'}
                   >
                     {op.status === 'active' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
                   </button>
                </div>
                <button
+                disabled={operatorSaving}
                 onClick={() => onDeleteOperator(op)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
                 title="Revoke All Access"
               >
                 <Trash2 size={14} />
@@ -152,7 +168,7 @@ export default function OperatorsView({
           </div>
         ))}
 
-        {operators.length === 0 && (
+        {!operatorsLoading && operators.length === 0 && (
           <div className="lg:col-span-2 flex flex-col items-center justify-center rounded-[2rem] border border-dashed border-white/10 py-20 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-white/[0.02] text-slate-600">
                <Users size={32} />
@@ -162,6 +178,18 @@ export default function OperatorsView({
           </div>
         )}
       </div>
+
+      {editingOperator && (
+        <OperatorEditModal
+          operator={editingOperator}
+          onClose={() => setEditingOperator(null)}
+          saving={operatorSaving}
+          onSave={async (op, data) => {
+            await onEditOperator(op, data);
+            setEditingOperator(null);
+          }}
+        />
+      )}
     </div>
   );
 }

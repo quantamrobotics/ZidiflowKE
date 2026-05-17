@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Calculator, X } from "lucide-react";
+import { Calculator, X, ChevronLeft, Delete } from "lucide-react";
 
 export default function CalculatorModal({ onClose, onDone }) {
   const [display, setDisplay] = useState("0");
@@ -7,8 +7,6 @@ export default function CalculatorModal({ onClose, onDone }) {
   const [lastResult, setLastResult] = useState(null);
 
   const evaluateExpression = (expr) => {
-    // Simple expression evaluator for basic operations
-    // Replace operators with spaces for splitting
     const sanitized = expr.replace(/([+\-*/])/g, " $1 ");
     const tokens = sanitized.trim().split(/\s+/);
 
@@ -18,21 +16,14 @@ export default function CalculatorModal({ onClose, onDone }) {
       const operand = parseFloat(tokens[i + 1]);
 
       switch (operator) {
-        case "+":
-          result += operand;
-          break;
-        case "-":
-          result -= operand;
-          break;
-        case "*":
-          result *= operand;
-          break;
+        case "+": result += operand; break;
+        case "-": result -= operand; break;
+        case "*": result *= operand; break;
         case "/":
-          if (operand === 0) throw new Error("Division by zero");
+          if (operand === 0) throw new Error("Div/0");
           result /= operand;
           break;
-        default:
-          throw new Error("Invalid operator");
+        default: throw new Error("Invalid");
       }
     }
     return result;
@@ -59,7 +50,6 @@ export default function CalculatorModal({ onClose, onDone }) {
         setExpression("");
         setLastResult(null);
       } else if (value === "DEL") {
-        // Delete last character
         if (display.length > 1) {
           setDisplay(display.slice(0, -1));
         } else {
@@ -72,15 +62,16 @@ export default function CalculatorModal({ onClose, onDone }) {
           const hasOperator = /[+\-*/]/.test(expression + display);
           if (hasOperator) {
             const result = handleEvaluate();
-            if (result !== null) {
-              onDone(result.toString());
-            }
+            if (result !== null) onDone(result.toString());
           } else if (lastResult !== null) {
             onDone(lastResult.toString());
           } else {
             onDone(display);
           }
         }
+      } else if (["+", "-", "*", "/"].includes(value)) {
+        setExpression(display + value);
+        setDisplay("0");
       } else {
         if (display === "0" || display === "Error") {
           setDisplay(value);
@@ -92,151 +83,91 @@ export default function CalculatorModal({ onClose, onDone }) {
     [expression, display, lastResult, onDone, handleEvaluate],
   );
 
-  // Keyboard support
   useEffect(() => {
-    const handleKeyDown = (event) => {
-      const key = event.key;
-
-      // Prevent default behavior for calculator keys
-      if (
-        [
-          "0",
-          "1",
-          "2",
-          "3",
-          "4",
-          "5",
-          "6",
-          "7",
-          "8",
-          "9",
-          "+",
-          "-",
-          "*",
-          "/",
-          ".",
-          "=",
-          "Enter",
-          "Escape",
-          "Backspace",
-          "c",
-          "C",
-        ].includes(key)
-      ) {
-        event.preventDefault();
+    const handleKeyDown = (e) => {
+      const key = e.key;
+      if (["0","1","2","3","4","5","6","7","8","9","+","-","*","/",".","=","Enter","Escape","Backspace","c","C"].includes(key)) {
+        e.preventDefault();
       }
-
-      if (key >= "0" && key <= "9") {
-        handleButtonClick(key);
-      } else if (key === "+" || key === "-" || key === "*" || key === "/") {
-        handleButtonClick(key);
-      } else if (key === ".") {
-        handleButtonClick(".");
-      } else if (key === "Enter" || key === "=") {
-        handleButtonClick("=");
-      } else if (key === "Escape") {
-        onClose();
-      } else if (key === "Backspace") {
-        // Clear last character
-        if (display.length > 1) {
-          setDisplay(display.slice(0, -1));
-        } else {
-          setDisplay("0");
-        }
-      } else if (key === "c" || key === "C") {
-        handleButtonClick("C");
-      }
+      if (key >= "0" && key <= "9") handleButtonClick(key);
+      else if (["+", "-", "*", "/"].includes(key)) handleButtonClick(key);
+      else if (key === ".") handleButtonClick(".");
+      else if (key === "Enter" || key === "=") handleButtonClick("=");
+      else if (key === "Escape") onClose();
+      else if (key === "Backspace") handleButtonClick("DEL");
+      else if (key === "c" || key === "C") handleButtonClick("C");
     };
-
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [display, onClose, handleButtonClick]);
 
   const buttons = [
-    "7",
-    "8",
-    "9",
-    "/",
-    "4",
-    "5",
-    "6",
-    "*",
-    "1",
-    "2",
-    "3",
-    "-",
-    "0",
-    ".",
-    "=",
-    "+",
-    "C",
-    "DEL",
-    "Done",
+    { label: "C", type: "clear" },
+    { label: "/", type: "operator" },
+    { label: "*", type: "operator" },
+    { label: "DEL", type: "delete", icon: <Delete size={18} /> },
+    { label: "7", type: "number" },
+    { label: "8", type: "number" },
+    { label: "9", type: "number" },
+    { label: "-", type: "operator" },
+    { label: "4", type: "number" },
+    { label: "5", type: "number" },
+    { label: "6", type: "number" },
+    { label: "+", type: "operator" },
+    { label: "1", type: "number" },
+    { label: "2", type: "number" },
+    { label: "3", type: "number" },
+    { label: "=", type: "eval" },
+    { label: "0", type: "number", span: 2 },
+    { label: ".", type: "number" },
+    { label: "Done", type: "done" },
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 px-4 py-6 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="calculator-title"
-    >
-      <div className="w-full max-w-sm rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-5 shadow-2xl shadow-black/40">
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
-              <Calculator size={20} strokeWidth={1.8} />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+      <div className="glass-panel w-full max-w-[340px] rounded-[2.5rem] border border-white/10 p-6 shadow-2xl animate-slide-up">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Calculator size={16} />
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
-                Cost Calculator
-              </p>
-            </div>
+            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Terminal Calculator</span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex cursor-pointer h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white/70 transition hover:bg-white/15 hover:text-white"
-            aria-label="Close calculator"
-          >
-            <X size={18} strokeWidth={1.8} />
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
+            <X size={20} />
           </button>
         </div>
 
-        <div className="mb-4 flex h-16 items-center justify-end overflow-hidden rounded-2xl border border-white/10 bg-black/20 px-4">
-          <div
-            className={`text-right font-mono text-white transition-all duration-200 ${
-              display.length > 20
-                ? "text-xs"
-                : display.length > 16
-                  ? "text-sm"
-                  : display.length > 12
-                    ? "text-lg"
-                    : "text-2xl"
-            }`}
-          >
+        {/* Display */}
+        <div className="mb-6 space-y-1 rounded-3xl bg-black/40 border border-white/5 p-6 text-right overflow-hidden">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-600 h-4 truncate">
+            {expression}
+          </p>
+          <div className={`font-mono-tabular font-black text-white transition-all duration-200 ${
+            display.length > 12 ? "text-xl" : "text-3xl"
+          }`}>
             {display}
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2">
+        {/* Keypad */}
+        <div className="grid grid-cols-4 gap-3">
           {buttons.map((btn) => (
             <button
-              key={btn}
-              onClick={() => handleButtonClick(btn)}
-              className={`rounded-xl py-3 text-center font-semibold transition ${
-                btn === "Done"
-                  ? "bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950 hover:scale-[1.01] active:scale-[0.99]"
-                  : btn === "C"
-                    ? "bg-red-500/20 text-red-100 border border-red-500/30 hover:bg-red-500/30"
-                    : btn === "DEL"
-                      ? "bg-orange-500/20 text-orange-100 border border-orange-500/30 hover:bg-orange-500/30"
-                      : btn === "="
-                        ? "bg-emerald-500/20 text-emerald-100 border border-emerald-500/30 hover:bg-emerald-500/30"
-                        : "bg-white/10 text-white hover:bg-white/15 border border-white/10"
+              key={btn.label}
+              onClick={() => handleButtonClick(btn.label)}
+              className={`flex h-14 items-center justify-center rounded-2xl text-sm font-bold transition-all active:scale-95 ${
+                btn.span === 2 ? "col-span-2" : ""
+              } ${
+                btn.type === "operator" ? "bg-white/5 text-emerald-400 hover:bg-emerald-500/10" :
+                btn.type === "eval" ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" :
+                btn.type === "clear" ? "bg-red-500/10 text-red-400 hover:bg-red-500/20" :
+                btn.type === "delete" ? "bg-white/5 text-slate-400" :
+                btn.type === "done" ? "bg-emerald-500 text-black hover:bg-emerald-400" :
+                "bg-white/5 text-white hover:bg-white/10"
               }`}
             >
-              {btn}
+              {btn.icon || btn.label}
             </button>
           ))}
         </div>

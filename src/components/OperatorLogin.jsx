@@ -51,17 +51,26 @@ export default function OperatorLogin({
   };
 
   return (
-    <div className="w-full space-y-8 animate-slide-up">
+    <div className="w-full space-y-6 sm:space-y-8 animate-slide-up">
+      <button
+        type="button"
+        onClick={handleBack}
+        disabled={authLoading}
+        className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
+      >
+        <ArrowLeft size={14} /> {operator ? "Back to ID" : "Change Role"}
+      </button>
+
       <div className="text-center">
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
+        <div className="mx-auto mb-4 sm:mb-6 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
           <BadgeCheck size={32} />
         </div>
-        <h2 className="text-3xl font-bold tracking-tight text-white">Operator Terminal</h2>
-        <p className="mt-2 text-slate-400">Secure access for staff members.</p>
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Operator Terminal</h2>
+        <p className="mt-2 text-sm sm:text-base text-slate-400">Secure access for staff members.</p>
       </div>
 
-      <div className="glass-panel overflow-hidden rounded-[2.5rem] border border-white/5 shadow-2xl">
-        <div className="bg-white/[0.02] p-8">
+      <div className="glass-panel overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] border border-white/5 shadow-2xl">
+        <div className="bg-white/[0.02] p-6 sm:p-8">
           <form onSubmit={handleFormSubmit} className="space-y-6">
             {!operator ? (
               <div className="space-y-1.5">
@@ -71,6 +80,7 @@ export default function OperatorLogin({
                 <div className="relative">
                   <input
                     type="text"
+                    inputMode="numeric"
                     value={operatorId}
                     onChange={(e) => setOperatorId(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="Enter 6-digit ID"
@@ -134,15 +144,6 @@ export default function OperatorLogin({
                 ) : (
                   "Authenticate"
                 )}
-              </button>
-              
-              <button
-                type="button"
-                onClick={handleBack}
-                disabled={authLoading}
-                className="flex items-center justify-center gap-2 py-2 text-xs font-bold uppercase tracking-widest text-slate-500 transition hover:text-white"
-              >
-                <ArrowLeft size={14} /> Go Back
               </button>
             </div>
           </form>
