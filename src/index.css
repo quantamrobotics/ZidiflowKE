@@ -1,10 +1,44 @@
 @import "tailwindcss";
+
+:root {
+  --color-bg-deep: #050806;
+  --color-bg-card: #0a0f0d;
+  --color-border-subtle: rgba(255, 255, 255, 0.06);
+  --color-border-emerald: rgba(16, 185, 129, 0.2);
+  --color-accent-emerald: #10b981;
+  --color-text-dim: #94a3b8;
+}
+
 body {
   margin: 0;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-bg-deep);
+  color: white;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
 * {
   box-sizing: border-box;
+}
+
+/* Custom scrollbar for a pro feel */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.3);
 }
 
 .input-no-spinner::-webkit-outer-spin-button,
@@ -16,4 +50,43 @@ body {
 .input-no-spinner {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Glassmorphism 2.0 Utilities */
+.glass-panel {
+  background: rgba(10, 15, 13, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border-subtle);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card:hover {
+  border-color: var(--color-border-emerald);
+  background: rgba(16, 185, 129, 0.04);
+}
+
+/* Pro Financial Typography */
+.text-balance {
+  text-wrap: balance;
+}
+
+.font-mono-tabular {
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* Animation primitives */
+@keyframes slideUp {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s ease-out forwards;
 }

@@ -1,49 +1,60 @@
-import { CreditCard, ShieldCheck, User } from "lucide-react";
+import { ShieldCheck, User, ArrowRight } from "lucide-react";
 
 export default function AuthRoleSelector({ onChooseAdmin, onChooseOperator }) {
   return (
-    <div className="grid w-full max-w-3xl gap-4 sm:grid-cols-2">
-      <button
-        type="button"
-        onClick={onChooseAdmin}
-        className="group rounded-[1.75rem] border border-white/15 bg-white/10 p-5 text-left shadow-2xl shadow-emerald-950/20 backdrop-blur-2xl transition hover:border-emerald-300/35 hover:bg-white/15"
-      >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
-          <ShieldCheck size={22} strokeWidth={1.8} />
-        </div>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/75">
-          Administrator
+    <div className="w-full max-w-4xl px-4 animate-slide-up">
+      <div className="mb-10 text-center">
+        <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          Welcome to ZidiFlow
+        </h1>
+        <p className="mt-4 text-lg text-slate-400">
+          Select your workspace access to continue.
         </p>
-        <h2 className="mt-2 text-xl font-semibold text-white">
-          Admin Login / Signup
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-white/60">
-          Manage payments, operators, records, and business settings.
-        </p>
-      </button>
+      </div>
 
-      <button
-        type="button"
-        onClick={onChooseOperator}
-        className="group rounded-[1.75rem] border border-white/15 bg-white/10 p-5 text-left shadow-2xl shadow-emerald-950/20 backdrop-blur-2xl transition hover:border-emerald-300/35 hover:bg-white/15"
-      >
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-emerald-100">
-          <User size={22} strokeWidth={1.8} />
-        </div>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/75">
-          Operator
-        </p>
-        <h2 className="mt-2 text-xl font-semibold text-white">
-          Operator Login
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-white/60">
-          Use your 6-digit staff ID and PIN to request customer payments.
-        </p>
-      </button>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={onChooseAdmin}
+          className="group relative flex flex-col items-start rounded-3xl border border-white/5 bg-white/[0.02] p-8 text-left transition-all duration-300 hover:border-emerald-500/30 hover:bg-emerald-500/[0.02] hover:shadow-[0_0_40px_-15px_rgba(16,185,129,0.2)]"
+        >
+          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20 transition-all group-hover:scale-110 group-hover:ring-emerald-500/40">
+            <ShieldCheck size={28} />
+          </div>
+          <h2 className="text-xl font-bold text-white transition-colors group-hover:text-emerald-400">
+            Administrator
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            Full control over payments, staff management, financial records, and business configurations.
+          </p>
+          <div className="mt-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-500 opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100">
+            Access Dashboard <ArrowRight size={14} />
+          </div>
+        </button>
 
-      <div className="sm:col-span-2 rounded-[1.5rem] border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/60">
-        <CreditCard size={17} className="mr-2 inline text-emerald-200" />
-        Operators are created by an Admin before they can access ZidiFlow.
+        <button
+          type="button"
+          onClick={onChooseOperator}
+          className="group relative flex flex-col items-start rounded-3xl border border-white/5 bg-white/[0.02] p-8 text-left transition-all duration-300 hover:border-emerald-500/30 hover:bg-emerald-500/[0.02] hover:shadow-[0_0_40px_-15px_rgba(16,185,129,0.2)]"
+        >
+          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 text-slate-300 ring-1 ring-white/10 transition-all group-hover:scale-110 group-hover:ring-white/20">
+            <User size={28} />
+          </div>
+          <h2 className="text-xl font-bold text-white">
+            Staff Operator
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            Quick-access terminal for processing customer payments and viewing personal transaction history.
+          </p>
+          <div className="mt-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100">
+            Open Terminal <ArrowRight size={14} />
+          </div>
+        </button>
+      </div>
+
+      <div className="mt-12 flex items-center justify-center gap-3 rounded-2xl border border-white/5 bg-white/[0.01] px-6 py-4 text-sm text-slate-500">
+        <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+        <p>Enterprise-grade encryption active for all financial operations.</p>
       </div>
     </div>
   );

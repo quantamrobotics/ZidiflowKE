@@ -24,6 +24,8 @@ import {
   XCircle,
   LayoutDashboard,
   Users,
+  Activity,
+  TrendingUp,
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
 import AuthRoleSelector from "./components/AuthRoleSelector";
@@ -125,22 +127,22 @@ function formatDateInputValue(date) {
 
 function statusClasses(status) {
   if (status === "Complete") {
-    return "border-emerald-400/30 bg-emerald-400/15 text-emerald-200";
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
   }
 
   if (status === "Cancelled") {
-    return "border-red-400/30 bg-red-400/15 text-red-200";
+    return "border-red-500/30 bg-red-500/10 text-red-400";
   }
 
   if (status === "No Response") {
-    return "border-slate-300/25 bg-slate-300/10 text-slate-200";
+    return "border-slate-500/30 bg-slate-500/10 text-slate-400";
   }
 
   if (status === "Declined" || status === "Failed") {
-    return "border-red-400/30 bg-red-400/15 text-red-200";
+    return "border-red-500/30 bg-red-500/10 text-red-400";
   }
 
-  return "border-amber-300/30 bg-amber-300/15 text-amber-100";
+  return "border-amber-500/30 bg-amber-500/10 text-amber-400";
 }
 
 function getFailedPaymentMessage(status) {
@@ -2168,241 +2170,347 @@ export default function MpesaDemoLanding() {
   };
 
   return (
-    <div className="min-h-screen select-none bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.18),_transparent_35%),linear-gradient(135deg,#04130a_0%,#071d10_45%,#0c2a18_100%)] text-white">
+    <div className="min-h-screen bg-[#050806] text-white selection:bg-emerald-500/30">
+      {/* Toast Notification System */}
       <div
-        className={`pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ${
-          toast.visible
-            ? "translate-y-0 opacity-100"
-            : "-translate-y-6 opacity-0"
+        className={`pointer-events-none fixed left-1/2 top-6 z-[100] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          toast.visible ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
         }`}
       >
-        <div
-          className={`rounded-3xl border px-4 py-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:px-5 ${
-            toast.type === "delete"
-              ? "border-red-400/30 bg-red-500/20"
-              : toast.type === "error"
-                ? "border-red-400/30 bg-red-500/15"
-                : "border-white/20 bg-white/10"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-lg text-emerald-100">
-              {toast.type === "delete"
-                ? "⛔"
-                : toast.type === "error"
-                  ? "⚠️"
-                  : "✅"}
+        <div className="glass-panel rounded-2xl border border-white/10 p-4 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.5)]">
+          <div className="flex items-center gap-4">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${
+              toast.type === "error" || toast.type === "delete" 
+                ? "bg-red-500/10 text-red-400 ring-red-500/20" 
+                : "bg-emerald-500/10 text-emerald-400 ring-emerald-500/20"
+            }`}>
+              {toast.type === "error" ? <XCircle size={20} /> : toast.type === "delete" ? <Trash2 size={20} /> : <CheckCircle2 size={20} />}
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-100/80">
-                {toast.type === "delete"
-                  ? "Deleted"
-                  : toast.type === "error"
-                    ? "Error"
-                    : "SUCCESS"}
-              </p>
-              <p className="mt-1 text-sm leading-6 text-white/90">
-                {toast.text}
-              </p>
-            </div>
+            <p className="text-sm font-medium text-slate-200">{toast.text}</p>
           </div>
         </div>
       </div>
 
-      {showDownloadConfirmation && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 px-4 py-6 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-sm rounded-[1.75rem] border border-white/15 bg-[#082014]/95 p-6 shadow-2xl shadow-black/40">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-white">Export Records</h2>
-              <button
-                onClick={() => setShowDownloadConfirmation(false)}
-                className="text-white/40 hover:text-white transition"
-              >
-                <X size={20} />
-              </button>
+      {/* Auth Screen (Overlay) */}
+      {!user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050806] px-4">
+          {!authReady ? (
+            <div className="flex flex-col items-center gap-6 animate-pulse">
+              <div className="h-16 w-16 rounded-2xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center">
+                <Spinner className="h-6 w-6 border-emerald-500/30 border-t-emerald-500" />
+              </div>
+              <p className="text-sm font-bold uppercase tracking-[0.3em] text-emerald-500/60">Initializing Secure Session</p>
             </div>
+          ) : authEntryMode === "select" ? (
+            <AuthRoleSelector
+              onChooseAdmin={() => setAuthEntryMode("admin")}
+              onChooseOperator={() => setAuthEntryMode("operator")}
+            />
+          ) : authEntryMode === "operator" ? (
+            <div className="w-full max-w-md animate-slide-up">
+               <OperatorLogin
+                authLoading={authLoading}
+                onBack={() => {
+                  setAuthEntryMode("select");
+                  setAuthMessage("");
+                }}
+                onSubmit={handleOperatorLogin}
+                Spinner={Spinner}
+              />
+            </div>
+          ) : (
+            <div className="w-full max-w-md space-y-8 animate-slide-up">
+              <div className="text-center">
+                <h2 className="text-3xl font-bold tracking-tight text-white">Administrator Access</h2>
+                <p className="mt-2 text-slate-400">Secure sign-in for ZidiFlow management.</p>
+              </div>
 
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="glass-panel rounded-3xl border border-white/5 p-1 flex">
                 <button
-                  onClick={() => setDownloadFormat("pdf")}
-                  className={`flex flex-col items-center gap-2 rounded-2xl border p-4 transition ${
-                    downloadFormat === "pdf"
-                      ? "border-emerald-400/50 bg-emerald-400/10 text-white shadow-lg shadow-emerald-500/10"
-                      : "border-white/10 bg-white/5 text-white/50 hover:border-white/20"
-                  }`}
+                  type="button"
+                  onClick={() => setAuthMode("login")}
+                  className={`flex-1 rounded-2xl py-2.5 text-sm font-bold transition-all ${authMode === "login" ? "bg-white text-black shadow-lg" : "text-slate-500 hover:text-slate-300"}`}
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider">PDF</span>
-                  <span className="text-[10px] opacity-60">Document</span>
+                  Sign In
                 </button>
                 <button
-                  onClick={() => setDownloadFormat("csv")}
-                  className={`flex flex-col items-center gap-2 rounded-2xl border p-4 transition ${
-                    downloadFormat === "csv"
-                      ? "border-emerald-400/50 bg-emerald-400/10 text-white shadow-lg shadow-emerald-500/10"
-                      : "border-white/10 bg-white/5 text-white/50 hover:border-white/20"
-                  }`}
+                  type="button"
+                  onClick={() => setAuthMode("signup")}
+                  className={`flex-1 rounded-2xl py-2.5 text-sm font-bold transition-all ${authMode === "signup" ? "bg-white text-black shadow-lg" : "text-slate-500 hover:text-slate-300"}`}
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider">CSV</span>
-                  <span className="text-[10px] opacity-60">Excel</span>
+                  Register
                 </button>
               </div>
 
-              <div className="flex flex-col gap-3">
+              <form onSubmit={authMode === "signup" ? handleSignUp : handleLogin} className="space-y-4">
+                <div className="space-y-4 rounded-3xl border border-white/5 bg-white/[0.02] p-6">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Email Address</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500/40"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Security Credentials</label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none focus:border-emerald-500/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <button
-                  onClick={() => setShowDocPreview(true)}
-                  className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 py-3.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full rounded-2xl bg-emerald-500 py-4 text-sm font-bold text-black transition-all hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
                 >
-                  <Eye size={16} />
-                  Preview Document
+                  {authLoading ? <Spinner className="border-black/20 border-t-black" /> : authMode === "login" ? "Verify & Enter" : "Establish Account"}
                 </button>
+
+                <div className="relative flex items-center gap-4 py-2">
+                  <div className="h-px flex-1 bg-white/5" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">Enterprise SSO</span>
+                  <div className="h-px flex-1 bg-white/5" />
+                </div>
+
                 <button
-                  onClick={confirmDownloadRecords}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99]"
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  className="flex w-full items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/5 py-4 text-sm font-bold text-white transition-all hover:bg-white/10"
                 >
-                  <Download size={16} />
-                  Download Now
+                  <GoogleLogo className="h-5 w-5" /> Sign in with Google
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAuthEntryMode("select")}
+                  className="w-full text-center text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
+                >
+                  Cancel & Exit
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main App Layout */}
+      {user && (
+        <div className="flex min-h-screen">
+          {/* Pro Sidebar */}
+          <aside className="fixed left-0 top-0 z-40 h-full w-72 border-r border-white/5 bg-[#0a0f0d] hidden lg:block">
+            <div className="flex h-full flex-col p-6">
+              {/* Logo Area */}
+              <div className="mb-10 flex items-center gap-3 px-2">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-black">
+                  <Wallet size={20} />
+                </div>
+                <div>
+                  <h1 className="text-lg font-black tracking-tighter">ZidiFlow</h1>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Enterprise Core</p>
+                </div>
+              </div>
+
+              {/* Navigation Menu */}
+              <nav className="flex-1 space-y-1.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveView(item.id)}
+                      className={`group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-all duration-200 ${
+                        isActive 
+                          ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20" 
+                          : "text-slate-500 hover:bg-white/[0.03] hover:text-slate-200"
+                      }`}
+                    >
+                      <Icon size={18} strokeWidth={isActive ? 2.5 : 2} className={isActive ? "text-emerald-400" : "text-slate-600 group-hover:text-slate-400"} />
+                      <span className="text-sm font-bold">{item.label}</span>
+                      {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Bottom Profile Area */}
+              <div className="mt-auto border-t border-white/5 pt-6 px-2">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-white/5 ring-1 ring-white/10 flex items-center justify-center text-slate-400">
+                    <User size={20} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-xs font-bold text-white">{isOperator ? operatorProfile?.name : user.email}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{userRole}</p>
+                  </div>
+                  <button type="button" onClick={handleLogout} className="text-slate-500 hover:text-red-400 transition-colors">
+                    <LogOut size={18} />
+                  </button>
+                </div>
               </div>
             </div>
+          </aside>
+
+          {/* Main Content Area */}
+          <div className="flex-1 lg:ml-72">
+            {/* Pro Header */}
+            <header className="sticky top-0 z-30 h-20 border-b border-white/5 bg-[#050806]/80 backdrop-blur-xl px-6 sm:px-10 flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="lg:hidden h-10 w-10 flex items-center justify-center rounded-xl bg-emerald-500 text-black">
+                  <Wallet size={20} />
+                </div>
+                <div className="flex items-baseline gap-2">
+                   <h2 className="text-lg font-bold text-white">{currentView.label}</h2>
+                   <div className="h-1 w-1 rounded-full bg-slate-700" />
+                   <span className="text-xs font-medium text-slate-500">{currentView.description}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <button 
+                  type="button"
+                  onClick={() => setShowCalculator(true)}
+                  className="flex h-10 items-center gap-2 rounded-xl border border-white/5 bg-white/5 px-4 text-xs font-bold text-slate-300 transition hover:bg-white/10"
+                >
+                  <Calculator size={16} /> <span className="hidden sm:inline">Calculator</span>
+                </button>
+                <div className="h-8 w-px bg-white/5 hidden sm:block" />
+                <div className={`hidden sm:flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest ${
+                  hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"
+                }`}>
+                  <ShieldCheck size={12} /> {hasPaymentConfig ? "System Ready" : "Setup Required"}
+                </div>
+              </div>
+            </header>
+
+            {/* Viewport Content */}
+            <main className="p-6 sm:p-10 max-w-6xl mx-auto">
+              <AdminOverviewView
+                activeView={activeView}
+                collectionMetrics={collectionMetrics}
+                formatAmount={formatAmount}
+                operators={operators}
+                summary={summary}
+              />
+
+              <PaymentsView
+                activeView={activeView}
+                amount={amount}
+                handleSubmit={handleSubmit}
+                hasPaymentConfig={canRequestPayments}
+                loading={loading}
+                paymentFeedbackClasses={paymentFeedbackClasses}
+                paymentFeedbackText={paymentFeedbackText}
+                phone={phone}
+                setAmount={setAmount}
+                setPhone={setPhone}
+                setShowCalculator={setShowCalculator}
+                user={user}
+              />
+
+              <HistoryView
+                activeView={activeView}
+                collectionMetrics={collectionMetrics}
+                filteredSummary={filteredSummary}
+                filteredTransactions={filteredTransactions}
+                formatAmount={formatAmount}
+                formatPhoneDisplay={formatPhoneDisplay}
+                handleDelete={handleDelete}
+                handleDownloadRecords={handleDownloadRecords}
+                historyError={historyError}
+                historyLoading={historyLoading}
+                historyRef={historyRef}
+                isAdmin={isAdmin}
+                operators={operators}
+                receiptSearch={receiptSearch}
+                selectedOperatorId={selectedOperatorId}
+                selectedFromDate={selectedFromDate}
+                selectedToDate={selectedToDate}
+                setReceiptSearch={setReceiptSearch}
+                setSelectedOperatorId={setSelectedOperatorId}
+                setSelectedFromDate={setSelectedFromDate}
+                setSelectedToDate={setSelectedToDate}
+                statusClasses={statusClasses}
+              />
+
+              <OperatorsView
+                activeView={activeView}
+                formatPhoneDisplay={formatPhoneDisplay}
+                newOperator={newOperator}
+                onCreateOperator={handleCreateOperator}
+                onDeleteOperator={handleDeleteOperator}
+                onEditOperator={handleEditOperator}
+                onResetOperatorPin={handleResetOperatorPin}
+                onToggleOperatorStatus={handleToggleOperatorStatus}
+                operators={operators}
+                operatorSaving={operatorSaving}
+                setNewOperator={setNewOperator}
+                Spinner={Spinner}
+              />
+
+              <SettingsView
+                activeView={activeView}
+                formatDateTimeLabel={formatDateTimeLabel}
+                handleSaveSettings={handleSaveSettings}
+                handleTestSettings={handleTestSettings}
+                hasPaymentConfig={hasPaymentConfig}
+                mpesaSettings={mpesaSettings}
+                mpesaSettingsMeta={mpesaSettingsMeta}
+                setShowSettingsPanel={setShowSettingsPanel}
+                settingsLoading={settingsLoading}
+                settingsMessage={settingsMessage}
+                settingsSaving={settingsSaving}
+                settingsTesting={settingsTesting}
+                showSettingsPanel={showSettingsPanel}
+                Spinner={Spinner}
+                updateMpesaField={updateMpesaField}
+                user={user}
+              />
+            </main>
+
+            {/* Mobile Navigation Dock */}
+            <nav className="fixed bottom-0 left-0 z-40 flex h-20 w-full border-t border-white/5 bg-[#050806]/80 backdrop-blur-xl lg:hidden">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveView(item.id)}
+                    className={`flex flex-1 flex-col items-center justify-center gap-1 transition-all ${
+                      isActive ? "text-emerald-400" : "text-slate-500"
+                    }`}
+                  >
+                    <Icon size={20} />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
         </div>
       )}
 
-      {showDocPreview && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-md"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-3xl flex flex-col rounded-[2rem] border border-white/20 bg-slate-900/40 shadow-2xl overflow-hidden max-h-[90vh]">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-slate-950/40">
-              <div className="flex items-center gap-2">
-                <Eye size={18} className="text-emerald-400" />
-                <h2 className="text-sm font-bold uppercase tracking-[0.1em]">Document Preview</h2>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={confirmDownloadRecords}
-                  className="hidden sm:flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-400"
-                >
-                  <Download size={14} />
-                  Download {downloadFormat === "pdf" ? "PDF" : "Excel"}
-                </button>
-                <button
-                  onClick={() => setShowDocPreview(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-auto p-6 bg-slate-200/90 custom-scrollbar">
-              <div className="mx-auto max-w-2xl bg-white p-10 shadow-xl border border-slate-300 min-h-[750px] flex flex-col text-slate-900 relative">
-                <div className="flex justify-between items-start mb-8">
-                  <div>
-                    <h3 className="text-2xl font-black text-emerald-600 uppercase tracking-tighter">
-                      {mpesaSettings.businessName || "ZidiFlow"}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 font-bold uppercase tracking-widest mt-1">Payment History Report</p>
-                    <p className="text-[10px] text-slate-600 mt-2 font-semibold">
-                      {selectedFromDate || selectedToDate
-                        ? `Period: ${selectedFromDate || "Beginning"} — ${selectedToDate || "Present"}`
-                        : "Period: Complete History"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] text-slate-400 font-medium">Ref: {new Date().toISOString().split('T')[0]}</p>
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 rounded-xl p-5 mb-8 grid grid-cols-2 gap-6 border border-slate-100">
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Total Volume</p>
-                    <p className="text-lg font-black text-slate-900">KES {formatAmount(filteredSummary.totalCollected)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Total Entries</p>
-                    <p className="text-lg font-black text-slate-900">{filteredTransactions.length}</p>
-                  </div>
-                </div>
-
-                <table className="w-full text-left text-[11px] border-collapse mb-6">
-                  <thead>
-                    <tr className="bg-emerald-600 text-white">
-                      <th className="p-3 font-bold uppercase tracking-wider">Date</th>
-                      <th className="p-3 font-bold uppercase tracking-wider">M-Pesa Code</th>
-                      <th className="p-3 font-bold uppercase tracking-wider text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTransactions.slice(0, 12).map((item, idx) => (
-                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                        <td className="p-3 border-b border-slate-100">{item.date}</td>
-                        <td className="p-3 border-b border-slate-100 font-mono text-emerald-700 font-bold">{item.mpesaCode}</td>
-                        <td className="p-3 border-b border-slate-100 text-right font-black">KES {formatAmount(item.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                
-                {filteredTransactions.length > 12 && (
-                  <div className="py-4 text-center text-[10px] text-slate-400 font-medium italic border-b border-slate-100 mb-6">
-                    Showing first 12 of {filteredTransactions.length} records...
-                  </div>
-                )}
-
-                <div className="pt-6 border-t-2 border-slate-100">
-                  <h4 className="text-[11px] font-black text-emerald-600 uppercase tracking-widest mb-4">Summary Statistics</h4>
-                  <div className="grid grid-cols-2 gap-y-3 gap-x-8">
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-500 font-medium">Grand Total:</span>
-                      <span className="font-black">KES {formatAmount(filteredSummary.totalCollected)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-500 font-medium">Today's Total:</span>
-                      <span className="font-black">KES {formatAmount(collectionMetrics.today.total)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-500 font-medium">Weekly Total:</span>
-                      <span className="font-black">KES {formatAmount(collectionMetrics.week.total)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-slate-500 font-medium">Monthly Total:</span>
-                      <span className="font-black">KES {formatAmount(collectionMetrics.month.total)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-12 mb-8 text-center">
-                   <p className="text-[9px] text-slate-300 font-bold uppercase tracking-[0.3em]">*** End of Report ***</p>
-                </div>
-
-                <div className="mt-auto pt-6 border-t border-slate-100 flex justify-between items-center">
-                  <p className="text-[9px] text-slate-400 font-medium">Generated by ZidiFlow Workspace</p>
-                  <p className="text-[9px] text-slate-400 font-medium">{new Date().toLocaleString()} • Page 1 of 1</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="sm:hidden p-4 bg-slate-950/40 border-t border-white/10">
-              <button
-                onClick={confirmDownloadRecords}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-sm font-bold text-white transition hover:bg-emerald-400"
-              >
-                <Download size={16} />
-                Download {downloadFormat === "pdf" ? "PDF" : "Excel"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Global Modals */}
       {showCalculator && (
         <CalculatorModal
           onClose={() => setShowCalculator(false)}
@@ -2413,641 +2521,48 @@ export default function MpesaDemoLanding() {
         />
       )}
 
-      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-        <header className="relative mb-6 flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100 shadow-lg shadow-emerald-950/20">
-              <Wallet size={22} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
-                ZidiFlow
-              </p>
-              <h1 className="mt-1 text-lg font-semibold text-white sm:text-xl">
-                Payment workspace
-              </h1>
-            </div>
-          </div>
-
-          {user && (
-            <div ref={userMenuRef} className="contents lg:block">
-              <div className="lg:hidden absolute right-4 top-5">
-                <button
-                  onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-emerald-100 transition hover:bg-white/15"
-                  aria-label="Toggle user menu"
-                >
-                  <User size={20} strokeWidth={1.8} />
-                </button>
-              </div>
-              <div className={`${showUserMenu ? 'flex' : 'hidden'} lg:flex flex-col gap-3 sm:flex-row sm:items-center`}>
-                <div
-                  className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${paymentStatusClasses}`}
-                >
-                  {hasPaymentConfig ? (
-                    <CheckCircle2 size={15} strokeWidth={1.8} />
-                  ) : (
-                    <XCircle size={15} strokeWidth={1.8} />
-                  )}
-                  {paymentStatusLabel}
-                </div>
-                <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white/80">
-                  <User size={16} className="shrink-0 text-emerald-100" />
-                  <span className="min-w-0 truncate">
-                    {isOperator
-                      ? `${operatorProfile?.name || "Operator"} (${operatorProfile?.id || ""})`
-                      : user.email}
-                  </span>
-                </div>
-                <button
-                  onClick={handleLogout}
-                  disabled={logoutLoading}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {logoutLoading ? (
-                    <>
-                      <Spinner className="border-white/25 border-t-white" />
-                      Logging out
-                    </>
-                  ) : (
-                    <>
-                      <LogOut size={16} />
-                      Log out
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
-        </header>
-        {!user && (
-          <div className="flex flex-col items-center justify-center gap-4 px-0 py-4 sm:p-8">
-            {!authReady ? (
-              <div
-                className="flex w-full max-w-md flex-col items-center gap-4 rounded-[1.75rem] border border-white/15 bg-white/10 px-6 py-8 text-center shadow-2xl shadow-emerald-950/30 backdrop-blur-2xl sm:px-8"
-                aria-busy="true"
-                role="status"
-              >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 shadow-lg shadow-emerald-950/20">
-                  <Spinner className="h-6 w-6 border-emerald-200/25 border-t-emerald-200" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
-                    ZidiFlow
-                  </p>
-                  <h2 className="mt-2 text-lg font-semibold text-white">
-                    Checking your session
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-white/65">
-                    Securely loading your account details.
-                  </p>
-                </div>
-                <div className="grid w-full gap-3" aria-hidden="true">
-                  <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
-                  <div className="h-11 rounded-2xl border border-white/10 bg-white/10" />
-                </div>
-              </div>
-            ) : authEntryMode === "select" ? (
-              <AuthRoleSelector
-                onChooseAdmin={() => setAuthEntryMode("admin")}
-                onChooseOperator={() => setAuthEntryMode("operator")}
-              />
-            ) : authEntryMode === "operator" ? (
-              <OperatorLogin
-                authLoading={authLoading}
-                onBack={() => {
-                  setAuthEntryMode("select");
-                  setAuthMessage("");
-                }}
-                onSubmit={handleOperatorLogin}
-                Spinner={Spinner}
-              />
-            ) : (
-              <div
-                className="flex w-full max-w-md flex-col gap-3"
-                aria-busy={authLoading}
-              >
-                <button
+      {showDownloadConfirmation && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+           <div className="glass-panel w-full max-w-sm rounded-[2rem] border border-white/10 p-8 shadow-2xl animate-slide-up">
+              <h3 className="text-xl font-bold text-white">Export Ledger</h3>
+              <p className="mt-2 text-sm text-slate-400">Choose your preferred format for the financial export.</p>
+              <div className="mt-8 grid grid-cols-2 gap-4">
+                 <button 
                   type="button"
-                  onClick={() => {
-                    setAuthEntryMode("select");
-                    setAuthMessage("");
-                  }}
-                  disabled={authLoading}
-                  className="self-start text-sm font-medium text-white/65 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => setDownloadFormat("pdf")}
+                  className={`flex flex-col items-center gap-3 rounded-2xl border p-6 transition-all ${downloadFormat === 'pdf' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-white/5 bg-white/5 text-slate-400'}`}
+                 >
+                    <div className="text-xs font-black uppercase tracking-widest">PDF</div>
+                    <span className="text-[10px] opacity-50 font-bold">Document</span>
+                 </button>
+                 <button 
+                  type="button"
+                  onClick={() => setDownloadFormat("csv")}
+                  className={`flex flex-col items-center gap-3 rounded-2xl border p-6 transition-all ${downloadFormat === 'csv' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-white/5 bg-white/5 text-slate-400'}`}
+                 >
+                    <div className="text-xs font-black uppercase tracking-widest">CSV</div>
+                    <span className="text-[10px] opacity-50 font-bold">Spreadsheet</span>
+                 </button>
+              </div>
+              <div className="mt-8 flex flex-col gap-3">
+                <button 
+                  type="button"
+                  onClick={confirmDownloadRecords}
+                  className="w-full rounded-2xl bg-white py-4 text-sm font-bold text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
                 >
-                  Back
+                  Generate Report
                 </button>
-                <div className="flex rounded-2xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl">
-                  <button
-                    type="button"
-                    disabled={authLoading}
-                    onClick={() => {
-                      setAuthMode("login");
-                      setEmail("");
-                      setPassword("");
-                      setConfirmPassword("");
-                      setShowPassword(false);
-                      setAuthMessage("");
-                    }}
-                    className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                      authMode === "login"
-                        ? "bg-white text-slate-900"
-                        : "text-white/75"
-                    }`}
-                  >
-                    Log in
-                  </button>
-                  <button
-                    type="button"
-                    disabled={authLoading}
-                    onClick={() => {
-                      setAuthMode("signup");
-                      setEmail("");
-                      setPassword("");
-                      setConfirmPassword("");
-                      setShowPassword(false);
-                      setAuthMessage("");
-                    }}
-                    className={`flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                      authMode === "signup"
-                        ? "bg-white text-slate-900"
-                        : "text-white/75"
-                    }`}
-                  >
-                    Sign up
-                  </button>
-                </div>
-
-                <form
-                  onSubmit={authMode === "signup" ? handleSignUp : handleLogin}
-                  className="flex flex-col gap-3"
+                <button 
+                  type="button"
+                  onClick={() => setShowDownloadConfirmation(false)}
+                  className="w-full text-xs font-bold uppercase tracking-widest text-slate-500 py-2"
                 >
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
-                    disabled={authLoading}
-                    className="select-text rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70"
-                  />
-
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password"
-                      disabled={authLoading}
-                      className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
-                        passwordMismatch
-                          ? "border border-red-400/60 focus:border-red-400"
-                          : "border border-white/20 focus:border-emerald-400/40"
-                      }`}
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
-                      title={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? (
-                        <EyeOff
-                          size={18}
-                          strokeWidth={1.8}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-
-                  {authMode === "signup" && (
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Confirm password"
-                        disabled={authLoading}
-                        className={`w-full select-text rounded-2xl bg-white/10 px-4 py-3 pr-12 text-sm text-white placeholder:text-white/40 outline-none backdrop-blur-xl disabled:cursor-not-allowed disabled:opacity-70 ${
-                          passwordMismatch
-                            ? "border border-red-400/60 focus:border-red-400"
-                            : "border border-white/20 focus:border-emerald-400/40"
-                        }`}
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 text-white/60 transition hover:text-white"
-                        title={showPassword ? "Hide password" : "Show password"}
-                      >
-                        {showPassword ? (
-                          <EyeOff
-                            size={18}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                  )}
-
-                  {authMode === "signup" && passwordMismatch && (
-                    <p className="text-sm text-red-300">
-                      Passwords do not match.
-                    </p>
-                  )}
-
-                  {authMode === "signup" && (
-                    <div className="space-y-4 rounded-[1.6rem] border border-white/15 bg-black/20 p-4 backdrop-blur-xl">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200/80">
-                            Live Payments Setup
-                          </p>
-                          <h3 className="mt-1 text-base font-semibold text-white">
-                            Configure M-Pesa during sign up
-                          </h3>
-                        </div>
-                        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-white/60">
-                          Optional
-                        </span>
-                      </div>
-
-                      <p className="text-sm leading-6 text-white/70">
-                        Add your credentials now or finish this later in
-                        Settings.
-                      </p>
-
-                      <input
-                        type="text"
-                        value={mpesaSettings.businessName}
-                        onChange={(e) =>
-                          updateMpesaField("businessName", e.target.value)
-                        }
-                        placeholder="Business name"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <select
-                          value={mpesaSettings.environment}
-                          onChange={(e) =>
-                            updateMpesaField("environment", e.target.value)
-                          }
-                          disabled={authLoading}
-                          className="w-full cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-400/40"
-                        >
-                          <option value="production" className="bg-slate-950">
-                            Production (Live)
-                          </option>
-                          <option value="sandbox" className="bg-slate-950">
-                            Sandbox (Test)
-                          </option>
-                        </select>
-
-                        <input
-                          type="text"
-                          value={mpesaSettings.shortcode}
-                          onChange={(e) =>
-                            updateMpesaField("shortcode", e.target.value)
-                          }
-                          placeholder="PayBill / Till shortcode"
-                          disabled={authLoading}
-                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                        />
-                      </div>
-
-                      <input
-                        type="text"
-                        value={mpesaSettings.consumerKey}
-                        onChange={(e) =>
-                          updateMpesaField("consumerKey", e.target.value)
-                        }
-                        placeholder="Consumer Key"
-                        disabled={authLoading}
-                        className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                      />
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="password"
-                          value={mpesaSettings.consumerSecret}
-                          onChange={(e) =>
-                            updateMpesaField("consumerSecret", e.target.value)
-                          }
-                          placeholder="Consumer Secret"
-                          disabled={authLoading}
-                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                        />
-
-                        <input
-                          type="password"
-                          value={mpesaSettings.passkey}
-                          onChange={(e) =>
-                            updateMpesaField("passkey", e.target.value)
-                          }
-                          placeholder="LNM Passkey"
-                          disabled={authLoading}
-                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                        />
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={mpesaSettings.defaultAccountReference}
-                          onChange={(e) =>
-                            updateMpesaField(
-                              "defaultAccountReference",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="Default account reference"
-                          disabled={authLoading}
-                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                        />
-
-                        <input
-                          type="text"
-                          value={mpesaSettings.defaultTransactionDesc}
-                          onChange={(e) =>
-                            updateMpesaField(
-                              "defaultTransactionDesc",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="Default transaction description"
-                          disabled={authLoading}
-                          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400/40"
-                        />
-                      </div>
-
-                      <p className="text-xs leading-5 text-white/55">
-                        Get these values from Daraja. Secrets are stored
-                        encrypted.
-                      </p>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="cursor-pointer rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {authLoading ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Spinner />
-                        {authMode === "signup"
-                          ? "Creating account..."
-                          : "Logging in..."}
-                      </span>
-                    ) : authMode === "signup" ? (
-                      "Create account"
-                    ) : (
-                      "Log in"
-                    )}
-                  </button>
-
-                  {authMode === "login" && (
-                    <>
-                      <div className="flex items-center gap-3 py-1">
-                        <div className="h-px flex-1 bg-white/15" />
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
-                          Or
-                        </span>
-                        <div className="h-px flex-1 bg-white/15" />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleGoogleLogin}
-                        disabled={authLoading}
-                        className="inline-flex cursor-pointer items-center justify-center gap-3 rounded-2xl border border-white/20 bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:scale-[1.01] hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-70"
-                      >
-                        {authLoading ? (
-                          <Spinner />
-                        ) : (
-                          <GoogleLogo className="h-5 w-5 shrink-0" />
-                        )}
-                        Sign in with Google
-                      </button>
-                    </>
-                  )}
-                </form>
-
-                {authMessage && (
-                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white/80 backdrop-blur-xl">
-                    {authMessage}
-                  </div>
-                )}
+                  Go Back
+                </button>
               </div>
-            )}
-          </div>
-        )}
-
-        {user && operatorSuspended ? (
-          <div className="rounded-[2rem] border border-red-300/20 bg-red-500/10 p-6 text-center shadow-2xl shadow-black/30 backdrop-blur-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-red-200/80">
-              Operator Suspended
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold text-white">
-              Access is currently disabled
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-white/65">
-              Your operator account has been suspended by the administrator.
-              Payments, history, and downloads are unavailable until the
-              account is unsuspended.
-            </p>
-          </div>
-        ) : user && (
-          <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-            <aside className="hidden lg:block">
-              <div className="sticky top-6 rounded-[1.75rem] border border-white/10 bg-white/10 p-3 shadow-2xl shadow-black/20 backdrop-blur-2xl">
-                <nav className="space-y-2" aria-label="Primary">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeView === item.id;
-
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveView(item.id);
-                          if (item.id === "settings") {
-                            setShowSettingsPanel(false);
-                          }
-                        }}
-                        className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
-                          isActive
-                            ? "border border-emerald-300/25 bg-emerald-300/10 text-white shadow-lg shadow-emerald-950/20"
-                            : "border border-transparent text-white/65 hover:border-white/10 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <span
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                            isActive
-                              ? "bg-emerald-300/15 text-emerald-100"
-                              : "bg-white/10 text-white/60"
-                          }`}
-                        >
-                          <Icon size={18} strokeWidth={1.8} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs text-white/45">
-                            {item.description}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-            </aside>
-
-            <main className="min-w-0 space-y-5 pb-24 lg:pb-0">
-              <div className="grid grid-cols-3 gap-2 rounded-[1.5rem] border border-white/10 bg-white/10 p-2 backdrop-blur-2xl lg:hidden">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeView === item.id;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveView(item.id);
-                        if (item.id === "settings") {
-                          setShowSettingsPanel(false);
-                        }
-                      }}
-                      className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition ${
-                        isActive
-                          ? "bg-white text-slate-950"
-                          : "text-white/65 hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <Icon size={18} strokeWidth={1.9} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-{/* 
-              <div className="flex flex-col gap-3 rounded-[1.75rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/25 bg-emerald-300/10 text-emerald-100">
-                    <CurrentViewIcon size={21} strokeWidth={1.8} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-200/75">
-                      {currentView.label}
-                    </p>
-                    <h2 className="mt-1 text-xl font-semibold text-white">
-                      {currentView.description}
-                    </h2>
-                  </div>
-                </div>
-              </div> */}
-
-              <div className="grid gap-6">
-                <AdminOverviewView
-                  activeView={activeView}
-                  collectionMetrics={collectionMetrics}
-                  formatAmount={formatAmount}
-                  operators={operators}
-                  summary={summary}
-                />
-
-                <SettingsView
-                  activeView={activeView}
-                  formatDateTimeLabel={formatDateTimeLabel}
-                  handleSaveSettings={handleSaveSettings}
-                  handleTestSettings={handleTestSettings}
-                  hasPaymentConfig={hasPaymentConfig}
-                  mpesaSettings={mpesaSettings}
-                  mpesaSettingsMeta={mpesaSettingsMeta}
-                  setShowSettingsPanel={setShowSettingsPanel}
-                  settingsLoading={settingsLoading}
-                  settingsMessage={settingsMessage}
-                  settingsSaving={settingsSaving}
-                  settingsTesting={settingsTesting}
-                  showSettingsPanel={showSettingsPanel}
-                  Spinner={Spinner}
-                  updateMpesaField={updateMpesaField}
-                  user={user}
-                />
-
-                <OperatorsView
-                  activeView={activeView}
-                  formatPhoneDisplay={formatPhoneDisplay}
-                  newOperator={newOperator}
-                  onCreateOperator={handleCreateOperator}
-                  onDeleteOperator={handleDeleteOperator}
-                  onEditOperator={handleEditOperator}
-                  onResetOperatorPin={handleResetOperatorPin}
-                  onToggleOperatorStatus={handleToggleOperatorStatus}
-                  operators={operators}
-                  operatorSaving={operatorSaving}
-                  setNewOperator={setNewOperator}
-                  Spinner={Spinner}
-                />
-
-                <PaymentsView
-                  activeView={activeView}
-                  amount={amount}
-                  handleSubmit={handleSubmit}
-                  hasPaymentConfig={canRequestPayments}
-                  loading={loading}
-                  paymentFeedbackClasses={paymentFeedbackClasses}
-                  paymentFeedbackText={paymentFeedbackText}
-                  phone={phone}
-                  setAmount={setAmount}
-                  setPhone={setPhone}
-                  setShowCalculator={setShowCalculator}
-                  user={user}
-                />
-
-                <HistoryView
-                  activeView={activeView}
-                  collectionMetrics={collectionMetrics}
-                  filteredSummary={filteredSummary}
-                  filteredTransactions={filteredTransactions}
-                  formatAmount={formatAmount}
-                  formatPhoneDisplay={formatPhoneDisplay}
-                  handleDelete={handleDelete}
-                  handleDownloadRecords={handleDownloadRecords}
-                  historyError={historyError}
-                  historyLoading={historyLoading}
-                  historyRef={historyRef}
-                  isAdmin={isAdmin}
-                  operators={operators}
-                  receiptSearch={receiptSearch}
-                  selectedOperatorId={selectedOperatorId}
-                  selectedFromDate={selectedFromDate}
-                  selectedToDate={selectedToDate}
-                  setReceiptSearch={setReceiptSearch}
-                  setSelectedOperatorId={setSelectedOperatorId}
-                  setSelectedFromDate={setSelectedFromDate}
-                  setSelectedToDate={setSelectedToDate}
-                  statusClasses={statusClasses}
-                />
-              </div>
-            </main>
-          </div>
-        )}
-      </div>
+           </div>
+        </div>
+      )}
     </div>
   );
 }

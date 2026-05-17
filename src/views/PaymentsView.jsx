@@ -1,4 +1,4 @@
-import { Calculator, CreditCard, Loader2, Phone } from "lucide-react";
+import { Calculator, Phone, Wallet, ArrowRight, Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 
 export default function PaymentsView({
   activeView,
@@ -14,93 +14,114 @@ export default function PaymentsView({
   setShowCalculator,
   user,
 }) {
+  if (activeView !== "payments") return null;
+
   return (
-                <section
-                  className={`min-w-0 rounded-[2rem] border border-white/10 bg-white/10 p-5 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-7 ${activeView === "payments" ? "" : "hidden"}`}
-                >
-                  <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-emerald-200">
-                        Payments
-                      </p>
-                      <h2 className="mt-1 text-2xl font-semibold text-white">
-                        Request payment
-                      </h2>
-                    </div>
+    <div className="max-w-2xl mx-auto space-y-8 animate-slide-up">
+      {/* Page Header */}
+      <div className="text-center space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-white">Request Payment</h1>
+        <p className="text-slate-400">Initiate a secure M-Pesa STK push to a customer's device.</p>
+      </div>
+
+      <div className="glass-panel overflow-hidden rounded-[2.5rem] border border-white/5 shadow-2xl">
+        <div className="bg-white/[0.02] p-8 sm:p-10">
+          <form onSubmit={handleSubmit} className="space-y-8">
+            
+            {/* Input Group: Phone & Amount */}
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Customer Phone Number
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-500">
+                    <Phone size={20} />
                   </div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0712 345 678"
+                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 pl-12 text-lg font-bold text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+              </div>
 
-                  <form className="space-y-5" onSubmit={handleSubmit}>
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/85">
-                        Payment Amount (KES)
-                      </label>
-                      <div className="relative">
-                        <CreditCard
-                          size={18}
-                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                        />
-                        <input
-                          type="number"
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                          placeholder="100"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 pr-14 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30 input-no-spinner"
-                        />
-                        <Calculator
-                          size={18}
-                          onClick={() => setShowCalculator(true)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-white cursor-pointer transition hover:scale-110 active:scale-95"
-                        />
-                      </div>
-                    </div>
+              <div className="space-y-2">
+                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Transaction Amount (KES)
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-500 font-bold">
+                    KES
+                  </div>
+                  <input
+                    type="number"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 pl-14 text-2xl font-black text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07] input-no-spinner"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCalculator(true)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                    title="Open Calculator"
+                  >
+                    <Calculator size={20} />
+                  </button>
+                </div>
+              </div>
+            </div>
 
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-white/85">
-                        M-Pesa Phone Number
-                      </label>
-                      <div className="relative">
-                        <Phone
-                          size={18}
-                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-                        />
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="254712345678"
-                          className="w-full select-text rounded-2xl border border-white/10 bg-black/20 px-11 py-4 text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/50 focus:bg-black/30"
-                        />
-                      </div>
-                    </div>
+            {/* Status Feedback */}
+            {paymentFeedbackText && (
+              <div className={`flex items-start gap-3 rounded-2xl border border-white/5 bg-white/5 p-4 text-sm font-medium ${paymentFeedbackClasses}`}>
+                <div className="mt-0.5 shrink-0">
+                   {paymentFeedbackClasses.includes('text-red-300') ? <AlertCircle size={18} /> : <ShieldCheck size={18} />}
+                </div>
+                <p className="leading-relaxed">{paymentFeedbackText}</p>
+              </div>
+            )}
 
-                    <button
-                      type="submit"
-                      disabled={loading || !user || !hasPaymentConfig}
-                      className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 px-4 py-4 text-base font-semibold text-slate-950 transition hover:scale-[1.01] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {loading ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Loader2 size={18} className="animate-spin" />
-                          Processing...
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2">
-                          <CreditCard size={18} />
-                          Request Payment
-                        </span>
-                      )}
-                    </button>
-                  </form>
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={loading || !hasPaymentConfig}
+              className="group relative w-full overflow-hidden rounded-2xl bg-emerald-500 py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed"
+            >
+              <div className="relative z-10 flex items-center justify-center gap-3">
+                {loading ? (
+                  <>
+                    <Loader2 size={20} className="animate-spin" />
+                    Processing Request...
+                  </>
+                ) : (
+                  <>
+                    Request Payment <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+                  </>
+                )}
+              </div>
+              {/* Subtle shine effect */}
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
+            </button>
+          </form>
+        </div>
+      </div>
 
-                  {paymentFeedbackText && (
-                    <p
-                      className={`mt-3 text-center text-sm font-medium leading-6 ${paymentFeedbackClasses}`}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {paymentFeedbackText}
-                    </p>
-                  )}
-                </section>
+      {/* Security Notice */}
+      <div className="flex flex-col items-center gap-4 py-4 opacity-50">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+             <ShieldCheck size={14} /> Encrypted
+          </div>
+          <div className="h-4 w-px bg-white/10" />
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+             <Wallet size={14} /> M-Pesa Direct
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
