@@ -29,7 +29,7 @@ export default function AuthRoleSelector({ onChooseAdmin, onChooseOperator }) {
             Full control over payments, staff management, financial records, and business configurations.
           </p>
           <div className="mt-6 sm:mt-8 flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-emerald-500 sm:opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100">
-            Access Dashboard <ArrowRight size={14} />
+            Admin Dashboard <ArrowRight size={14} />
           </div>
         </button>
 
@@ -49,7 +49,7 @@ export default function AuthRoleSelector({ onChooseAdmin, onChooseOperator }) {
             Quick-access terminal for processing customer payments and viewing personal transaction history.
           </p>
           <div className="mt-6 sm:mt-8 flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white sm:opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100">
-            Open Terminal <ArrowRight size={14} />
+            Operator's Dashboard <ArrowRight size={14} />
           </div>
         </button>
       </div>

@@ -87,7 +87,7 @@ export default function OperatorsView({
               disabled={operatorSaving}
               className="flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-black transition hover:bg-emerald-400 disabled:opacity-50"
             >
-              {operatorSaving ? <Spinner className="border-black/20 border-t-black" /> : <><UserPlus size={18} /> Provision Access</>}
+              {operatorSaving ? <Spinner className="border-black/20 border-t-black" /> : <><UserPlus size={18} /> Add</>}
             </button>
           </div>
         </form>

@@ -827,12 +827,6 @@ export default function MpesaDemoLanding() {
   };
 
   const handleDeleteOperator = async (operator) => {
-    const confirmed = window.confirm(
-      `Delete operator ${operator.name} (${operator.id})?`,
-    );
-
-    if (!confirmed) return;
-
     try {
       setOperatorSaving(true);
       const headers = await createAuthorizedHeaders(user);
@@ -1005,8 +999,8 @@ export default function MpesaDemoLanding() {
       return null;
     }
 
-    if (pin && !/^\d{6}$/.test(pin)) {
-      showToast("PIN must be exactly 6 digits.", "error");
+    if (pin && !/^\d{4}$/.test(pin)) {
+      showToast("PIN must be exactly 4 digits.", "error");
       return null;
     }
 
@@ -1029,7 +1023,7 @@ export default function MpesaDemoLanding() {
 
       if (data.requiresPinSetup || data.requiresPin) {
         if (data.requiresPinSetup) {
-          showToast("Create your 6-digit PIN to finish operator setup.", "success");
+          showToast("Create your 4-digit PIN to finish operator setup.", "success");
         }
         return data;
       }
@@ -2224,7 +2218,7 @@ export default function MpesaDemoLanding() {
                 }}
                 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
               >
-                <ArrowLeft size={14} /> Change Role
+                <ArrowLeft size={14} /> Back
               </button>
 
               <div className="text-center">
@@ -2330,7 +2324,7 @@ export default function MpesaDemoLanding() {
                   onClick={() => setAuthEntryMode("select")}
                   className="w-full text-center text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
                 >
-                  Cancel & Exit
+                  Go Back
                 </button>
               </form>
             </div>
@@ -2362,7 +2356,7 @@ export default function MpesaDemoLanding() {
                 </div>
                 <div>
                   <h1 className="text-lg font-black tracking-tighter">ZidiFlow</h1>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Enterprise Core</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Payment Enterprise</p>
                 </div>
               </div>
 
@@ -2600,7 +2594,7 @@ export default function MpesaDemoLanding() {
       {showDownloadConfirmation && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
            <div className="glass-panel w-full max-w-sm rounded-[2rem] border border-white/10 p-8 shadow-2xl animate-slide-up">
-              <h3 className="text-xl font-bold text-white">Export Ledger</h3>
+              <h3 className="text-xl font-bold text-white">Export Records</h3>
               <p className="mt-2 text-sm text-slate-400">Choose your preferred format for the financial export.</p>
               <div className="mt-8 grid grid-cols-2 gap-4">
                  <button 

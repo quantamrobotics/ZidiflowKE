@@ -109,14 +109,14 @@ export default function OperatorLogin({
                     type="password"
                     inputMode="numeric"
                     value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="••••••"
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    placeholder="••••"
                     className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 text-center text-2xl font-black tracking-[0.5em] text-white outline-none focus:border-emerald-500/40"
                     autoFocus
                   />
                   {isPinSetup && (
                     <p className="px-1 text-[10px] font-medium text-amber-400/80 italic">
-                      First-time login: Create your 6-digit PIN.
+                      First-time login: Create your 4-digit PIN.
                     </p>
                   )}
                 </div>

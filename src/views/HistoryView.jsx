@@ -43,7 +43,7 @@ export default function HistoryView({
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Transaction Ledger</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Transaction Records</h1>
           <p className="text-sm text-slate-400">Complete record of all processed customer payments.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -56,7 +56,7 @@ export default function HistoryView({
             disabled={filteredTransactions.length === 0}
             className="hidden sm:flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-50"
           >
-            <Download size={16} /> Export CSV
+            <Download size={16} /> Download
           </button>
         </div>
       </div>
@@ -200,7 +200,7 @@ export default function HistoryView({
                 <tr>
                   <td colSpan="6" className="px-6 py-20 text-center">
                     <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
-                    <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Ledger...</p>
+                    <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Records...</p>
                   </td>
                 </tr>
               ) : filteredTransactions.length === 0 ? (
@@ -256,7 +256,7 @@ export default function HistoryView({
            {historyLoading ? (
              <div className="px-6 py-20 text-center">
                 <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
-                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Ledger...</p>
+                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Records...</p>
              </div>
            ) : filteredTransactions.length === 0 ? (
              <div className="px-6 py-20 text-center text-slate-500 italic text-sm">

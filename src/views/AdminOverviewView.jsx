@@ -7,6 +7,14 @@ import {
   Activity
 } from "lucide-react";
 
+const MetricSkeleton = () => (
+  <div className="animate-pulse flex flex-col gap-4">
+    <div className="h-10 w-10 rounded-xl bg-white/5" />
+    <div className="h-4 w-24 bg-white/5 rounded" />
+    <div className="h-8 w-32 bg-white/5 rounded" />
+  </div>
+);
+
 export default function AdminOverviewView({
   activeView,
   collectionMetrics,
@@ -20,14 +28,6 @@ export default function AdminOverviewView({
   ).length;
 
   if (activeView !== "overview") return null;
-
-  const MetricSkeleton = () => (
-    <div className="animate-pulse flex flex-col gap-4">
-      <div className="h-10 w-10 rounded-xl bg-white/5" />
-      <div className="h-4 w-24 bg-white/5 rounded" />
-      <div className="h-8 w-32 bg-white/5 rounded" />
-    </div>
-  );
 
   return (
     <div className="space-y-6 animate-slide-up">
@@ -173,4 +173,3 @@ export default function AdminOverviewView({
     </div>
   );
 }
-

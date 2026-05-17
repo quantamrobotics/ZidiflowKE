@@ -556,8 +556,8 @@ app.post("/auth/operator-login", async (req, res) => {
                 });
             }
 
-            if (!/^\d{6}$/.test(pin)) {
-                return res.status(400).json({ error: "PIN must be exactly 6 digits." });
+            if (!/^\d{4}$/.test(pin)) {
+                return res.status(400).json({ error: "PIN must be exactly 4 digits." });
             }
 
             await operatorRef.set(

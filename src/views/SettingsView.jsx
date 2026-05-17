@@ -64,7 +64,7 @@ export default function SettingsView({
               onClick={handleEditClick}
               className="flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black transition hover:bg-emerald-400"
             >
-              <Pencil size={14} /> Edit Config
+              <Pencil size={14} /> Edit
             </button>
           )}
           {isEditing && (
