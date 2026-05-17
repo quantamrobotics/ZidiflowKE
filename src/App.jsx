@@ -875,14 +875,14 @@ export default function MpesaDemoLanding() {
     }
   };
 
-  const loadUserProfile = async (currentUser = getCurrentAuthUser()) => {
+  const loadUserProfile = async (currentUser = getCurrentAuthUser(), isBackground = false) => {
     if (!currentUser) {
       setUserProfile(null);
       return null;
     }
 
     try {
-      setProfileLoading(true);
+      if (!isBackground) setProfileLoading(true);
       const token = await currentUser.getIdToken();
       const response = await fetch(`${backendBaseUrl}/auth/profile`, {
         headers: {
@@ -1180,7 +1180,7 @@ export default function MpesaDemoLanding() {
     if (!user?.uid || userRole !== "operator") return undefined;
 
     const intervalId = window.setInterval(() => {
-      loadUserProfile(user);
+      loadUserProfile(user, true);
     }, 10000);
 
     return () => window.clearInterval(intervalId);
@@ -1251,7 +1251,7 @@ export default function MpesaDemoLanding() {
   useEffect(() => {
     if (!authReady) return undefined;
 
-    if (!user?.uid || !effectiveUserUid || profileLoading) {
+    if (!user?.uid || !effectiveUserUid) {
       setTransactions([]);
       setDailyMetrics([]);
       setHistoryLoading(false);
@@ -1314,7 +1314,7 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user, effectiveUserUid, isOperator, operatorProfile?.id, profileLoading]);
+  }, [authReady, user, effectiveUserUid, isOperator, operatorProfile?.id]);
 
   useEffect(() => {
     if (!authReady) return undefined;
