@@ -58,7 +58,7 @@ export default function OperatorLogin({
         disabled={authLoading}
         className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
       >
-        <ArrowLeft size={14} /> {operator ? "Back to ID" : "Change Role"}
+        <ArrowLeft size={14} /> {operator ? "Back to ID" : "Back"}
       </button>
 
       <div className="text-center">

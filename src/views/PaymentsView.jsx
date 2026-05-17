@@ -32,24 +32,6 @@ export default function PaymentsView({
             <div className="space-y-6">
               <div className="space-y-2">
                 <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  Customer Phone Number
-                </label>
-                <div className="relative group">
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-500">
-                    <Phone size={20} />
-                  </div>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0712 345 678"
-                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 pl-12 text-lg font-bold text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                   Transaction Amount (KES)
                 </label>
                 <div className="relative group">
@@ -71,6 +53,24 @@ export default function PaymentsView({
                   >
                     <Calculator size={20} />
                   </button>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Customer Phone Number
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-500">
+                    <Phone size={20} />
+                  </div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0712 345 678"
+                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 pl-12 text-lg font-bold text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  />
                 </div>
               </div>
             </div>
@@ -99,7 +99,7 @@ export default function PaymentsView({
                   </>
                 ) : (
                   <>
-                     Request Payment <SendHorizontal size={18} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5" />
+                     Send Request <SendHorizontal size={18} className="transition-transform group-hover:translate-x-1" />
                   </>
                 )}
               </div>

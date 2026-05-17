@@ -2298,14 +2298,14 @@ export default function MpesaDemoLanding() {
                   disabled={authLoading}
                   className="w-full rounded-2xl bg-emerald-500 py-4 text-sm font-bold text-black transition-all hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
                 >
-                  {authLoading ? <Spinner className="border-black/20 border-t-black" /> : authMode === "login" ? "Verify & Enter" : "Establish Account"}
+                  {authLoading ? <Spinner className="border-black/20 border-t-black" /> : authMode === "login" ? "Login" : "Create Account"}
                 </button>
 
                 {authMode === "login" && (
                   <div className="animate-slide-up space-y-4">
                     <div className="relative flex items-center gap-4 py-2">
                       <div className="h-px flex-1 bg-white/5" />
-                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">Enterprise SSO</span>
+                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">OR</span>
                       <div className="h-px flex-1 bg-white/5" />
                     </div>
 
@@ -2439,7 +2439,7 @@ export default function MpesaDemoLanding() {
                    {showUserMenu && (
                      <div className="absolute right-0 mt-3 w-64 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f0d] shadow-2xl animate-slide-up">
                         <div className="border-b border-white/5 bg-white/[0.02] p-4">
-                           <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Authenticated As</p>
+                           <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Logged In As</p>
                            <p className="mt-1 truncate text-sm font-bold text-white">{isOperator ? operatorProfile?.name : user.email}</p>
                            <p className="text-[10px] font-bold text-slate-500">{userRole === 'admin' ? 'Administrator' : 'Staff Operator'}</p>
                         </div>

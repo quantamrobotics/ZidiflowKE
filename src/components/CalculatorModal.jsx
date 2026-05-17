@@ -7,7 +7,9 @@ export default function CalculatorModal({ onClose, onDone }) {
   const [lastResult, setLastResult] = useState(null);
 
   const evaluateExpression = (expr) => {
-    const sanitized = expr.replace(/([+\-*/])/g, " $1 ");
+    // Map visual operators to math operators
+    const mathExpr = expr.replace(/÷/g, "/").replace(/x/g, "*");
+    const sanitized = mathExpr.replace(/([+\-*/])/g, " $1 ");
     const tokens = sanitized.trim().split(/\s+/);
 
     let result = parseFloat(tokens[0]);
@@ -59,7 +61,7 @@ export default function CalculatorModal({ onClose, onDone }) {
         handleEvaluate();
       } else if (value === "Done") {
         if (display !== "Error") {
-          const hasOperator = /[+\-*/]/.test(expression + display);
+          const hasOperator = /[+\-*/x÷]/.test(expression + display);
           if (hasOperator) {
             const result = handleEvaluate();
             if (result !== null) onDone(result.toString());
@@ -69,7 +71,7 @@ export default function CalculatorModal({ onClose, onDone }) {
             onDone(display);
           }
         }
-      } else if (["+", "-", "*", "/"].includes(value)) {
+      } else if (["+", "-", "x", "÷"].includes(value)) {
         setExpression(display + value);
         setDisplay("0");
       } else {
@@ -90,7 +92,10 @@ export default function CalculatorModal({ onClose, onDone }) {
         e.preventDefault();
       }
       if (key >= "0" && key <= "9") handleButtonClick(key);
-      else if (["+", "-", "*", "/"].includes(key)) handleButtonClick(key);
+      else if (key === "+") handleButtonClick("+");
+      else if (key === "-") handleButtonClick("-");
+      else if (key === "*") handleButtonClick("x");
+      else if (key === "/") handleButtonClick("÷");
       else if (key === ".") handleButtonClick(".");
       else if (key === "Enter" || key === "=") handleButtonClick("=");
       else if (key === "Escape") onClose();
@@ -103,8 +108,8 @@ export default function CalculatorModal({ onClose, onDone }) {
 
   const buttons = [
     { label: "C", type: "clear" },
-    { label: "/", type: "operator" },
-    { label: "*", type: "operator" },
+    { label: "÷", type: "operator" },
+    { label: "x", type: "operator" },
     { label: "DEL", type: "delete", icon: <Delete size={18} /> },
     { label: "7", type: "number" },
     { label: "8", type: "number" },
@@ -131,7 +136,7 @@ export default function CalculatorModal({ onClose, onDone }) {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
               <Calculator size={16} />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Terminal Calculator</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Cost Calculator</span>
           </div>
           <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
             <X size={20} />
