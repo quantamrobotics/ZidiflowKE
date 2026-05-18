@@ -508,6 +508,57 @@ app.post("/auth/check-session", async (req, res) => {
     }
 });
 
+app.post("/auth/clear-session", async (req, res) => {
+    try {
+        const { email, operatorId, deviceSessionId } = req.body;
+
+        if (!email && !operatorId) {
+            return res.status(400).json({ error: "Email or Operator ID is required." });
+        }
+
+        if (!deviceSessionId) {
+            return res.status(400).json({ error: "Device Session ID is required." });
+        }
+
+        let docRef;
+
+        if (operatorId) {
+            docRef = operatorsCollection.doc(operatorId);
+        } else {
+            try {
+                const userRecord = await admin.auth().getUserByEmail(email);
+                docRef = db.collection("users").doc(userRecord.uid);
+            } catch (authError) {
+                if (authError.code === "auth/user-not-found") {
+                    return res.status(200).json({ success: true, message: "User not found, nothing to clear." });
+                }
+                throw authError;
+            }
+        }
+
+        const snap = await docRef.get();
+
+        if (!snap.exists) {
+            return res.status(200).json({ success: true, message: "Record not found, nothing to clear." });
+        }
+
+        const data = snap.data();
+        if (data.activeSession === deviceSessionId) {
+            await docRef.update({
+                activeSession: admin.firestore.FieldValue.delete(),
+            });
+            return res.status(200).json({ success: true, message: "Session cleared." });
+        }
+
+        return res.status(200).json({ success: true, message: "Session mismatch or already cleared." });
+    } catch (error) {
+        return res.status(500).json({
+            error: "Failed to clear session.",
+            details: error.message,
+        });
+    }
+});
+
 app.get("/auth/profile", requireProfileAuth, async (req, res) => {
     try {
         if (req.authContext.role === "operator") {

@@ -331,27 +331,33 @@ export default function MpesaDemoLanding() {
   };
 
   const clearSessionLock = async (currentUser) => {
-    if (!currentUser?.uid) return;
+    try {
+      if (!currentUser?.uid) return;
 
-    const { db, firestoreModule } = await getFirebaseClient();
-    const currentSessionId = localStorage.getItem("deviceSessionId");
-    if (!currentSessionId) return;
+      const currentSessionId = localStorage.getItem("deviceSessionId");
+      if (!currentSessionId) return;
 
-    const isOperatorUid = currentUser.uid.startsWith("operator_");
-    const collectionName = isOperatorUid ? "operators" : "users";
-    const docId = isOperatorUid ? currentUser.uid.replace("operator_", "") : currentUser.uid;
+      const isOperatorUid = currentUser.uid.startsWith("operator_");
+      const payload = isOperatorUid
+        ? {
+            operatorId: currentUser.uid.replace("operator_", ""),
+            deviceSessionId: currentSessionId,
+          }
+        : {
+            email: currentUser.email,
+            deviceSessionId: currentSessionId,
+          };
 
-    const docRef = firestoreModule.doc(db, collectionName, docId);
-    const snap = await firestoreModule.getDoc(docRef);
-
-    if (!snap.exists()) return;
-
-    const data = snap.data();
-
-    if (data.activeSession === currentSessionId) {
-      await firestoreModule.updateDoc(docRef, {
-        activeSession: firestoreModule.deleteField(),
+      await fetch(`${backendBaseUrl}/auth/clear-session`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
       });
+    } catch (error) {
+      console.error("Session cleanup failed:", error);
+      // We don't throw here to avoid blocking logout
     }
   };
 
@@ -1094,7 +1100,7 @@ export default function MpesaDemoLanding() {
         data.customToken,
       );
 
-      await claimSessionLock(userCredential.user);
+      // Session lock is already claimed by the backend for operators
       await loadUserProfile(userCredential.user);
       setAuthEntryMode("select");
       setActiveView("payments");
