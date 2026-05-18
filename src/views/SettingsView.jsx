@@ -240,7 +240,7 @@ export default function SettingsView({
                     disabled={settingsSaving || settingsTesting}
                     className="w-full sm:flex-1 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-4 text-xs font-black uppercase tracking-widest text-black transition hover:bg-emerald-400 disabled:opacity-50"
                   >
-                    {settingsSaving ? <Spinner className="h-4 w-4 border-black/20 border-t-black" /> : <><Save size={14} /> Commit Changes</>}
+                    {settingsSaving ? <Spinner className="h-4 w-4 border-black/20 border-t-black" /> : <><Save size={14} /> Save Changes</>}
                   </button>
                 </div>
               </div>

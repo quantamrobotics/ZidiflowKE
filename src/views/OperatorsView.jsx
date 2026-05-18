@@ -4,7 +4,6 @@ import OperatorEditModal from "../components/OperatorEditModal";
 
 export default function OperatorsView({
   activeView,
-  formatPhoneDisplay,
   newOperator,
   onCreateOperator,
   onDeleteOperator,
@@ -109,7 +108,7 @@ export default function OperatorsView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white">{op.name}</h3>
-                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">ID: {op.id}</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">Operator No. : {op.id}</p>
                 </div>
               </div>
               <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${op.status === 'active' ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400' : 'border-red-500/20 bg-red-500/10 text-red-400'}`}>
@@ -121,11 +120,11 @@ export default function OperatorsView({
             <div className="mt-6 grid grid-cols-2 gap-4 border-y border-white/5 py-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Contact</p>
-                <p className="mt-1 text-sm font-medium text-slate-300">{formatPhoneDisplay(op.phone)}</p>
+                <p className="mt-1 text-sm font-medium text-slate-300">+{op.phone}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Identity</p>
-                <p className="mt-1 text-sm font-medium text-slate-300">NIC: {op.nationalId}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">National ID No.</p>
+                <p className="mt-1 text-sm font-medium text-slate-300">{op.nationalId}</p>
               </div>
             </div>
 

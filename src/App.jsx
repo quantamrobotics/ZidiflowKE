@@ -2450,7 +2450,7 @@ export default function MpesaDemoLanding() {
                             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
                            >
                               {logoutLoading ? <Spinner className="h-4 w-4 border-red-500/30 border-t-red-400" /> : <LogOut size={16} />} 
-                              {logoutLoading ? "Terminating..." : "Sign Out of ZidiFlow"}
+                              {logoutLoading ? "Terminating..." : "Sign Out"}
                            </button>
                         </div>
                      </div>
