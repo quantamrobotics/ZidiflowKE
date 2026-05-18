@@ -598,6 +598,14 @@ app.post("/auth/operator-login", async (req, res) => {
         const latestOperatorSnap = await operatorRef.get();
         const latestOperator = latestOperatorSnap.data();
 
+        // Lock the session for the operator
+        const deviceSessionId = String(req.body.deviceSessionId || "").trim();
+        if (deviceSessionId) {
+            await operatorRef.update({
+                activeSession: deviceSessionId,
+            });
+        }
+
         // Use a descriptive UID to ensure it meets Firebase internal requirements and avoids collisions
         const operatorUid = `operator_${operatorId}`;
         const customToken = await admin.auth().createCustomToken(

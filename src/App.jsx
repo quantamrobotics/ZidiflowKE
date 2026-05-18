@@ -1064,7 +1064,7 @@ export default function MpesaDemoLanding() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ operatorId, pin }),
+        body: JSON.stringify({ operatorId, pin, deviceSessionId }),
       });
       const data = await response.json();
 
