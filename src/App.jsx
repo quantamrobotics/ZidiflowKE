@@ -1002,11 +1002,6 @@ export default function MpesaDemoLanding() {
         setShowPassword(false);
         showToast("Logged in successfully with Google.", "success");
       } catch (sessionError) {
-        // If this was a new account created by Google popup but unauthorized by our system,
-        // we delete it immediately to keep the authentication database clean.
-        if (userCredential.additionalUserInfo?.isNewUser) {
-          await userCredential.user.delete().catch(() => {});
-        }
         await authModule.signOut(auth);
         localStorage.removeItem("deviceSessionId");
         throw sessionError;
@@ -2499,10 +2494,13 @@ export default function MpesaDemoLanding() {
 
               <div className="flex items-center gap-4">
                 {isAdmin && (
-                  <div className={`hidden sm:flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest ${
+                  <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
                     hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"
                   }`}>
-                    <ShieldCheck size={12} /> {hasPaymentConfig ? "System Ready" : "Setup Required"}
+                    <ShieldCheck size={12} className={hasPaymentConfig ? "text-emerald-400" : "text-amber-400"} />
+                    <span className="hidden sm:inline">{hasPaymentConfig ? "System Ready" : "Setup Required"}</span>
+                    {!hasPaymentConfig && <span className="sm:hidden">Setup</span>}
+                    {hasPaymentConfig && <span className="sm:hidden">Ready</span>}
                   </div>
                 )}
                 <div className="h-8 w-px bg-white/5" />
