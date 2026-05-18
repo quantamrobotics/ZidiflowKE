@@ -272,6 +272,7 @@ function sanitizeOperatorForResponse(id, data = {}) {
         nationalId: data.nationalId || "",
         phone: data.phone || "",
         status: data.status || "active",
+        activeSession: data.activeSession || null,
         isFirstLogin: Boolean(data.isFirstLogin),
         createdAt: data.createdAt || null,
         updatedAt: data.updatedAt || null,

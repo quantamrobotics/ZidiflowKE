@@ -1,4 +1,4 @@
-import { Users, UserPlus, Pencil, Trash2, ShieldCheck, ShieldAlert, KeyRound, ArrowRight } from "lucide-react";
+import { Users, UserPlus, Pencil, Trash2, ShieldCheck, ShieldAlert, KeyRound, ArrowRight, Clock } from "lucide-react";
 import { useState } from "react";
 import OperatorEditModal from "../components/OperatorEditModal";
 
@@ -111,9 +111,21 @@ export default function OperatorsView({
                   <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">Operator No. : {op.id}</p>
                 </div>
               </div>
-              <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${op.status === 'active' ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400' : 'border-red-500/20 bg-red-500/10 text-red-400'}`}>
-                {op.status === 'active' ? <ShieldCheck size={10} /> : <ShieldAlert size={10} />}
-                {op.status}
+              <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${
+                op.status === 'suspended'
+                  ? 'border-red-500/20 bg-red-500/10 text-red-400'
+                  : op.activeSession
+                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                    : 'border-amber-500/20 bg-amber-500/10 text-amber-400'
+              }`}>
+                {op.status === 'suspended' ? (
+                  <ShieldAlert size={10} />
+                ) : op.activeSession ? (
+                  <ShieldCheck size={10} />
+                ) : (
+                  <Clock size={10} />
+                )}
+                {op.status === 'suspended' ? 'Suspended' : op.activeSession ? 'Active' : 'Inactive'}
               </div>
             </div>
 
