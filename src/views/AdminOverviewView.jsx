@@ -137,7 +137,7 @@ export default function AdminOverviewView({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2 rounded-full border border-emerald-500/10 bg-emerald-500/5 px-3 py-1.5">
                     <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{activeOperatorsCount} Online</span>
+                    <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{activeOperatorsCount} Active</span>
                 </div>
                 <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-3 py-1.5">
                     <div className="h-1.5 w-1.5 rounded-full bg-slate-500" />

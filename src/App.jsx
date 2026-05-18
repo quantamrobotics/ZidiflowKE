@@ -1134,14 +1134,21 @@ export default function MpesaDemoLanding() {
         }
 
         unsubscribe = authModule.onAuthStateChanged(auth, (currentUser) => {
-          setUser(currentUser || null);
+          const isOperatorUid = currentUser?.uid?.startsWith("operator_");
+          
+          if (currentUser && !currentUser.emailVerified && !isOperatorUid) {
+            setUser(null);
+          } else {
+            setUser(currentUser || null);
+          }
+
           setAuthReady(true);
           setHistoryLoading(false);
 
-          if (!currentUser) {
+          if (!currentUser || (currentUser && !currentUser.emailVerified && !isOperatorUid)) {
             sessionMismatchHandledRef.current = false;
             setUserProfile(null);
-            setAuthEntryMode("select");
+            // setAuthEntryMode("select"); // Keep the current entry mode during signup
             setMpesaSettings(emptyMpesaSettings);
             setMpesaSettingsMeta(emptyMpesaSettingsMeta);
             setSettingsMessage("");

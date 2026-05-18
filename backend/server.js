@@ -452,18 +452,68 @@ app.post("/auth/check-session", async (req, res) => {
             return res.status(400).json({ error: "Email or Operator ID is required." });
         }
 
-        let docRef;
-        let uid;
-
         if (operatorId) {
-            uid = `operator_${operatorId}`;
-            docRef = operatorsCollection.doc(operatorId);
+            const uid = `operator_${operatorId}`;
+            const docRef = operatorsCollection.doc(operatorId);
+            const snap = await docRef.get();
+
+            if (!snap.exists) {
+                return res.status(200).json({
+                    exists: false,
+                    blocked: false,
+                    uid: uid,
+                });
+            }
+
+            const data = snap.data();
+            const activeSession = data?.activeSession || null;
+
+            if (activeSession && activeSession !== deviceSessionId) {
+                return res.status(200).json({
+                    exists: true,
+                    blocked: true,
+                    uid: uid,
+                });
+            }
+
+            return res.status(200).json({
+                exists: true,
+                blocked: false,
+                uid: uid,
+            });
         } else {
             // For admins/email-based login
             try {
                 const userRecord = await admin.auth().getUserByEmail(email);
-                uid = userRecord.uid;
-                docRef = db.collection("users").doc(uid);
+                const uid = userRecord.uid;
+                const docRef = db.collection("users").doc(uid);
+                const snap = await docRef.get();
+
+                if (!snap.exists) {
+                    // User exists in Firebase Auth but hasn't logged in to create a Firestore doc yet
+                    return res.status(200).json({
+                        exists: true,
+                        blocked: false,
+                        uid: uid,
+                    });
+                }
+
+                const data = snap.data();
+                const activeSession = data?.activeSession || null;
+
+                if (activeSession && activeSession !== deviceSessionId) {
+                    return res.status(200).json({
+                        exists: true,
+                        blocked: true,
+                        uid: uid,
+                    });
+                }
+
+                return res.status(200).json({
+                    exists: true,
+                    blocked: false,
+                    uid: uid,
+                });
             } catch (authError) {
                 if (authError.code === "auth/user-not-found") {
                     return res.status(200).json({
@@ -474,33 +524,6 @@ app.post("/auth/check-session", async (req, res) => {
                 throw authError;
             }
         }
-
-        const snap = await docRef.get();
-
-        if (!snap.exists) {
-            return res.status(200).json({
-                exists: false,
-                blocked: false,
-                uid: uid,
-            });
-        }
-
-        const data = snap.data();
-        const activeSession = data?.activeSession || null;
-
-        if (activeSession && activeSession !== deviceSessionId) {
-            return res.status(200).json({
-                exists: true,
-                blocked: true,
-                uid: uid,
-            });
-        }
-
-        return res.status(200).json({
-            exists: true,
-            blocked: false,
-            uid: uid,
-        });
     } catch (error) {
         return res.status(500).json({
             error: "Failed to check session.",

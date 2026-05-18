@@ -125,7 +125,7 @@ export default function OperatorsView({
                 ) : (
                   <Clock size={10} />
                 )}
-                {op.status === 'suspended' ? 'Suspended' : op.activeSession ? 'Active' : 'Inactive'}
+                {op.status === 'suspended' ? 'Suspended' : op.activeSession ? 'Online' : 'Offline'}
               </div>
             </div>
 
