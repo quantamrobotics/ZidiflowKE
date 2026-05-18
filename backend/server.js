@@ -327,7 +327,10 @@ function requireAuth(options = {}) {
                 const operatorSnap = await operatorsCollection.doc(operatorId).get();
 
                 if (!operatorSnap.exists || operatorSnap.data().adminUid !== adminUid) {
-                    return res.status(403).json({ error: "Operator account not found." });
+                    return res.status(403).json({ 
+                        error: "Operator account not found.",
+                        operatorDeleted: true,
+                    });
                 }
 
                 const operator = operatorSnap.data();

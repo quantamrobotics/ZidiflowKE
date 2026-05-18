@@ -372,7 +372,9 @@ export default function MpesaDemoLanding() {
   const isOperator = userRole === "operator";
   const operatorProfile = userProfile?.operator || null;
   const operatorSuspended =
-    isOperator && operatorProfile?.status && operatorProfile.status !== "active";
+    isOperator && operatorProfile?.status === "suspended";
+  const operatorDeleted =
+    isOperator && operatorProfile?.status === "deleted";
   const effectiveUserUid = isOperator ? userProfile?.adminUid : user?.uid;
   const hasSavedSecrets =
     mpesaSettingsMeta.hasConsumerSecret && mpesaSettingsMeta.hasPasskey;
@@ -380,6 +382,7 @@ export default function MpesaDemoLanding() {
   const canRequestPayments =
     Boolean(user) &&
     !operatorSuspended &&
+    !operatorDeleted &&
     (isOperator || (isAdmin && hasPaymentConfig));
 
   const hasAnyMpesaInput = Object.values(mpesaSettings).some((value) =>
@@ -868,14 +871,17 @@ export default function MpesaDemoLanding() {
       });
       const data = await response.json();
 
-      if (response.status === 403 && data.operatorSuspended) {
-        const suspendedProfile = {
+      if (response.status === 403 && (data.operatorSuspended || data.operatorDeleted)) {
+        const fallbackProfile = {
           role: "operator",
           uid: currentUser.uid,
-          operator: { status: "suspended", id: data.operatorId || "" }
+          operator: { 
+            status: data.operatorDeleted ? "deleted" : "suspended", 
+            id: data.operatorId || "" 
+          }
         };
-        setUserProfile(suspendedProfile);
-        return suspendedProfile;
+        setUserProfile(fallbackProfile);
+        return fallbackProfile;
       }
 
       if (!response.ok) {
@@ -1966,24 +1972,28 @@ export default function MpesaDemoLanding() {
 
   const workspaceReady = authReady && user && userRole;
 
-  const paymentStatusLabel = operatorSuspended
-    ? "Suspended"
-    : isOperator
-      ? "Operator"
-      : hasPaymentConfig
-        ? "Ready"
-        : "Setup needed";
-  const paymentStatusClasses = operatorSuspended
+  const paymentStatusLabel = operatorDeleted
+    ? "Deleted"
+    : operatorSuspended
+      ? "Suspended"
+      : isOperator
+        ? "Operator"
+        : hasPaymentConfig
+          ? "Ready"
+          : "Setup needed";
+  const paymentStatusClasses = operatorDeleted || operatorSuspended
     ? "border-red-300/20 bg-red-400/10 text-red-100"
     : isOperator || hasPaymentConfig
       ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-100"
       : "border-amber-300/20 bg-amber-400/10 text-amber-100";
-  const paymentFeedbackText = operatorSuspended
-    ? "Your operator account is suspended. Only logout is available."
-    : !canRequestPayments
-      ? "Account needs setup to allow payment requests."
-      : message;
-  const paymentFeedbackType = operatorSuspended
+  const paymentFeedbackText = operatorDeleted
+    ? "Your operator account is deleted. Only exit is available."
+    : operatorSuspended
+      ? "Your operator account is suspended. Only logout is available."
+      : !canRequestPayments
+        ? "Account needs setup to allow payment requests."
+        : message;
+  const paymentFeedbackType = operatorDeleted || operatorSuspended
     ? "error"
     : !canRequestPayments
       ? "warning"
@@ -2012,9 +2022,11 @@ export default function MpesaDemoLanding() {
     if (!canRequestPayments) {
       setMessageType("error");
       setMessage(
-        operatorSuspended
-          ? "Your operator account is suspended. Only logout is available."
-          : "Account needs setup to allow payment requests.",
+        operatorDeleted
+          ? "Your operator account is deleted. Only exit is available."
+          : operatorSuspended
+            ? "Your operator account is suspended. Only logout is available."
+            : "Account needs setup to allow payment requests.",
       );
       return;
     }
@@ -2463,9 +2475,11 @@ export default function MpesaDemoLanding() {
             <main className="p-6 sm:p-10 max-w-6xl mx-auto pb-32 lg:pb-10">
               {workspaceReady && (
                 <>
-                  {operatorSuspended && (
+                  {(operatorSuspended || operatorDeleted) && (
                     <div className="animate-slide-up rounded-[2.5rem] border border-red-500/20 bg-red-500/5 p-10 text-center shadow-2xl mb-8">
-                       <h2 className="text-2xl font-black text-white uppercase">Account Suspended</h2>
+                       <h2 className="text-2xl font-black text-white uppercase">
+                         Account {operatorDeleted ? "Deleted" : "Suspended"}
+                       </h2>
                        <p className="mt-2 text-slate-400">Please contact your administrator.</p>
                     </div>
                   )}
@@ -2654,6 +2668,32 @@ export default function MpesaDemoLanding() {
                  </button>
                  <div className="flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
                     <ShieldCheck size={12} /> Verification ID: {operatorProfile?.id}
+                 </div>
+              </div>
+           </div>
+        </div>
+      )}
+
+      {user && workspaceReady && operatorDeleted && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-300">
+           <div className="glass-panel w-full max-w-lg rounded-[3rem] border border-red-500/20 bg-red-500/[0.03] p-12 text-center shadow-2xl animate-slide-up">
+              <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-red-500/10 text-red-500 ring-1 ring-red-500/20">
+                 <XCircle size={48} />
+              </div>
+              <h2 className="text-3xl font-black tracking-tight text-white uppercase">Account Deleted</h2>
+              <p className="mt-6 mx-auto max-w-md text-slate-400 leading-relaxed font-medium text-lg">
+                Your operator account has been removed from the system. Please contact your administrator for more information.
+              </p>
+              <div className="mt-12 flex flex-col gap-4">
+                 <button 
+                   type="button"
+                   onClick={handleLogout}
+                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+                 >
+                    <LogOut size={20} /> Secure Exit
+                 </button>
+                 <div className="flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                    <ShieldCheck size={12} /> Session Terminated
                  </div>
               </div>
            </div>
