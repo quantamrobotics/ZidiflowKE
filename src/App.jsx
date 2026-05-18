@@ -1002,6 +1002,11 @@ export default function MpesaDemoLanding() {
         setShowPassword(false);
         showToast("Logged in successfully with Google.", "success");
       } catch (sessionError) {
+        // If this was a new account created by Google popup but unauthorized by our system,
+        // we delete it immediately to keep the authentication database clean.
+        if (userCredential.additionalUserInfo?.isNewUser) {
+          await userCredential.user.delete().catch(() => {});
+        }
         await authModule.signOut(auth);
         localStorage.removeItem("deviceSessionId");
         throw sessionError;

@@ -490,7 +490,19 @@ app.post("/auth/check-session", async (req, res) => {
                 const snap = await docRef.get();
 
                 if (!snap.exists) {
-                    // User exists in Firebase Auth but hasn't logged in to create a Firestore doc yet
+                    // Only allow users who signed up with a password or already have a profile
+                    const hasPasswordProvider = userRecord.providerData.some(
+                        (info) => info.providerId === "password",
+                    );
+
+                    if (!hasPasswordProvider) {
+                        return res.status(200).json({
+                            exists: false,
+                            blocked: false,
+                        });
+                    }
+
+                    // User exists in Firebase Auth (with password) but hasn't logged in to create a Firestore doc yet
                     return res.status(200).json({
                         exists: true,
                         blocked: false,
