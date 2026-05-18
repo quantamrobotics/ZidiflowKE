@@ -458,16 +458,27 @@ app.post("/auth/check-session", async (req, res) => {
             uid = `operator_${operatorId}`;
             docRef = operatorsCollection.doc(operatorId);
         } else {
-            const userRecord = await admin.auth().getUserByEmail(email);
-            uid = userRecord.uid;
-            docRef = db.collection("users").doc(uid);
+            // For admins/email-based login
+            try {
+                const userRecord = await admin.auth().getUserByEmail(email);
+                uid = userRecord.uid;
+                docRef = db.collection("users").doc(uid);
+            } catch (authError) {
+                if (authError.code === "auth/user-not-found") {
+                    return res.status(200).json({
+                        exists: false,
+                        blocked: false,
+                    });
+                }
+                throw authError;
+            }
         }
 
         const snap = await docRef.get();
 
         if (!snap.exists) {
             return res.status(200).json({
-                exists: operatorId ? false : true,
+                exists: false,
                 blocked: false,
                 uid: uid,
             });
@@ -480,6 +491,7 @@ app.post("/auth/check-session", async (req, res) => {
             return res.status(200).json({
                 exists: true,
                 blocked: true,
+                uid: uid,
             });
         }
 
@@ -489,13 +501,6 @@ app.post("/auth/check-session", async (req, res) => {
             uid: uid,
         });
     } catch (error) {
-        if (error.code === "auth/user-not-found") {
-            return res.status(200).json({
-                exists: false,
-                blocked: false,
-            });
-        }
-
         return res.status(500).json({
             error: "Failed to check session.",
             details: error.message,

@@ -304,17 +304,28 @@ export default function MpesaDemoLanding() {
   const claimSessionLock = async (currentUser) => {
     const { db, firestoreModule } = await getFirebaseClient();
     const sessionId = getOrCreateDeviceSessionId();
-    const userRef = firestoreModule.doc(db, "users", currentUser.uid);
 
-    await firestoreModule.setDoc(
-      userRef,
-      {
-        email: currentUser.email || null,
-        role: "admin",
+    const isOperatorUid = currentUser.uid.startsWith("operator_");
+    const collectionName = isOperatorUid ? "operators" : "users";
+    const docId = isOperatorUid ? currentUser.uid.replace("operator_", "") : currentUser.uid;
+
+    const docRef = firestoreModule.doc(db, collectionName, docId);
+
+    if (isOperatorUid) {
+      await firestoreModule.updateDoc(docRef, {
         activeSession: sessionId,
-      },
-      { merge: true },
-    );
+      });
+    } else {
+      await firestoreModule.setDoc(
+        docRef,
+        {
+          email: currentUser.email || null,
+          role: "admin",
+          activeSession: sessionId,
+        },
+        { merge: true },
+      );
+    }
 
     sessionMismatchHandledRef.current = false;
   };
@@ -326,15 +337,19 @@ export default function MpesaDemoLanding() {
     const currentSessionId = localStorage.getItem("deviceSessionId");
     if (!currentSessionId) return;
 
-    const userRef = firestoreModule.doc(db, "users", currentUser.uid);
-    const userSnap = await firestoreModule.getDoc(userRef);
+    const isOperatorUid = currentUser.uid.startsWith("operator_");
+    const collectionName = isOperatorUid ? "operators" : "users";
+    const docId = isOperatorUid ? currentUser.uid.replace("operator_", "") : currentUser.uid;
 
-    if (!userSnap.exists()) return;
+    const docRef = firestoreModule.doc(db, collectionName, docId);
+    const snap = await firestoreModule.getDoc(docRef);
 
-    const data = userSnap.data();
+    if (!snap.exists()) return;
+
+    const data = snap.data();
 
     if (data.activeSession === currentSessionId) {
-      await firestoreModule.updateDoc(userRef, {
+      await firestoreModule.updateDoc(docRef, {
         activeSession: firestoreModule.deleteField(),
       });
     }
@@ -1014,6 +1029,36 @@ export default function MpesaDemoLanding() {
       setAuthLoading(true);
       setAuthMessage("");
 
+      const deviceSessionId = getOrCreateDeviceSessionId();
+
+      const sessionCheckResponse = await fetch(
+        `${backendBaseUrl}/auth/check-session`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            operatorId,
+            deviceSessionId,
+          }),
+        },
+      );
+
+      const sessionCheckData = await sessionCheckResponse.json();
+
+      if (!sessionCheckResponse.ok) {
+        throw new Error(sessionCheckData?.error || "Unable to verify session.");
+      }
+
+      if (sessionCheckData.blocked) {
+        showToast(
+          "User is already Logged in into another device, please log out and try again.",
+          "error",
+        );
+        return null;
+      }
+
       const response = await fetch(`${backendBaseUrl}/auth/operator-login`, {
         method: "POST",
         headers: {
@@ -1049,6 +1094,7 @@ export default function MpesaDemoLanding() {
         data.customToken,
       );
 
+      await claimSessionLock(userCredential.user);
       await loadUserProfile(userCredential.user);
       setAuthEntryMode("select");
       setActiveView("payments");
@@ -1125,7 +1171,7 @@ export default function MpesaDemoLanding() {
   }, [authReady, user]);
 
   useEffect(() => {
-    if (!user?.uid || userRole !== "admin") return undefined;
+    if (!user?.uid || !userRole) return undefined;
 
     let unsubscribe = () => {};
     let active = true;
@@ -1138,12 +1184,16 @@ export default function MpesaDemoLanding() {
         return;
       }
 
-      const userRef = firestoreModule.doc(db, "users", user.uid);
+      const isOperatorUid = user.uid.startsWith("operator_");
+      const collectionName = isOperatorUid ? "operators" : "users";
+      const docId = isOperatorUid ? user.uid.replace("operator_", "") : user.uid;
 
-      unsubscribe = firestoreModule.onSnapshot(userRef, (userSnap) => {
-        if (!userSnap.exists()) return;
+      const docRef = firestoreModule.doc(db, collectionName, docId);
 
-        const data = userSnap.data();
+      unsubscribe = firestoreModule.onSnapshot(docRef, (snap) => {
+        if (!snap.exists()) return;
+
+        const data = snap.data();
         const currentSessionId = localStorage.getItem("deviceSessionId");
 
         if (
@@ -1224,7 +1274,7 @@ export default function MpesaDemoLanding() {
     try {
       setLogoutLoading(true);
 
-      if (userRole === "admin") {
+      if (user) {
         await clearSessionLock(user);
       }
       localStorage.removeItem("deviceSessionId");
