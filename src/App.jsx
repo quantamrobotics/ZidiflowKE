@@ -2613,6 +2613,7 @@ export default function MpesaDemoLanding() {
                   <AdminOverviewView
                     activeView={activeView}
                     collectionMetrics={collectionMetrics}
+                    dailyMetrics={dailyMetrics}
                     formatAmount={formatAmount}
                     operators={operators}
                     summary={summary}

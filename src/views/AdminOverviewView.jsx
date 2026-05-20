@@ -1,10 +1,13 @@
+import { useState, useMemo } from "react";
 import { 
   TrendingUp, 
   CreditCard, 
   Users, 
   ArrowUpRight, 
   Calendar,
-  Activity
+  Activity,
+  BarChart3,
+  LineChart as LineChartIcon
 } from "lucide-react";
 
 const MetricSkeleton = () => (
@@ -18,16 +21,47 @@ const MetricSkeleton = () => (
 export default function AdminOverviewView({
   activeView,
   collectionMetrics,
+  dailyMetrics,
   formatAmount,
   operators,
   summary,
   loading,
 }) {
+  const [chartType, setChartType] = useState("line");
+
   const activeOperatorsCount = operators.filter(
     (op) => op.status === "active",
   ).length;
 
+  const trendData = useMemo(() => {
+    if (!dailyMetrics || dailyMetrics.length === 0) return [];
+    
+    // Get last 7 days including today
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateKey = d.toISOString().split("T")[0];
+      const label = d.toLocaleDateString("en-KE", { weekday: "short" });
+      
+      const dayData = dailyMetrics.find(m => m.date === dateKey);
+      days.push({
+        label,
+        total: dayData ? Number(dayData.total) : 0,
+        count: dayData ? Number(dayData.count) : 0,
+        date: dateKey
+      });
+    }
+    return days;
+  }, [dailyMetrics]);
+
   if (activeView !== "overview") return null;
+
+  const trendMax = Math.max(...trendData.map(d => d.total), 0);
+  // Smart Scaling: Use actual max with 10% headroom, or default to 100 if no data
+  const maxVal = trendMax > 0 ? trendMax * 1.1 : 100;
+  const chartHeight = 160;
+  const chartWidth = 800; // SVG relative coordinate system
 
   return (
     <div className="space-y-6 animate-slide-up">
@@ -35,6 +69,169 @@ export default function AdminOverviewView({
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard Overview</h1>
         <p className="text-sm text-slate-400">Real-time business performance and operational metrics.</p>
+      </div>
+
+      {/* Main Trend Chart Section */}
+      <div className="rounded-[2.5rem] border border-white/5 bg-[#0a0f0d] p-8 shadow-2xl relative overflow-hidden group">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+          <div>
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+               <Activity size={18} className="text-emerald-400" />
+               7-Day Collection Trend
+            </h3>
+            <p className="text-xs font-medium text-slate-500 mt-1">Daily revenue performance across all terminals</p>
+          </div>
+          
+          <div className="flex p-1.5 bg-white/5 rounded-2xl border border-white/10 shrink-0 w-full md:w-auto">
+            <button 
+              onClick={() => setChartType("line")}
+              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-black uppercase tracking-widest transition-all ${chartType === 'line' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              <LineChartIcon size={18} /> Line
+            </button>
+            <button 
+              onClick={() => setChartType("bar")}
+              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-black uppercase tracking-widest transition-all ${chartType === 'bar' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              <BarChart3 size={18} /> Bar
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="h-[280px] flex items-center justify-center">
+            <div className="flex gap-4 items-end h-48">
+              {[40, 70, 45, 90, 65, 80, 50].map((h, i) => (
+                <div key={i} className="w-12 bg-white/5 rounded-t-2xl animate-pulse" style={{ height: `${h}%` }} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="relative h-[300px] w-full mt-4">
+            <svg viewBox={`-40 0 ${chartWidth + 80} 300`} className="w-full h-full overflow-visible">
+              {/* Horizontal grid lines */}
+              {[0, 0.25, 0.5, 0.75, 1].map((p, i) => (
+                <line 
+                  key={i} 
+                  x1="0" y1={chartHeight * (1 - p)} 
+                  x2={chartWidth} y2={chartHeight * (1 - p)} 
+                  stroke="rgba(255,255,255,0.08)" 
+                  strokeWidth="2" 
+                />
+              ))}
+
+              {chartType === "line" ? (
+                <>
+                  {/* Area Gradient */}
+                  <defs>
+                    <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                      <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  
+                  {/* Area under line */}
+                  <path
+                    d={`M 0,${chartHeight} ` + trendData.map((d, i) => {
+                      const x = (i / (trendData.length - 1)) * chartWidth;
+                      const y = chartHeight - (d.total / maxVal) * chartHeight;
+                      return `L ${x},${y}`;
+                    }).join(" ") + ` L ${chartWidth},${chartHeight} Z`}
+                    fill="url(#chartGradient)"
+                    className="transition-all duration-700"
+                  />
+
+                  {/* Main Line */}
+                  <path
+                    d={trendData.map((d, i) => {
+                      const x = (i / (trendData.length - 1)) * chartWidth;
+                      const y = chartHeight - (d.total / maxVal) * chartHeight;
+                      return (i === 0 ? "M" : "L") + ` ${x},${y}`;
+                    }).join(" ")}
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="transition-all duration-700"
+                  />
+
+                  {/* Data Points */}
+                  {trendData.map((d, i) => {
+                    const x = (i / (trendData.length - 1)) * chartWidth;
+                    const y = chartHeight - (d.total / maxVal) * chartHeight;
+                    return (
+                      <g key={i} className="group/point">
+                        <circle cx={x} cy={y} r="8" fill="#0a0f0d" stroke="#10b981" strokeWidth="4" />
+                        <text 
+                          x={x} y={y - 25} 
+                          textAnchor="middle" 
+                          className="text-[22px] font-black fill-white shadow-xl pointer-events-none"
+                        >
+                          {d.total > 0 ? formatAmount(d.total) : ""}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </>
+              ) : (
+                /* Bar Chart */
+                trendData.map((d, i) => {
+                  const barWidth = 60;
+                  const x = (i / (trendData.length - 1)) * chartWidth - barWidth / 2;
+                  const h = Math.max((d.total / maxVal) * chartHeight, 4);
+                  const y = chartHeight - h;
+                  return (
+                    <g key={i} className="group/bar">
+                      <rect
+                        x={x} y={y}
+                        width={barWidth} height={h}
+                        rx="10"
+                        fill="#10b981"
+                        fillOpacity="0.3"
+                        className="transition-all duration-500 group-hover/bar:fill-opacity-60"
+                      />
+                      <rect
+                        x={x} y={y}
+                        width={barWidth} height="6"
+                        rx="3"
+                        fill="#10b981"
+                      />
+                      <text 
+                        x={x + barWidth/2} y={y - 20} 
+                        textAnchor="middle" 
+                        className="text-[20px] font-black fill-slate-200"
+                      >
+                        {d.total > 0 ? formatAmount(d.total) : ""}
+                      </text>
+                    </g>
+                  );
+                })
+              )}
+
+              {/* Labels with Rotation for Mobile */}
+              {trendData.map((d, i) => {
+                const x = (i / (trendData.length - 1)) * chartWidth;
+                const y = chartHeight + 45;
+                return (
+                  <g key={i} transform={`translate(${x}, ${y})`}>
+                    <text 
+                      x="0" y="0" 
+                      textAnchor="end" 
+                      transform="rotate(-40)"
+                      className="text-[20px] font-black uppercase tracking-widest fill-slate-500"
+                    >
+                      {d.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        )}
+        
+        {/* Decorative corner element */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 blur-[80px] -mr-16 -mt-16 pointer-events-none" />
       </div>
 
       {/* Main Bento Grid */}
@@ -78,7 +275,6 @@ export default function AdminOverviewView({
               </div>
             </div>
           )}
-          {/* Decorative background element */}
           <div className="absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/5 blur-3xl" />
         </div>
 
@@ -173,3 +369,4 @@ export default function AdminOverviewView({
     </div>
   );
 }
+
