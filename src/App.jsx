@@ -1496,10 +1496,53 @@ export default function MpesaDemoLanding() {
   useEffect(() => {
     if (!authReady || !user?.uid || userRole !== "admin") {
       setOperators([]);
-      return;
+      return undefined;
     }
 
-    loadOperators();
+    let unsubscribe = () => {};
+    let active = true;
+
+    setOperatorsLoading(true);
+
+    const watchOperators = async () => {
+      const { db, firestoreModule } = await getFirebaseClient();
+      
+      if (!active) return;
+
+      const operatorsQuery = firestoreModule.query(
+        firestoreModule.collection(db, "operators"),
+        firestoreModule.where("adminUid", "==", user.uid)
+      );
+      
+      unsubscribe = firestoreModule.onSnapshot(
+        operatorsQuery,
+        (snapshot) => {
+          const ops = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+          setOperators(ops);
+          setOperatorsLoading(false);
+        },
+        (error) => {
+          console.error("Operators sync error:", error);
+          setOperatorsLoading(false);
+          showToast("Unable to sync operator data in real-time.", "error");
+        }
+      );
+    };
+
+    watchOperators().catch((error) => {
+      if (active) {
+        setOperatorsLoading(false);
+        showToast("Error establishing real-time personnel link.", "error");
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userRole]);
 
