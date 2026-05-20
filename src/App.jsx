@@ -218,6 +218,7 @@ export default function MpesaDemoLanding() {
     type: "success",
   });
   const [authLoading, setAuthLoading] = useState(false);
+  const [verifyingIdentity, setVerifyingIdentity] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
 
   const [user, setUser] = useState(null);
@@ -680,6 +681,7 @@ export default function MpesaDemoLanding() {
 
     try {
       setAuthLoading(true);
+      setVerifyingIdentity(true);
 
       const deviceSessionId = getOrCreateDeviceSessionId();
 
@@ -745,6 +747,7 @@ export default function MpesaDemoLanding() {
       showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
+      setVerifyingIdentity(false);
     }
   };
 
@@ -973,6 +976,7 @@ export default function MpesaDemoLanding() {
   const handleGoogleLogin = async () => {
     try {
       setAuthLoading(true);
+      setVerifyingIdentity(true);
       setAuthMessage("");
 
       const { auth, authModule } = await getFirebaseClient();
@@ -1002,6 +1006,13 @@ export default function MpesaDemoLanding() {
         setShowPassword(false);
         showToast("Logged in successfully with Google.", "success");
       } catch (sessionError) {
+        // If the user was just created but denied access because they have no ZidiFlow account,
+        // we must delete the Auth user so they can properly "Sign Up" later.
+        if (sessionError.message.includes("No ZidiFlow account exists")) {
+          await userCredential.user.delete().catch(() => {
+             // If delete fails (e.g. rare race condition), we still want to sign out
+          });
+        }
         await authModule.signOut(auth);
         localStorage.removeItem("deviceSessionId");
         throw sessionError;
@@ -1017,6 +1028,7 @@ export default function MpesaDemoLanding() {
       showToast(messageText, "error");
     } finally {
       setAuthLoading(false);
+      setVerifyingIdentity(false);
     }
   };
 
@@ -2076,7 +2088,7 @@ export default function MpesaDemoLanding() {
     }
   }, [activeView, user, userRole, isOperator, isAdmin, authReady]);
 
-  const workspaceReady = authReady && user && userRole;
+  const workspaceReady = authReady && user && userRole && !verifyingIdentity;
 
   const paymentStatusLabel = operatorDeleted
     ? "Deleted"
