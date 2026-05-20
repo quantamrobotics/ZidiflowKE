@@ -598,9 +598,11 @@ app.post("/auth/clear-session", async (req, res) => {
 app.get("/auth/profile", requireProfileAuth, async (req, res) => {
     try {
         if (req.authContext.role === "operator") {
+            const adminSettingsSnap = await mpesaSettingsCollection.doc(req.authContext.adminUid).get();
             return res.status(200).json({
                 role: "operator",
                 adminUid: req.authContext.adminUid,
+                businessName: adminSettingsSnap.data()?.businessName || "",
                 operator: sanitizeOperatorForResponse(
                     req.authContext.operatorId,
                     req.operator,

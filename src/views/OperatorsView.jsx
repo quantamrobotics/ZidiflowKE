@@ -17,6 +17,16 @@ export default function OperatorsView({
   Spinner,
 }) {
   const [editingOperator, setEditingOperator] = useState(null);
+  const [activeAction, setActiveAction] = useState({ id: null, type: null });
+
+  const runAction = async (opId, type, actionFn) => {
+    setActiveAction({ id: opId, type });
+    try {
+      await actionFn();
+    } finally {
+      setActiveAction({ id: null, type: null });
+    }
+  };
 
   if (activeView !== "operators") return null;
 
@@ -31,7 +41,7 @@ export default function OperatorsView({
         <div className="flex items-center gap-2 rounded-2xl border border-white/5 bg-white/5 px-4 py-2">
            <Users size={16} className="text-slate-500" />
            <span className="text-sm font-bold text-white">
-             {operatorsLoading ? <Spinner className="h-3 w-3" /> : operators.length}
+             {operatorsLoading ? <Spinner className="h-3 w-3 border-white/20 border-t-white" /> : operators.length}
            </span>
            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Total Personnel</span>
         </div>
@@ -152,28 +162,32 @@ export default function OperatorsView({
                   </button>
                   <button
                     disabled={operatorSaving}
-                    onClick={() => onResetOperatorPin(op)}
+                    onClick={() => runAction(op.id, 'reset', () => onResetOperatorPin(op))}
                     className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-amber-400 disabled:opacity-50"
                     title="Reset Security PIN"
                   >
-                    <KeyRound size={14} />
+                    {activeAction.id === op.id && activeAction.type === 'reset' ? <Spinner className="h-3 w-3 border-amber-500/30 border-t-amber-400" /> : <KeyRound size={14} />}
                   </button>
                   <button
                     disabled={operatorSaving}
-                    onClick={() => onToggleOperatorStatus(op)}
+                    onClick={() => runAction(op.id, 'toggle', () => onToggleOperatorStatus(op))}
                     className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-blue-400 disabled:opacity-50"
                     title={op.status === 'active' ? 'Suspend Access' : 'Restore Access'}
                   >
-                    {op.status === 'active' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
+                    {activeAction.id === op.id && activeAction.type === 'toggle' ? (
+                      <Spinner className="h-3 w-3 border-blue-500/30 border-t-blue-400" />
+                    ) : (
+                      op.status === 'active' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />
+                    )}
                   </button>
                </div>
                <button
                 disabled={operatorSaving}
-                onClick={() => onDeleteOperator(op)}
+                onClick={() => runAction(op.id, 'delete', () => onDeleteOperator(op))}
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
                 title="Revoke All Access"
               >
-                <Trash2 size={14} />
+                {activeAction.id === op.id && activeAction.type === 'delete' ? <Spinner className="h-3 w-3 border-red-500/30 border-t-red-400" /> : <Trash2 size={14} />}
               </button>
             </div>
           </div>

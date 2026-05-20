@@ -789,7 +789,6 @@ export default function MpesaDemoLanding() {
         throw new Error(data?.error || "Unable to add operator.");
       }
 
-      setOperators((current) => [data.operator, ...current]);
       setNewOperator({ name: "", nationalId: "", phone: "" });
       showToast(`Operator added. ID: ${data.operator.id}`, "success");
     } catch (error) {
@@ -815,9 +814,6 @@ export default function MpesaDemoLanding() {
         throw new Error(data?.error || "Unable to update operator.");
       }
 
-      setOperators((current) =>
-        current.map((item) => (item.id === operator.id ? data.operator : item)),
-      );
       showToast(successMessage, "success");
     } catch (error) {
       showToast(error.message || "Unable to update operator.", "error");
@@ -836,17 +832,17 @@ export default function MpesaDemoLanding() {
     );
   };
 
-  const handleToggleOperatorStatus = (operator) => {
+  const handleToggleOperatorStatus = async (operator) => {
     const nextStatus = operator.status === "active" ? "suspended" : "active";
-    updateOperator(
+    await updateOperator(
       operator,
       { status: nextStatus },
       nextStatus === "active" ? "Operator unsuspended." : "Operator suspended.",
     );
   };
 
-  const handleResetOperatorPin = (operator) => {
-    updateOperator(
+  const handleResetOperatorPin = async (operator) => {
+    await updateOperator(
       operator,
       { resetPin: true },
       "Operator PIN reset. They will set a new PIN on next login.",
@@ -867,9 +863,6 @@ export default function MpesaDemoLanding() {
         throw new Error(data?.error || "Unable to delete operator.");
       }
 
-      setOperators((current) =>
-        current.filter((item) => item.id !== operator.id),
-      );
       showToast("Operator deleted.", "delete");
     } catch (error) {
       showToast(error.message || "Unable to delete operator.", "error");
@@ -1300,6 +1293,16 @@ export default function MpesaDemoLanding() {
       setLogoutLoading(true);
 
       if (user) {
+        // If the operator has been deleted from the system,
+        // permanently remove their Auth record upon secure exit.
+        if (operatorDeleted) {
+          try {
+            await user.delete();
+          } catch (deleteError) {
+            console.warn("Operator Auth record cleanup deferred:", deleteError.message);
+            // If delete fails (e.g. requires recent login), we still proceed with sign out
+          }
+        }
         await clearSessionLock(user);
       }
       localStorage.removeItem("deviceSessionId");
@@ -1807,9 +1810,10 @@ export default function MpesaDemoLanding() {
     if (downloadFormat === "pdf") {
       generatePDF(filteredTransactions);
     } else {
+      const displayBusinessName = userProfile?.businessName || mpesaSettings.businessName || "ZidiFlow";
       const rows = [
         ["REPORT HEADER"],
-        ["Business Name", mpesaSettings.businessName || "ZidiFlow"],
+        ["Business Name", displayBusinessName],
         [
           "Report Period",
           selectedFromDate || selectedToDate
@@ -1859,7 +1863,7 @@ export default function MpesaDemoLanding() {
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = `${(mpesaSettings.businessName || "ZidiFlow").replace(/\s+/g, "-")}-Records-${dateRangeStr}.csv`;
+      link.download = `${displayBusinessName.replace(/\s+/g, "-")}-Records-${dateRangeStr}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1903,7 +1907,8 @@ export default function MpesaDemoLanding() {
 
     doc.setFontSize(22);
     doc.setTextColor(...primaryColor);
-    doc.text(mpesaSettings.businessName || "ZidiFlow", 14, 22);
+    const displayBusinessName = userProfile?.businessName || mpesaSettings.businessName || "ZidiFlow";
+    doc.text(displayBusinessName, 14, 22);
 
     doc.setFontSize(10);
     doc.setTextColor(100);
@@ -2014,7 +2019,7 @@ export default function MpesaDemoLanding() {
               ? `until-${selectedToDate}`
               : "All-Time";
 
-      const fileName = `${(mpesaSettings.businessName || "ZidiFlow").replace(/\s+/g, "-")}-Records-${dateRangeStr}.pdf`;
+      const fileName = `${displayBusinessName.replace(/\s+/g, "-")}-Records-${dateRangeStr}.pdf`;
       doc.save(fileName);
     }
   };
@@ -2781,11 +2786,12 @@ export default function MpesaDemoLanding() {
               </p>
               <div className="mt-12 flex flex-col gap-4">
                  <button 
+                   disabled={logoutLoading}
                    type="button"
                    onClick={handleLogout}
-                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                  >
-                    <LogOut size={20} /> Secure Logout
+                    {logoutLoading ? <Spinner className="border-black/20 border-t-black" /> : <><LogOut size={20} /> Secure Logout</>}
                  </button>
                  <div className="flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
                     <ShieldCheck size={12} /> Verification ID: {operatorProfile?.id}
@@ -2807,11 +2813,12 @@ export default function MpesaDemoLanding() {
               </p>
               <div className="mt-12 flex flex-col gap-4">
                  <button 
+                   disabled={logoutLoading}
                    type="button"
                    onClick={handleLogout}
-                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+                   className="w-full flex items-center justify-center gap-3 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                  >
-                    <LogOut size={20} /> Secure Exit
+                    {logoutLoading ? <Spinner className="border-black/20 border-t-black" /> : <><LogOut size={20} /> Secure Exit</>}
                  </button>
                  <div className="flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
                     <ShieldCheck size={12} /> Session Terminated
