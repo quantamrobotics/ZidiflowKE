@@ -72,8 +72,13 @@ export default function CalculatorModal({ onClose, onDone }) {
           }
         }
       } else if (["+", "-", "x", "÷"].includes(value)) {
-        setExpression(display + value);
-        setDisplay("0");
+        if (display === "0" && expression !== "") {
+          // Change the last operator
+          setExpression(expression.slice(0, -1) + value);
+        } else {
+          setExpression(expression + display + value);
+          setDisplay("0");
+        }
       } else {
         if (display === "0" || display === "Error") {
           setDisplay(value);
@@ -129,8 +134,8 @@ export default function CalculatorModal({ onClose, onDone }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="glass-panel w-full max-w-[340px] rounded-[2.5rem] border border-white/10 p-6 shadow-2xl animate-slide-up">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="glass-panel w-full max-w-[340px] rounded-[2rem] border border-white/10 p-6 shadow-2xl animate-slide-up">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">

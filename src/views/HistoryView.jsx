@@ -9,7 +9,8 @@ import {
   ArrowRight,
   Clock,
   User,
-  CreditCard
+  CreditCard,
+  X
 } from "lucide-react";
 
 export default function HistoryView({
@@ -107,15 +108,23 @@ export default function HistoryView({
         <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${isAdmin ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
           <div className="space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 px-1">Receipt Number</span>
-            <div className="relative">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <div className="relative group">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors" />
               <input
                 type="text"
                 value={receiptSearch}
                 onChange={(e) => setReceiptSearch(e.target.value.toUpperCase())}
                 placeholder="Search code..."
-                className="w-full rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 pl-9 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40"
+                className="w-full rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 pl-9 pr-9 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40"
               />
+              {receiptSearch && (
+                <button
+                  onClick={() => setReceiptSearch("")}
+                  className="absolute inset-y-0 right-3 flex items-center text-slate-500 hover:text-white transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
           </div>
 

@@ -241,6 +241,11 @@ export default function MpesaDemoLanding() {
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeView, setActiveView] = useState("");
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeView]);
+
   const [mpesaSettings, setMpesaSettings] = useState(emptyMpesaSettings);
   const [mpesaSettingsMeta, setMpesaSettingsMeta] = useState(
     emptyMpesaSettingsMeta,
@@ -1740,7 +1745,7 @@ export default function MpesaDemoLanding() {
       filtered = filtered.filter((item) =>
         String(item.mpesaCode || "")
           .toLowerCase()
-          .includes(normalizedReceiptSearch),
+          .startsWith(normalizedReceiptSearch),
       );
     }
 
@@ -1820,6 +1825,8 @@ export default function MpesaDemoLanding() {
             ? `${selectedFromDate || "Start"} to ${selectedToDate || "Today"}`
             : "Complete History",
         ],
+        ...(isOperator && operatorProfile?.name ? [["Operator Name", operatorProfile.name]] : []),
+        ...(isOperator && operatorProfile?.id ? [["Operator ID", operatorProfile.id]] : []),
         ["Generated On", new Date().toLocaleString()],
         [],
         isAdmin
@@ -1920,26 +1927,37 @@ export default function MpesaDemoLanding() {
         : "Period: Complete History";
     doc.text(rangeText, 14, 33);
 
+    let currentY = 40;
+    if (isOperator && operatorProfile?.name) {
+      doc.text(`Operator: ${operatorProfile.name}`, 14, 38);
+      if (operatorProfile?.id) {
+        doc.text(`Operator ID: ${operatorProfile.id}`, 14, 43);
+        currentY = 50;
+      } else {
+        currentY = 45;
+      }
+    }
+
     doc.setDrawColor(230);
     doc.setFillColor(...secondaryColor);
-    doc.roundedRect(14, 40, 182, 20, 2, 2, "F");
+    doc.roundedRect(14, currentY, 182, 20, 2, 2, "F");
 
     doc.setFontSize(9);
     doc.setTextColor(80);
-    doc.text("TOTAL COLLECTED", 18, 48);
+    doc.text("TOTAL COLLECTED", 18, currentY + 8);
     doc.setFontSize(12);
     doc.setTextColor(0);
-    doc.text(`KES ${formatAmount(filteredSummary.totalCollected)}`, 18, 54);
+    doc.text(`KES ${formatAmount(filteredSummary.totalCollected)}`, 18, currentY + 14);
 
     doc.setFontSize(9);
     doc.setTextColor(80);
-    doc.text("RECORDS", 100, 48);
+    doc.text("RECORDS", 100, currentY + 8);
     doc.setFontSize(12);
     doc.setTextColor(0);
-    doc.text(`${data.length} Transactions`, 100, 54);
+    doc.text(`${data.length} Transactions`, 100, currentY + 14);
 
     autoTable(doc, {
-      startY: 70,
+      startY: currentY + 30,
       head: [
         isAdmin
           ? ["Date", "M-Pesa Code", "Operator", "Amount"]
@@ -1965,10 +1983,10 @@ export default function MpesaDemoLanding() {
       alternateRowStyles: {
         fillColor: [250, 250, 250],
       },
-      margin: { top: 70, bottom: 25 },
+      margin: { top: currentY + 30, bottom: 25 },
     });
 
-    const finalY = (doc).lastAutoTable.finalY || 70;
+    const finalY = (doc).lastAutoTable.finalY || (currentY + 30);
 
     let summaryY = finalY + 15;
     if (summaryY > 250) {

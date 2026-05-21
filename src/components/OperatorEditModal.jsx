@@ -24,8 +24,8 @@ export default function OperatorEditModal({ operator, onClose, onSave, saving })
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="glass-panel w-full max-w-md rounded-[2.5rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="glass-panel w-full max-w-sm rounded-[2rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up">
         <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.02] px-8 py-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
