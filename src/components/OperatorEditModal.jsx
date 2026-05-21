@@ -110,7 +110,7 @@ export default function OperatorEditModal({ operator, onClose, onSave, saving })
                 disabled={saving}
                 className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-4 text-xs font-black uppercase tracking-widest text-black transition hover:bg-emerald-400 disabled:opacity-50"
               >
-                {saving ? <Loader2 size={16} className="animate-spin" /> : <><Save size={16} /> Save Changes</>}
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <><Save size={16} /> Save</>}
               </button>
             </div>
           </form>
