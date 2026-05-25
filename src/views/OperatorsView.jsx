@@ -153,7 +153,7 @@ export default function OperatorsView({
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-white">{op.name}</h3>
-                    <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">Operator No. : {op.id}</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">Operator No: {op.id}</p>
                   </div>
                 </div>
                 <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${

@@ -34,7 +34,8 @@ export default function CalculatorModal({ onClose, onDone }) {
   const handleEvaluate = useCallback(() => {
     try {
       const result = evaluateExpression(expression + display);
-      setDisplay(result.toString());
+      const formattedResult = result.toFixed(2);
+      setDisplay(formattedResult);
       setLastResult(result);
       setExpression("");
       return result;

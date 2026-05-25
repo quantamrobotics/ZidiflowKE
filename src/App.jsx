@@ -82,7 +82,10 @@ function formatPhoneDisplay(phone) {
 
 function formatAmount(amount) {
   if (amount === null || amount === undefined || amount === "") return "—";
-  return new Intl.NumberFormat("en-KE").format(Number(amount));
+  return new Intl.NumberFormat("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(Number(amount));
 }
 
 function normalizeMpesaPhone(phone) {
@@ -1836,7 +1839,7 @@ export default function MpesaDemoLanding() {
           item.date || "",
           item.mpesaCode || "",
           ...(isAdmin ? [item.operatorName || "Admin"] : []),
-          `${item.amount}`,
+          Number(item.amount).toFixed(2),
         ]),
         [],
         ["SUMMARY METRICS"],

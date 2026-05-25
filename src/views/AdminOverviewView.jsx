@@ -58,57 +58,67 @@ export default function AdminOverviewView({
   if (activeView !== "overview") return null;
 
   const trendMax = Math.max(...trendData.map(d => d.total), 0);
-  // Smart Scaling: Use actual max with 10% headroom, or default to 100 if no data
-  const maxVal = trendMax > 0 ? trendMax * 1.1 : 100;
+  const trendMin = Math.min(...trendData.map(d => d.total));
+  
+  // Dynamic Scaling Logic:
+  // If the minimum value is more than 40% of the maximum, we lift the baseline
+  // to make small fluctuations more visible. Otherwise, we start from 0 for context.
+  const shouldLiftBaseline = trendMin > trendMax * 0.4 && (trendMax - trendMin) > 0;
+  const displayMin = shouldLiftBaseline ? Math.max(0, trendMin - (trendMax - trendMin) * 0.2) : 0;
+  const displayMax = trendMax + (trendMax - displayMin) * 0.15 || 100;
+  const effectiveRange = displayMax - displayMin;
+
   const chartHeight = 160;
   const chartWidth = 800; // SVG relative coordinate system
 
+  const getY = (val) => chartHeight - ((val - displayMin) / effectiveRange) * chartHeight;
+
   return (
-    <div className="space-y-6 animate-slide-up">
+    <div className="space-y-4 md:space-y-6 animate-slide-up">
       {/* Page Header */}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard Overview</h1>
-        <p className="text-sm text-slate-400">Real-time business performance and operational metrics.</p>
+      <div className="flex flex-col gap-1 md:gap-2 px-2 md:px-0">
+        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white">Dashboard Overview</h1>
+        <p className="text-xs md:text-sm text-slate-400">Real-time business performance and operational metrics.</p>
       </div>
 
       {/* Main Trend Chart Section */}
-      <div className="rounded-[2.5rem] border border-white/5 bg-[#0a0f0d] p-8 shadow-2xl relative overflow-hidden group">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+      <div className="rounded-[1.5rem] md:rounded-[2.5rem] border border-white/5 bg-[#0a0f0d] p-4 md:p-8 shadow-2xl relative overflow-hidden group">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 mb-6 md:mb-10">
           <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+            <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
                <Activity size={18} className="text-emerald-400" />
                7-Day Collection Trend
             </h3>
-            <p className="text-xs font-medium text-slate-500 mt-1">Daily revenue performance across all terminals</p>
+            <p className="text-[10px] md:text-xs font-medium text-slate-500 mt-1">Daily revenue performance across all terminals</p>
           </div>
           
-          <div className="flex p-1.5 bg-white/5 rounded-2xl border border-white/10 shrink-0 w-full md:w-auto">
+          <div className="flex p-1 bg-white/5 rounded-xl md:rounded-2xl border border-white/10 shrink-0 w-full md:w-auto">
             <button 
               onClick={() => setChartType("line")}
-              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-black uppercase tracking-widest transition-all ${chartType === 'line' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
+              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-3 md:px-6 py-2 md:py-3 rounded-lg md:rounded-xl text-[10px] md:text-sm font-black uppercase tracking-widest transition-all ${chartType === 'line' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
             >
-              <LineChartIcon size={18} /> Line
+              <LineChartIcon size={16} md:size={18} /> Line
             </button>
             <button 
               onClick={() => setChartType("bar")}
-              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-black uppercase tracking-widest transition-all ${chartType === 'bar' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
+              className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-3 md:px-6 py-2 md:py-3 rounded-lg md:rounded-xl text-[10px] md:text-sm font-black uppercase tracking-widest transition-all ${chartType === 'bar' ? 'bg-emerald-500 text-black shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
             >
-              <BarChart3 size={18} /> Bar
+              <BarChart3 size={16} md:size={18} /> Bar
             </button>
           </div>
         </div>
 
         {loading ? (
-          <div className="h-[280px] flex items-center justify-center">
-            <div className="flex gap-4 items-end h-48">
+          <div className="h-[200px] md:h-[280px] flex items-center justify-center">
+            <div className="flex gap-2 md:gap-4 items-end h-32 md:h-48">
               {[40, 70, 45, 90, 65, 80, 50].map((h, i) => (
-                <div key={i} className="w-12 bg-white/5 rounded-t-2xl animate-pulse" style={{ height: `${h}%` }} />
+                <div key={i} className="w-8 md:w-12 bg-white/5 rounded-t-lg md:rounded-t-2xl animate-pulse" style={{ height: `${h}%` }} />
               ))}
             </div>
           </div>
         ) : (
-          <div className="relative h-[300px] w-full mt-4">
-            <svg viewBox={`-40 0 ${chartWidth + 80} 300`} className="w-full h-full overflow-visible">
+          <div className="relative h-[220px] md:h-[300px] w-full mt-4">
+            <svg viewBox={`-40 -30 ${chartWidth + 80} 260`} className="w-full h-full overflow-visible">
               {/* Horizontal grid lines */}
               {[0, 0.25, 0.5, 0.75, 1].map((p, i) => (
                 <line 
@@ -116,7 +126,7 @@ export default function AdminOverviewView({
                   x1="0" y1={chartHeight * (1 - p)} 
                   x2={chartWidth} y2={chartHeight * (1 - p)} 
                   stroke="rgba(255,255,255,0.08)" 
-                  strokeWidth="2" 
+                  strokeWidth="1" 
                 />
               ))}
 
@@ -125,7 +135,7 @@ export default function AdminOverviewView({
                   {/* Area Gradient */}
                   <defs>
                     <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.2" />
                       <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
                     </linearGradient>
                   </defs>
@@ -134,7 +144,7 @@ export default function AdminOverviewView({
                   <path
                     d={`M 0,${chartHeight} ` + trendData.map((d, i) => {
                       const x = (i / (trendData.length - 1)) * chartWidth;
-                      const y = chartHeight - (d.total / maxVal) * chartHeight;
+                      const y = getY(d.total);
                       return `L ${x},${y}`;
                     }).join(" ") + ` L ${chartWidth},${chartHeight} Z`}
                     fill="url(#chartGradient)"
@@ -145,12 +155,12 @@ export default function AdminOverviewView({
                   <path
                     d={trendData.map((d, i) => {
                       const x = (i / (trendData.length - 1)) * chartWidth;
-                      const y = chartHeight - (d.total / maxVal) * chartHeight;
+                      const y = getY(d.total);
                       return (i === 0 ? "M" : "L") + ` ${x},${y}`;
                     }).join(" ")}
                     fill="none"
                     stroke="#10b981"
-                    strokeWidth="6"
+                    strokeWidth="4"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     className="transition-all duration-700"
@@ -159,14 +169,14 @@ export default function AdminOverviewView({
                   {/* Data Points */}
                   {trendData.map((d, i) => {
                     const x = (i / (trendData.length - 1)) * chartWidth;
-                    const y = chartHeight - (d.total / maxVal) * chartHeight;
+                    const y = getY(d.total);
                     return (
                       <g key={i} className="group/point">
-                        <circle cx={x} cy={y} r="8" fill="#0a0f0d" stroke="#10b981" strokeWidth="4" />
+                        <circle cx={x} cy={y} r="6" fill="#0a0f0d" stroke="#10b981" strokeWidth="3" />
                         <text 
-                          x={x} y={y - 25} 
+                          x={x} y={y - 15} 
                           textAnchor="middle" 
-                          className="text-[22px] font-black fill-white shadow-xl pointer-events-none"
+                          className="text-[12px] md:text-[14px] font-bold fill-white pointer-events-none"
                         >
                           {d.total > 0 ? formatAmount(d.total) : ""}
                         </text>
@@ -177,30 +187,30 @@ export default function AdminOverviewView({
               ) : (
                 /* Bar Chart */
                 trendData.map((d, i) => {
-                  const barWidth = 60;
+                  const barWidth = 40;
                   const x = (i / (trendData.length - 1)) * chartWidth - barWidth / 2;
-                  const h = Math.max((d.total / maxVal) * chartHeight, 4);
-                  const y = chartHeight - h;
+                  const y = getY(d.total);
+                  const h = Math.max(chartHeight - y, 4);
                   return (
                     <g key={i} className="group/bar">
                       <rect
                         x={x} y={y}
                         width={barWidth} height={h}
-                        rx="10"
+                        rx="6"
                         fill="#10b981"
                         fillOpacity="0.3"
                         className="transition-all duration-500 group-hover/bar:fill-opacity-60"
                       />
                       <rect
                         x={x} y={y}
-                        width={barWidth} height="6"
-                        rx="3"
+                        width={barWidth} height="4"
+                        rx="2"
                         fill="#10b981"
                       />
                       <text 
-                        x={x + barWidth/2} y={y - 20} 
+                        x={x + barWidth/2} y={y - 12} 
                         textAnchor="middle" 
-                        className="text-[20px] font-black fill-slate-200"
+                        className="text-[12px] md:text-[14px] font-bold fill-slate-200"
                       >
                         {d.total > 0 ? formatAmount(d.total) : ""}
                       </text>
@@ -212,14 +222,13 @@ export default function AdminOverviewView({
               {/* Labels with Rotation for Mobile */}
               {trendData.map((d, i) => {
                 const x = (i / (trendData.length - 1)) * chartWidth;
-                const y = chartHeight + 45;
+                const y = chartHeight + 25;
                 return (
                   <g key={i} transform={`translate(${x}, ${y})`}>
                     <text 
                       x="0" y="0" 
-                      textAnchor="end" 
-                      transform="rotate(-40)"
-                      className="text-[20px] font-black uppercase tracking-widest fill-slate-500"
+                      textAnchor="middle" 
+                      className="text-[12px] md:text-[14px] font-medium uppercase tracking-wider fill-slate-500"
                     >
                       {d.label}
                     </text>
@@ -238,7 +247,7 @@ export default function AdminOverviewView({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Primary Metric: Today's Collection */}
-        <div className="lg:col-span-2 relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-emerald-500/[0.02] p-6 shadow-[0_0_50px_-12px_rgba(16,185,129,0.1)]">
+        <div className="lg:col-span-2 relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-emerald-500/[0.02] p-4 md:p-6 shadow-[0_0_50px_-12px_rgba(16,185,129,0.1)]">
           {loading ? (
             <div className="relative z-10 py-4">
                <MetricSkeleton />
@@ -254,20 +263,20 @@ export default function AdminOverviewView({
                   Live <Activity size={10} className="animate-pulse" />
                 </span>
               </div>
-              <div className="mt-8">
-                <p className="text-xs font-bold uppercase tracking-widest text-emerald-500/70">Total Collected Today</p>
-                <h3 className="mt-2 text-4xl font-black tracking-tight text-white font-mono-tabular">
+              <div className="mt-6 md:mt-8">
+                <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-emerald-500/70">Total Collected Today</p>
+                <h3 className="mt-2 text-2xl md:text-4xl font-black tracking-tight text-white font-mono-tabular">
                   KES {formatAmount(collectionMetrics.today.total)}
                 </h3>
               </div>
-              <div className="mt-6 flex items-center gap-4 border-t border-emerald-500/10 pt-4">
+              <div className="mt-4 md:mt-6 flex items-center gap-4 border-t border-emerald-500/10 pt-4">
                 <div className="flex flex-col">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Transactions</span>
                   <span className="text-sm font-bold text-white">{collectionMetrics.today.count}</span>
                 </div>
                 <div className="h-8 w-px bg-emerald-500/10" />
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Avg. Size</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Avg.</span>
                   <span className="text-sm font-bold text-white">
                     KES {formatAmount(collectionMetrics.today.count > 0 ? collectionMetrics.today.total / collectionMetrics.today.count : 0)}
                   </span>
@@ -279,54 +288,54 @@ export default function AdminOverviewView({
         </div>
 
         {/* Weekly Metric */}
-        <div className="rounded-3xl border border-white/5 bg-white/[0.02] p-6 transition-colors hover:border-white/10">
+        <div className="rounded-3xl border border-white/5 bg-white/[0.02] p-4 md:p-6 transition-colors hover:border-white/10">
           {loading ? <MetricSkeleton /> : (
             <>
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-slate-400 ring-1 ring-white/10">
                 <Calendar size={20} />
               </div>
-              <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Weekly Performance</p>
-              <h4 className="mt-2 text-xl font-bold text-white font-mono-tabular">
+              <p className="mt-4 md:mt-6 text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">Weekly Performance</p>
+              <h4 className="mt-2 text-lg md:text-xl font-bold text-white font-mono-tabular">
                 KES {formatAmount(collectionMetrics.week.total)}
               </h4>
               <p className="mt-2 text-[10px] text-slate-500">
-                Across {collectionMetrics.week.count} payments this week
+                {collectionMetrics.week.count} payments this week
               </p>
             </>
           )}
         </div>
 
         {/* Monthly Metric */}
-        <div className="rounded-3xl border border-white/5 bg-white/[0.02] p-6 transition-colors hover:border-white/10">
+        <div className="rounded-3xl border border-white/5 bg-white/[0.02] p-4 md:p-6 transition-colors hover:border-white/10">
           {loading ? <MetricSkeleton /> : (
             <>
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-slate-400 ring-1 ring-white/10">
                 <Activity size={20} />
               </div>
-              <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Monthly Volume</p>
-              <h4 className="mt-2 text-xl font-bold text-white font-mono-tabular">
+              <p className="mt-4 md:mt-6 text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">Monthly Performance</p>
+              <h4 className="mt-2 text-lg md:text-xl font-bold text-white font-mono-tabular">
                 KES {formatAmount(collectionMetrics.month.total)}
               </h4>
               <p className="mt-2 text-[10px] text-slate-500">
-                Total for current billing cycle
+                Current billing cycle
               </p>
             </>
           )}
         </div>
 
         {/* Operator Stats */}
-        <div className="md:col-span-2 rounded-3xl border border-white/5 bg-white/[0.02] p-6 flex items-center justify-between">
+        <div className="md:col-span-2 rounded-3xl border border-white/5 bg-white/[0.02] p-4 md:p-6 flex items-center justify-between">
           {loading ? <MetricSkeleton /> : (
             <>
-              <div className="space-y-4">
+              <div className="space-y-3 md:space-y-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 ring-1 ring-blue-500/20">
                   <Users size={20} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Staff Distribution</p>
+                  <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">Staff Distribution</p>
                   <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-white">{activeOperatorsCount}</span>
-                    <span className="text-xs text-slate-500">Active Operators</span>
+                    <span className="text-2xl md:text-3xl font-bold text-white">{operators.length}</span>
+                    <span className="text-[10px] md:text-xs text-slate-500 uppercase font-bold tracking-widest">Operators</span>
                   </div>
                 </div>
               </div>
@@ -345,15 +354,15 @@ export default function AdminOverviewView({
         </div>
 
         {/* Transaction Pulse */}
-        <div className="md:col-span-2 rounded-3xl border border-white/5 bg-white/[0.02] p-6 flex flex-col justify-between overflow-hidden relative">
+        <div className="md:col-span-2 rounded-3xl border border-white/5 bg-white/[0.02] p-4 md:p-6 flex flex-col justify-between overflow-hidden relative">
           {loading ? <MetricSkeleton /> : (
             <>
               <div>
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/10 text-orange-400 ring-1 ring-orange-500/20">
                   <CreditCard size={20} />
                 </div>
-                <p className="mt-6 text-xs font-bold uppercase tracking-widest text-slate-500">Recent Load</p>
-                <h4 className="mt-2 text-2xl font-bold text-white">
+                <p className="mt-4 md:mt-6 text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">Recent Load</p>
+                <h4 className="mt-2 text-xl md:text-2xl font-bold text-white">
                   {summary.total} <span className="text-sm font-medium text-slate-500">Entries</span>
                 </h4>
               </div>
