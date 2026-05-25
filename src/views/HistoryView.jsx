@@ -3,8 +3,6 @@ import {
   Download, 
   Loader2, 
   Search, 
-  Trash2, 
-  Filter,
   ChevronDown,
   ArrowRight,
   Clock,
@@ -20,9 +18,7 @@ export default function HistoryView({
   filteredTransactions,
   formatAmount,
   formatPhoneDisplay,
-  handleDelete,
   handleDownloadRecords,
-  historyError,
   historyLoading,
   historyRef,
   isAdmin,
@@ -201,20 +197,19 @@ export default function HistoryView({
                 <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">M-Pesa Code</th>
                 <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-500 text-right">Amount</th>
                 <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-500 text-center">Status</th>
-                <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-500 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {historyLoading ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-20 text-center">
+                  <td colSpan="5" className="px-6 py-20 text-center">
                     <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
                     <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Records...</p>
                   </td>
                 </tr>
               ) : filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-20 text-center text-slate-500 italic text-sm">
+                  <td colSpan="5" className="px-6 py-20 text-center text-slate-500 italic text-sm">
                     No matching records found in the ledger.
                   </td>
                 </tr>
@@ -244,14 +239,6 @@ export default function HistoryView({
                           {item.status}
                         </span>
                       </div>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => handleDelete(item.id)}
-                        className="rounded-lg border border-white/5 p-2 text-slate-500 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400"
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </td>
                   </tr>
                 ))
@@ -298,17 +285,11 @@ export default function HistoryView({
                         <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Amount</p>
                         <p className="text-xs font-black text-emerald-400">KES {formatAmount(item.amount)}</p>
                      </div>
-                     <div className="col-span-2 pt-2 border-t border-white/5 flex items-center justify-between">
+                     <div className="col-span-2 pt-2 border-t border-white/5">
                         <div className="space-y-0.5">
                            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">M-Pesa Code</p>
                            <p className="text-xs font-mono font-bold text-white">{item.mpesaCode || "—"}</p>
                         </div>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/10 text-red-400 border border-red-500/20"
-                        >
-                          <Trash2 size={14} />
-                        </button>
                      </div>
                   </div>
                </div>

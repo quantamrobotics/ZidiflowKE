@@ -47,6 +47,8 @@ import SettingsView from "./views/SettingsView";
 const backendBaseUrl =
   import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/$/, "");
 const successSoundPath = "/success.mp3";
+const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
+const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
 const emptyMpesaSettings = {
   businessName: "",
   shortcode: "",
@@ -219,6 +221,8 @@ export default function MpesaDemoLanding() {
     visible: false,
     text: "",
     type: "success",
+    priority: "low",
+    id: 0,
   });
   const [authLoading, setAuthLoading] = useState(false);
   const [verifyingIdentity, setVerifyingIdentity] = useState(false);
@@ -241,6 +245,7 @@ export default function MpesaDemoLanding() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const [authMessageType, setAuthMessageType] = useState("error");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeView, setActiveView] = useState("");
@@ -290,11 +295,41 @@ export default function MpesaDemoLanding() {
   const getCurrentAuthUser = () =>
     firebaseClientRef.current?.auth?.currentUser ?? null;
 
-  const showToast = (text, type = "success") => {
+  const hideToast = () => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+
+    setToast({
+      visible: false,
+      text: "",
+      type: "success",
+      priority: "low",
+      id: 0,
+    });
+  };
+
+  const showToast = (text, type = "success", options = {}) => {
+    const requestedPriority =
+      typeof options === "string" ? options : options.priority;
+    const priority =
+      requestedPriority === "high" || requestedPriority === "low"
+        ? requestedPriority
+        : type === "error"
+          ? "high"
+          : "low";
+    const duration =
+      priority === "high"
+        ? HIGH_PRIORITY_TOAST_DURATION_MS
+        : LOW_PRIORITY_TOAST_DURATION_MS;
+
     setToast({
       visible: true,
       text,
       type,
+      priority,
+      id: Date.now(),
     });
 
     if (toastTimeoutRef.current) {
@@ -306,8 +341,11 @@ export default function MpesaDemoLanding() {
         visible: false,
         text: "",
         type: "success",
+        priority: "low",
+        id: 0,
       });
-    }, 2500);
+      toastTimeoutRef.current = null;
+    }, duration);
   };
 
   const claimSessionLock = async (currentUser) => {
@@ -633,17 +671,24 @@ export default function MpesaDemoLanding() {
     e.preventDefault();
 
     if (!email || !password) {
-      showToast("Please enter both email and password.", "error");
+      const messageText = "Please enter both email and password.";
+      setAuthMessage(messageText);
+      setAuthMessageType("error");
+      showToast(messageText, "error");
       return;
     }
 
     if (password !== confirmPassword) {
-      showToast("Passwords do not match.", "error");
+      const messageText = "Passwords do not match.";
+      setAuthMessage(messageText);
+      setAuthMessageType("error");
+      showToast(messageText, "error");
       return;
     }
 
     try {
       setAuthLoading(true);
+      setAuthMessage("");
 
       const { auth, authModule } = await getFirebaseClient();
       const userCredential = await authModule.createUserWithEmailAndPassword(
@@ -661,11 +706,15 @@ export default function MpesaDemoLanding() {
       setPassword("");
       setConfirmPassword("");
       setShowPassword(false);
-      setAuthMessage("");
+      const successMessage =
+        "Account created. Please check your email and verify before logging in.";
+      setAuthMessage(successMessage);
+      setAuthMessageType("success");
 
       showToast(
-        "Account created. Please check your email and verify before logging in.",
+        successMessage,
         "success",
+        { priority: "high" },
       );
     } catch (error) {
       const friendlyMessage = error?.code
@@ -673,6 +722,7 @@ export default function MpesaDemoLanding() {
         : error.message ||
           "Unable to Create account right now. Please try again.";
       setAuthMessage(friendlyMessage);
+      setAuthMessageType("error");
       showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
@@ -683,13 +733,17 @@ export default function MpesaDemoLanding() {
     e.preventDefault();
 
     if (!email || !password) {
-      showToast("Please enter both email and password.", "error");
+      const messageText = "Please enter both email and password.";
+      setAuthMessage(messageText);
+      setAuthMessageType("error");
+      showToast(messageText, "error");
       return;
     }
 
     try {
       setAuthLoading(true);
       setVerifyingIdentity(true);
+      setAuthMessage("");
 
       const deviceSessionId = getOrCreateDeviceSessionId();
 
@@ -714,18 +768,20 @@ export default function MpesaDemoLanding() {
       }
 
       if (!sessionCheckData.exists) {
-        showToast(
-          "No account exists with that email. Please sign up first.",
-          "error",
-        );
+        const messageText =
+          "No account exists with that email. Please sign up first.";
+        setAuthMessage(messageText);
+        setAuthMessageType("error");
+        showToast(messageText, "error");
         return;
       }
 
       if (sessionCheckData.blocked) {
-        showToast(
-          "User is already Logged in into another device, please log out and try again.",
-          "error",
-        );
+        const messageText =
+          "User is already Logged in into another device, please log out and try again.";
+        setAuthMessage(messageText);
+        setAuthMessageType("error");
+        showToast(messageText, "error");
         return;
       }
 
@@ -738,10 +794,11 @@ export default function MpesaDemoLanding() {
 
       if (!userCredential.user.emailVerified) {
         await authModule.signOut(auth);
-        showToast(
-          "Please verify your email address before logging in.",
-          "error",
-        );
+        const messageText =
+          "Please verify your email address before logging in.";
+        setAuthMessage(messageText);
+        setAuthMessageType("error");
+        showToast(messageText, "error");
         return;
       }
 
@@ -752,6 +809,8 @@ export default function MpesaDemoLanding() {
       showToast("Logged in successfully.", "success");
     } catch (error) {
       const friendlyMessage = getFriendlyFirebaseError(error, "login");
+      setAuthMessage(friendlyMessage);
+      setAuthMessageType("error");
       showToast(friendlyMessage, "error");
     } finally {
       setAuthLoading(false);
@@ -1026,6 +1085,7 @@ export default function MpesaDemoLanding() {
             ? "Please allow popups to sign in with Google."
             : error.message || getFriendlyFirebaseError(error, "login");
       setAuthMessage(messageText);
+      setAuthMessageType("error");
       showToast(messageText, "error");
     } finally {
       setAuthLoading(false);
@@ -1035,12 +1095,18 @@ export default function MpesaDemoLanding() {
 
   const handleOperatorLogin = async ({ operatorId, pin }) => {
     if (!/^\d{6}$/.test(operatorId)) {
-      showToast("Enter a valid 6-digit operator ID.", "error");
+      const messageText = "Enter a valid 6-digit operator ID.";
+      setAuthMessage(messageText);
+      setAuthMessageType("error");
+      showToast(messageText, "error");
       return null;
     }
 
     if (pin && !/^\d{4}$/.test(pin)) {
-      showToast("PIN must be exactly 4 digits.", "error");
+      const messageText = "PIN must be exactly 4 digits.";
+      setAuthMessage(messageText);
+      setAuthMessageType("error");
+      showToast(messageText, "error");
       return null;
     }
 
@@ -1071,10 +1137,11 @@ export default function MpesaDemoLanding() {
       }
 
       if (sessionCheckData.blocked) {
-        showToast(
-          "User is already Logged in into another device, please log out and try again.",
-          "error",
-        );
+        const messageText =
+          "User is already Logged in into another device, please log out and try again.";
+        setAuthMessage(messageText);
+        setAuthMessageType("error");
+        showToast(messageText, "error");
         return null;
       }
 
@@ -1093,7 +1160,13 @@ export default function MpesaDemoLanding() {
 
       if (data.requiresPinSetup || data.requiresPin) {
         if (data.requiresPinSetup) {
-          showToast("Create your 4-digit PIN to finish operator setup.", "success");
+          const messageText =
+            "Create your 4-digit PIN to finish operator setup.";
+          setAuthMessage(messageText);
+          setAuthMessageType("success");
+          showToast(messageText, "success", { priority: "high" });
+        } else {
+          setAuthMessage("");
         }
         return data;
       }
@@ -1122,6 +1195,7 @@ export default function MpesaDemoLanding() {
     } catch (error) {
       const messageText = error.message || "Unable to log in operator.";
       setAuthMessage(messageText);
+      setAuthMessageType("error");
       showToast(messageText, "error");
       return null;
     } finally {
@@ -1265,23 +1339,6 @@ export default function MpesaDemoLanding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, userRole]);
 
-  const handleDelete = async (id) => {
-    try {
-      const { db, firestoreModule } = await getFirebaseClient();
-      await firestoreModule.updateDoc(
-        firestoreModule.doc(db, "transactions", id),
-        {
-          deleted: true,
-          deletedAt: firestoreModule.serverTimestamp(),
-        },
-      );
-      showDeleteToast();
-    } catch (error) {
-      console.error("Delete error:", error);
-      showToast(error.message || "Unable to delete transaction.", "error");
-    }
-  };
-
   const unlockSuccessAudio = async () => {
     try {
       if (!successAudioRef.current) return;
@@ -1362,7 +1419,6 @@ export default function MpesaDemoLanding() {
         firestoreModule.where("uid", "==", effectiveUserUid),
         firestoreModule.orderBy("date", "desc"),
         firestoreModule.orderBy("time", "desc"),
-        firestoreModule.limit(50),
       );
 
       unsubscribe = firestoreModule.onSnapshot(
@@ -1566,7 +1622,6 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userRole]);
 
   useEffect(() => {
@@ -1620,7 +1675,7 @@ export default function MpesaDemoLanding() {
   const showSuccessToast = (payload) => {
     const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
 
-    showToast(toastText, "success");
+    showToast(toastText, "success", { priority: "high" });
 
     if (successAudioRef.current) {
       successAudioRef.current.currentTime = 0;
@@ -1628,10 +1683,6 @@ export default function MpesaDemoLanding() {
         console.error("Audio play failed:", error);
       });
     }
-  };
-
-  const showDeleteToast = () => {
-    showToast("⛔ Transaction Deleted ⛔", "delete");
   };
 
   const summary = useMemo(() => {
@@ -1959,8 +2010,11 @@ export default function MpesaDemoLanding() {
     doc.setTextColor(0);
     doc.text(`${data.length} Transactions`, 100, currentY + 14);
 
+    const tableStartY = currentY + 30;
+    const continuationTopMargin = 18;
+
     autoTable(doc, {
-      startY: currentY + 30,
+      startY: tableStartY,
       head: [
         isAdmin
           ? ["Date", "M-Pesa Code", "Operator", "Amount"]
@@ -1986,10 +2040,10 @@ export default function MpesaDemoLanding() {
       alternateRowStyles: {
         fillColor: [250, 250, 250],
       },
-      margin: { top: currentY + 30, bottom: 25 },
+      margin: { top: continuationTopMargin, bottom: 25 },
     });
 
-    const finalY = (doc).lastAutoTable.finalY || (currentY + 30);
+    const finalY = (doc).lastAutoTable.finalY || tableStartY;
 
     let summaryY = finalY + 15;
     if (summaryY > 250) {
@@ -2318,12 +2372,14 @@ export default function MpesaDemoLanding() {
     <div className="min-h-screen bg-[#050806] text-white selection:bg-emerald-500/30">
       {/* Toast Notification System */}
       <div
-        className={`pointer-events-none fixed left-1/2 top-6 z-[100] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+        className={`pointer-events-none fixed left-1/2 top-5 z-[100] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:top-6 ${
           toast.visible ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
         }`}
+        role="status"
+        aria-live="polite"
       >
-        <div className="glass-panel rounded-2xl border border-white/10 p-4 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.5)]">
-          <div className="flex items-center gap-4">
+        <div className="glass-panel pointer-events-auto overflow-hidden rounded-3xl border border-white/10 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/5">
+          <div className="flex items-start gap-4 px-4 py-4 sm:px-5">
             <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${
               toast.type === "error" || toast.type === "delete" 
                 ? "bg-red-500/10 text-red-400 ring-red-500/20" 
@@ -2331,8 +2387,38 @@ export default function MpesaDemoLanding() {
             }`}>
               {toast.type === "error" ? <XCircle size={20} /> : toast.type === "delete" ? <Trash2 size={20} /> : <CheckCircle2 size={20} />}
             </div>
-            <p className="text-sm font-medium text-slate-200">{toast.text}</p>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                {toast.type === "error" || toast.type === "delete" ? "Needs Attention" : "Notification"}
+              </p>
+              <p className="mt-1 text-sm font-semibold leading-6 text-slate-100">{toast.text}</p>
+            </div>
+            {toast.priority === "high" && (
+              <button
+                type="button"
+                onClick={hideToast}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white/5 hover:text-white"
+                aria-label="Dismiss notification"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
+          {toast.visible && toast.priority === "high" && (
+            <div className="h-1 bg-white/5">
+              <div
+                key={toast.id}
+                className={`h-full ${
+                  toast.type === "error" || toast.type === "delete"
+                    ? "bg-red-400"
+                    : "bg-emerald-400"
+                }`}
+                style={{
+                  animation: `toastProgress ${HIGH_PRIORITY_TOAST_DURATION_MS}ms linear forwards`,
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -2356,6 +2442,8 @@ export default function MpesaDemoLanding() {
             <div className="w-full max-w-md animate-slide-up">
                <OperatorLogin
                 authLoading={authLoading}
+                authMessage={authMessage}
+                authMessageType={authMessageType}
                 onBack={() => {
                   setAuthEntryMode("select");
                   setAuthMessage("");
@@ -2385,14 +2473,20 @@ export default function MpesaDemoLanding() {
               <div className="glass-panel rounded-3xl border border-white/5 p-1 flex">
                 <button
                   type="button"
-                  onClick={() => setAuthMode("login")}
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthMessage("");
+                  }}
                   className={`flex-1 rounded-2xl py-2.5 text-sm font-bold transition-all ${authMode === "login" ? "bg-white text-black shadow-lg" : "text-slate-500 hover:text-slate-300"}`}
                 >
                   Sign In
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAuthMode("signup")}
+                  onClick={() => {
+                    setAuthMode("signup");
+                    setAuthMessage("");
+                  }}
                   className={`flex-1 rounded-2xl py-2.5 text-sm font-bold transition-all ${authMode === "signup" ? "bg-white text-black shadow-lg" : "text-slate-500 hover:text-slate-300"}`}
                 >
                   Register
@@ -2448,6 +2542,31 @@ export default function MpesaDemoLanding() {
                     </div>
                   )}
                 </div>
+
+                {authMessage && (
+                  <div
+                    className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold ${
+                      authMessageType === "success"
+                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                        : "border-red-500/20 bg-red-500/10 text-red-300"
+                    }`}
+                  >
+                    <div
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                        authMessageType === "success"
+                          ? "bg-emerald-500/10 text-emerald-400"
+                          : "bg-red-500/10 text-red-400"
+                      }`}
+                    >
+                      {authMessageType === "success" ? (
+                        <CheckCircle2 size={15} />
+                      ) : (
+                        <XCircle size={15} />
+                      )}
+                    </div>
+                    <p className="leading-6">{authMessage}</p>
+                  </div>
+                )}
 
                 <button
                   type="submit"
@@ -2663,9 +2782,7 @@ export default function MpesaDemoLanding() {
                     filteredTransactions={filteredTransactions}
                     formatAmount={formatAmount}
                     formatPhoneDisplay={formatPhoneDisplay}
-                    handleDelete={handleDelete}
                     handleDownloadRecords={handleDownloadRecords}
-                    historyError={historyError}
                     historyLoading={historyLoading}
                     historyRef={historyRef}
                     isAdmin={isAdmin}

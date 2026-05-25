@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, LockKeyhole, ShieldAlert } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CheckCircle2, LockKeyhole, ShieldAlert, XCircle } from "lucide-react";
 
 export default function OperatorLogin({
   authLoading,
+  authMessage,
+  authMessageType = "error",
   onBack,
   onSubmit,
   ...componentProps
@@ -126,6 +128,31 @@ export default function OperatorLogin({
             {error && (
               <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-xs font-bold text-red-400">
                 <ShieldAlert size={14} /> {error}
+              </div>
+            )}
+
+            {authMessage && (
+              <div
+                className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold ${
+                  authMessageType === "success"
+                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                    : "border-red-500/20 bg-red-500/10 text-red-300"
+                }`}
+              >
+                <div
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                    authMessageType === "success"
+                      ? "bg-emerald-500/10 text-emerald-400"
+                      : "bg-red-500/10 text-red-400"
+                  }`}
+                >
+                  {authMessageType === "success" ? (
+                    <CheckCircle2 size={15} />
+                  ) : (
+                    <XCircle size={15} />
+                  )}
+                </div>
+                <p className="leading-6">{authMessage}</p>
               </div>
             )}
 
