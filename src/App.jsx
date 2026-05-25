@@ -49,6 +49,8 @@ const backendBaseUrl =
 const successSoundPath = "/success.mp3";
 const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
 const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
+const DEFAULT_HISTORY_LIMIT = 20;
+const HISTORY_QUERY_DEBOUNCE_MS = 400;
 const emptyMpesaSettings = {
   businessName: "",
   shortcode: "",
@@ -205,6 +207,66 @@ function getFriendlyFirebaseError(error, mode = "general") {
   return "Something went wrong. Please try again.";
 }
 
+const filterHistoryRows = (
+  rows,
+  {
+    isAdmin,
+    receiptSearch,
+    selectedFromDate,
+    selectedOperatorId,
+    selectedToDate,
+  },
+) => {
+  const hiddenStatuses = ["Cancelled", "No Response", "Declined", "Failed"];
+  const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
+
+  let filtered = rows.filter(
+    (item) => !hiddenStatuses.includes(item.status) && !item.deleted,
+  );
+
+  if (selectedFromDate) {
+    filtered = filtered.filter((item) => item.date >= selectedFromDate);
+  }
+
+  if (selectedToDate) {
+    filtered = filtered.filter((item) => item.date <= selectedToDate);
+  }
+
+  if (normalizedReceiptSearch) {
+    filtered = filtered.filter((item) =>
+      String(item.mpesaCode || "")
+        .toLowerCase()
+        .startsWith(normalizedReceiptSearch),
+    );
+  }
+
+  if (isAdmin && selectedOperatorId) {
+    filtered = filtered.filter(
+      (item) => (item.operatorId || "") === selectedOperatorId,
+    );
+  }
+
+  return filtered;
+};
+
+const getCollectedTotal = (rows) =>
+  rows
+    .filter((item) => item.status === "Complete")
+    .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
+const sortHistoryRowsByNewest = (rows) =>
+  [...rows].sort((a, b) => {
+    const dateCompare = String(b.date || "").localeCompare(
+      String(a.date || ""),
+    );
+
+    if (dateCompare !== 0) {
+      return dateCompare;
+    }
+
+    return String(b.time || "").localeCompare(String(a.time || ""));
+  });
+
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -238,6 +300,8 @@ export default function MpesaDemoLanding() {
   const [selectedOperatorId, setSelectedOperatorId] = useState("");
   const [showDownloadConfirmation, setShowDownloadConfirmation] =
     useState(false);
+  const [downloadRecords, setDownloadRecords] = useState([]);
+  const [downloadLoading, setDownloadLoading] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState("pdf");
   const [showDocPreview, setShowDocPreview] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -444,6 +508,13 @@ export default function MpesaDemoLanding() {
   const operatorDeleted =
     isOperator && operatorProfile?.status === "deleted";
   const effectiveUserUid = isOperator ? userProfile?.adminUid : user?.uid;
+  const normalizedHistoryReceiptSearch = receiptSearch.trim().toUpperCase();
+  const hasActiveHistoryQuery = Boolean(
+    selectedFromDate ||
+      selectedToDate ||
+      normalizedHistoryReceiptSearch ||
+      (isAdmin && selectedOperatorId),
+  );
   const hasSavedSecrets =
     mpesaSettingsMeta.hasConsumerSecret && mpesaSettingsMeta.hasPasskey;
   const hasPaymentConfig = mpesaSettingsMeta.configured;
@@ -1404,6 +1475,7 @@ export default function MpesaDemoLanding() {
 
     let unsubscribe = () => {};
     let active = true;
+    let debounceId = null;
 
     setHistoryLoading(true);
 
@@ -1414,26 +1486,112 @@ export default function MpesaDemoLanding() {
         return;
       }
 
-      const transactionsQuery = firestoreModule.query(
-        firestoreModule.collection(db, "transactions"),
+      const transactionsCollection = firestoreModule.collection(
+        db,
+        "transactions",
+      );
+      const baseConstraints = [
         firestoreModule.where("uid", "==", effectiveUserUid),
+      ];
+
+      if (isOperator && operatorProfile?.id) {
+        baseConstraints.push(
+          firestoreModule.where("operatorId", "==", operatorProfile.id),
+        );
+      }
+
+      const mapSnapshotRows = (snapshot) =>
+        snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+      if (hasActiveHistoryQuery) {
+        debounceId = window.setTimeout(async () => {
+          try {
+            const queryConstraints = [...baseConstraints];
+
+            if (normalizedHistoryReceiptSearch) {
+              queryConstraints.push(
+                firestoreModule.where(
+                  "mpesaCode",
+                  ">=",
+                  normalizedHistoryReceiptSearch,
+                ),
+                firestoreModule.where(
+                  "mpesaCode",
+                  "<=",
+                  `${normalizedHistoryReceiptSearch}\uf8ff`,
+                ),
+                firestoreModule.orderBy("mpesaCode"),
+              );
+            } else {
+              if (selectedFromDate) {
+                queryConstraints.push(
+                  firestoreModule.where("date", ">=", selectedFromDate),
+                );
+              }
+
+              if (selectedToDate) {
+                queryConstraints.push(
+                  firestoreModule.where("date", "<=", selectedToDate),
+                );
+              }
+
+              if (isAdmin && selectedOperatorId) {
+                queryConstraints.push(
+                  firestoreModule.where("operatorId", "==", selectedOperatorId),
+                );
+              }
+
+              queryConstraints.push(
+                firestoreModule.orderBy("date", "desc"),
+                firestoreModule.orderBy("time", "desc"),
+              );
+            }
+
+            const querySnapshot = await firestoreModule.getDocs(
+              firestoreModule.query(transactionsCollection, ...queryConstraints),
+            );
+
+            if (!active) {
+              return;
+            }
+
+            setTransactions(sortHistoryRowsByNewest(mapSnapshotRows(querySnapshot)));
+            setHistoryError("");
+          } catch (error) {
+            if (active) {
+              setHistoryError(
+                error.message || "Unable to query transaction history.",
+              );
+              showToast(
+                error.message || "Unable to query transaction history.",
+                "error",
+              );
+            }
+          } finally {
+            if (active) {
+              setHistoryLoading(false);
+            }
+          }
+        }, HISTORY_QUERY_DEBOUNCE_MS);
+
+        return;
+      }
+
+      const transactionsQuery = firestoreModule.query(
+        transactionsCollection,
+        ...baseConstraints,
         firestoreModule.orderBy("date", "desc"),
         firestoreModule.orderBy("time", "desc"),
+        firestoreModule.limit(DEFAULT_HISTORY_LIMIT),
       );
 
       unsubscribe = firestoreModule.onSnapshot(
         transactionsQuery,
         (snapshot) => {
-          const rows = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }));
-
-          setTransactions(
-            isOperator
-              ? rows.filter((row) => row.operatorId === operatorProfile?.id)
-              : rows,
-          );
+          setTransactions(mapSnapshotRows(snapshot));
           setHistoryError("");
           setHistoryLoading(false);
         },
@@ -1455,9 +1613,24 @@ export default function MpesaDemoLanding() {
 
     return () => {
       active = false;
+      if (debounceId) {
+        window.clearTimeout(debounceId);
+      }
       unsubscribe();
     };
-  }, [authReady, user, effectiveUserUid, isOperator, operatorProfile?.id]);
+  }, [
+    authReady,
+    user,
+    effectiveUserUid,
+    hasActiveHistoryQuery,
+    isAdmin,
+    isOperator,
+    normalizedHistoryReceiptSearch,
+    operatorProfile?.id,
+    selectedFromDate,
+    selectedOperatorId,
+    selectedToDate,
+  ]);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -1644,6 +1817,7 @@ export default function MpesaDemoLanding() {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setShowDownloadConfirmation(false);
+        setDownloadRecords([]);
       }
     };
 
@@ -1781,35 +1955,13 @@ export default function MpesaDemoLanding() {
   }, [dailyMetrics, transactions]);
 
   const filteredTransactions = useMemo(() => {
-    const hiddenStatuses = ["Cancelled", "No Response", "Declined", "Failed"];
-    let filtered = transactions.filter(
-      (item) => !hiddenStatuses.includes(item.status) && !item.deleted,
-    );
-    const normalizedReceiptSearch = receiptSearch.trim().toLowerCase();
-
-    if (selectedFromDate) {
-      filtered = filtered.filter((item) => item.date >= selectedFromDate);
-    }
-
-    if (selectedToDate) {
-      filtered = filtered.filter((item) => item.date <= selectedToDate);
-    }
-
-    if (normalizedReceiptSearch) {
-      filtered = filtered.filter((item) =>
-        String(item.mpesaCode || "")
-          .toLowerCase()
-          .startsWith(normalizedReceiptSearch),
-      );
-    }
-
-    if (isAdmin && selectedOperatorId) {
-      filtered = filtered.filter(
-        (item) => (item.operatorId || "") === selectedOperatorId,
-      );
-    }
-
-    return filtered;
+    return filterHistoryRows(transactions, {
+      isAdmin,
+      receiptSearch,
+      selectedFromDate,
+      selectedOperatorId,
+      selectedToDate,
+    });
   }, [
     transactions,
     selectedFromDate,
@@ -1820,16 +1972,12 @@ export default function MpesaDemoLanding() {
   ]);
 
   const filteredSummary = useMemo(() => {
-    const completedRows = filteredTransactions.filter(
-      (item) => item.status === "Complete",
-    );
-    const totalCollected = completedRows.reduce(
-      (sum, item) => sum + (Number(item.amount) || 0),
-      0,
-    );
-
-    return { totalCollected };
+    return { totalCollected: getCollectedTotal(filteredTransactions) };
   }, [filteredTransactions]);
+
+  const downloadSummary = useMemo(() => {
+    return { totalCollected: getCollectedTotal(downloadRecords) };
+  }, [downloadRecords]);
 
   const csvValue = (value) => {
     const stringValue = String(value ?? "");
@@ -1840,17 +1988,103 @@ export default function MpesaDemoLanding() {
     return `"${safeValue.replaceAll('"', '""')}"`;
   };
 
-  const handleDownloadRecords = () => {
-    if (filteredTransactions.length === 0) {
-      showToast("No records available to download.", "error");
-      return;
+  const fetchDownloadRecords = async () => {
+    const { db, firestoreModule } = await getFirebaseClient();
+    const transactionsCollection = firestoreModule.collection(
+      db,
+      "transactions",
+    );
+    const queryConstraints = [
+      firestoreModule.where("uid", "==", effectiveUserUid),
+    ];
+
+    if (isOperator && operatorProfile?.id) {
+      queryConstraints.push(
+        firestoreModule.where("operatorId", "==", operatorProfile.id),
+      );
     }
 
-    setShowDownloadConfirmation(true);
+    if (normalizedHistoryReceiptSearch) {
+      queryConstraints.push(
+        firestoreModule.where(
+          "mpesaCode",
+          ">=",
+          normalizedHistoryReceiptSearch,
+        ),
+        firestoreModule.where(
+          "mpesaCode",
+          "<=",
+          `${normalizedHistoryReceiptSearch}\uf8ff`,
+        ),
+        firestoreModule.orderBy("mpesaCode"),
+      );
+    } else {
+      if (selectedFromDate) {
+        queryConstraints.push(
+          firestoreModule.where("date", ">=", selectedFromDate),
+        );
+      }
+
+      if (selectedToDate) {
+        queryConstraints.push(
+          firestoreModule.where("date", "<=", selectedToDate),
+        );
+      }
+
+      if (isAdmin && selectedOperatorId) {
+        queryConstraints.push(
+          firestoreModule.where("operatorId", "==", selectedOperatorId),
+        );
+      }
+
+      queryConstraints.push(
+        firestoreModule.orderBy("date", "desc"),
+        firestoreModule.orderBy("time", "desc"),
+      );
+    }
+
+    const querySnapshot = await firestoreModule.getDocs(
+      firestoreModule.query(transactionsCollection, ...queryConstraints),
+    );
+    const rows = querySnapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+
+    return filterHistoryRows(sortHistoryRowsByNewest(rows), {
+      isAdmin,
+      receiptSearch,
+      selectedFromDate,
+      selectedOperatorId,
+      selectedToDate,
+    });
+  };
+
+  const handleDownloadRecords = async () => {
+    try {
+      setDownloadLoading(true);
+      const records = await fetchDownloadRecords();
+
+      if (records.length === 0) {
+        setDownloadRecords([]);
+        showToast("No records available to download.", "error");
+        return;
+      }
+
+      setDownloadRecords(records);
+      setShowDownloadConfirmation(true);
+    } catch (error) {
+      showToast(
+        error.message || "Unable to prepare records for download.",
+        "error",
+      );
+    } finally {
+      setDownloadLoading(false);
+    }
   };
 
   const confirmDownloadRecords = () => {
-    if (filteredTransactions.length === 0) {
+    if (downloadRecords.length === 0) {
       setShowDownloadConfirmation(false);
       showToast("No records available to download.", "error");
       return;
@@ -1867,7 +2101,7 @@ export default function MpesaDemoLanding() {
             : "All-Time";
 
     if (downloadFormat === "pdf") {
-      generatePDF(filteredTransactions);
+      generatePDF(downloadRecords);
     } else {
       const displayBusinessName = userProfile?.businessName || mpesaSettings.businessName || "ZidiFlow";
       const rows = [
@@ -1886,7 +2120,7 @@ export default function MpesaDemoLanding() {
         isAdmin
           ? ["Date", "M-Pesa Code", "Operator", "Amount"]
           : ["Date", "M-Pesa Code", "Amount"],
-        ...filteredTransactions.map((item) => [
+        ...downloadRecords.map((item) => [
           item.date || "",
           item.mpesaCode || "",
           ...(isAdmin ? [item.operatorName || "Admin"] : []),
@@ -1896,7 +2130,7 @@ export default function MpesaDemoLanding() {
         ["SUMMARY METRICS"],
         [
           "Total Collected",
-          `KES ${formatAmount(filteredSummary.totalCollected)}`,
+          `KES ${formatAmount(downloadSummary.totalCollected)}`,
         ],
         [
           "Collected Today",
@@ -1932,6 +2166,7 @@ export default function MpesaDemoLanding() {
     }
 
     setShowDownloadConfirmation(false);
+    setDownloadRecords([]);
     setShowDocPreview(false);
     showToast("Download started.", "success");
   };
@@ -1951,6 +2186,7 @@ export default function MpesaDemoLanding() {
 
     const primaryColor = [16, 185, 129];
     const secondaryColor = [241, 245, 249];
+    const reportTotalCollected = getCollectedTotal(data);
 
     const addTemplate = (d) => {
       const pageCount = d.internal.getNumberOfPages();
@@ -2001,7 +2237,7 @@ export default function MpesaDemoLanding() {
     doc.text("TOTAL COLLECTED", 18, currentY + 8);
     doc.setFontSize(12);
     doc.setTextColor(0);
-    doc.text(`KES ${formatAmount(filteredSummary.totalCollected)}`, 18, currentY + 14);
+    doc.text(`KES ${formatAmount(reportTotalCollected)}`, 18, currentY + 14);
 
     doc.setFontSize(9);
     doc.setTextColor(80);
@@ -2058,7 +2294,7 @@ export default function MpesaDemoLanding() {
     doc.setFontSize(9);
     doc.setTextColor(80);
     doc.text(
-      `Total Collected: KES ${formatAmount(filteredSummary.totalCollected)}`,
+      `Total Collected: KES ${formatAmount(reportTotalCollected)}`,
       14,
       summaryY + 8,
     );
@@ -2778,11 +3014,13 @@ export default function MpesaDemoLanding() {
                   <HistoryView
                     activeView={activeView}
                     collectionMetrics={collectionMetrics}
+                    downloadLoading={downloadLoading}
                     filteredSummary={filteredSummary}
                     filteredTransactions={filteredTransactions}
                     formatAmount={formatAmount}
                     formatPhoneDisplay={formatPhoneDisplay}
                     handleDownloadRecords={handleDownloadRecords}
+                    hasActiveHistoryQuery={hasActiveHistoryQuery}
                     historyLoading={historyLoading}
                     historyRef={historyRef}
                     isAdmin={isAdmin}
@@ -2874,7 +3112,9 @@ export default function MpesaDemoLanding() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
            <div className="glass-panel w-full max-w-sm rounded-[2rem] border border-white/10 p-8 shadow-2xl animate-slide-up">
               <h3 className="text-xl font-bold text-white">Export Records</h3>
-              <p className="mt-2 text-sm text-slate-400">Choose your preferred format for the financial export.</p>
+              <p className="mt-2 text-sm text-slate-400">
+                Choose your preferred format for {downloadRecords.length} prepared records.
+              </p>
               <div className="mt-8 grid grid-cols-2 gap-4">
                  <button 
                   type="button"
@@ -2897,13 +3137,17 @@ export default function MpesaDemoLanding() {
                 <button 
                   type="button"
                   onClick={confirmDownloadRecords}
-                  className="w-full rounded-2xl bg-white py-4 text-sm font-bold text-black transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  disabled={downloadRecords.length === 0}
+                  className="w-full rounded-2xl bg-white py-4 text-sm font-bold text-black transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                 >
                   Generate Report
                 </button>
                 <button 
                   type="button"
-                  onClick={() => setShowDownloadConfirmation(false)}
+                  onClick={() => {
+                    setShowDownloadConfirmation(false);
+                    setDownloadRecords([]);
+                  }}
                   className="w-full text-xs font-bold uppercase tracking-widest text-slate-500 py-2"
                 >
                   Go Back

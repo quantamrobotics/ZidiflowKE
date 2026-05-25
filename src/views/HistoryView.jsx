@@ -14,11 +14,13 @@ import {
 export default function HistoryView({
   activeView,
   collectionMetrics,
+  downloadLoading,
   filteredSummary,
   filteredTransactions,
   formatAmount,
   formatPhoneDisplay,
   handleDownloadRecords,
+  hasActiveHistoryQuery,
   historyLoading,
   historyRef,
   isAdmin,
@@ -50,10 +52,15 @@ export default function HistoryView({
           </div>
           <button
             onClick={handleDownloadRecords}
-            disabled={filteredTransactions.length === 0}
+            disabled={historyLoading || downloadLoading}
             className="hidden sm:flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-50"
           >
-            <Download size={16} /> Download
+            {downloadLoading ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Download size={16} />
+            )}
+            Download
           </button>
         </div>
       </div>
@@ -176,9 +183,16 @@ export default function HistoryView({
             </button>
             <button
               onClick={handleDownloadRecords}
+              disabled={
+                historyLoading || downloadLoading
+              }
               className="sm:hidden flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-900"
             >
-              <Download size={18} />
+              {downloadLoading ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <Download size={18} />
+              )}
             </button>
           </div>
         </div>
@@ -204,7 +218,9 @@ export default function HistoryView({
                 <tr>
                   <td colSpan="5" className="px-6 py-20 text-center">
                     <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
-                    <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Records...</p>
+                    <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">
+                      {hasActiveHistoryQuery ? "Searching Records..." : "Syncing Records..."}
+                    </p>
                   </td>
                 </tr>
               ) : filteredTransactions.length === 0 ? (
@@ -252,7 +268,9 @@ export default function HistoryView({
            {historyLoading ? (
              <div className="px-6 py-20 text-center">
                 <Loader2 className="mx-auto animate-spin text-emerald-500" size={24} />
-                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">Syncing Records...</p>
+                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">
+                  {hasActiveHistoryQuery ? "Searching Records..." : "Syncing Records..."}
+                </p>
              </div>
            ) : filteredTransactions.length === 0 ? (
              <div className="px-6 py-20 text-center text-slate-500 italic text-sm">
