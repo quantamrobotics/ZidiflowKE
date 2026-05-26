@@ -1179,14 +1179,14 @@ app.post("/callback", async (req, res) => {
                 );
 
                 if (shouldUpdateMetrics) {
-                    const metricRef = db
+                    const adminMetricRef = db
                         .collection("paymentMetrics")
                         .doc(existingTransaction.uid)
                         .collection("daily")
                         .doc(date);
 
                     firestoreTransaction.set(
-                        metricRef,
+                        adminMetricRef,
                         {
                             uid: existingTransaction.uid,
                             date,
@@ -1196,6 +1196,27 @@ app.post("/callback", async (req, res) => {
                         },
                         { merge: true },
                     );
+
+                    if (existingTransaction.operatorId) {
+                        const operatorMetricRef = db
+                            .collection("paymentMetrics")
+                            .doc(`operator_${existingTransaction.operatorId}`)
+                            .collection("daily")
+                            .doc(date);
+
+                        firestoreTransaction.set(
+                            operatorMetricRef,
+                            {
+                                operatorId: existingTransaction.operatorId,
+                                adminUid: existingTransaction.uid,
+                                date,
+                                total: admin.firestore.FieldValue.increment(amountValue),
+                                count: admin.firestore.FieldValue.increment(1),
+                                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                            },
+                            { merge: true },
+                        );
+                    }
                 }
             });
         } else {
