@@ -76,21 +76,30 @@ export default function HistoryView({
             key={label}
             onClick={() => {
               const now = new Date();
-              const todayStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+              const kenyaTime = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Nairobi" }));
+              
+              const toKey = (d) => {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+              };
+
+              const todayKey = toKey(kenyaTime);
+
               if (type === 'today') {
-                setSelectedFromDate(todayStr);
-                setSelectedToDate(todayStr);
+                setSelectedFromDate(todayKey);
+                setSelectedToDate(todayKey);
               } else if (type === 'week') {
-                const weekStart = new Date(now);
-                const daysSinceMonday = (now.getDay() + 6) % 7;
-                weekStart.setDate(now.getDate() - daysSinceMonday);
-                const weekStartStr = new Date(weekStart.getTime() - weekStart.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-                setSelectedFromDate(weekStartStr);
-                setSelectedToDate(todayStr);
+                const weekStart = new Date(kenyaTime);
+                const daysSinceMonday = (kenyaTime.getDay() + 6) % 7;
+                weekStart.setDate(kenyaTime.getDate() - daysSinceMonday);
+                setSelectedFromDate(toKey(weekStart));
+                setSelectedToDate("");
               } else if (type === 'month') {
-                const monthStartStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+                const monthStartStr = `${kenyaTime.getFullYear()}-${String(kenyaTime.getMonth() + 1).padStart(2, '0')}-01`;
                 setSelectedFromDate(monthStartStr);
-                setSelectedToDate(todayStr);
+                setSelectedToDate("");
               }
             }}
             className="flex items-center justify-between rounded-2xl border border-white/5 bg-white/[0.02] p-4 text-left transition hover:border-emerald-500/20 hover:bg-emerald-500/[0.02]"

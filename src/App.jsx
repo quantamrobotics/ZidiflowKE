@@ -49,7 +49,7 @@ const backendBaseUrl =
 const successSoundPath = "/success.mp3";
 const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
 const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
-const DEFAULT_HISTORY_LIMIT = 100;
+const DEFAULT_HISTORY_LIMIT = 1000;
 const HISTORY_QUERY_DEBOUNCE_MS = 400;
 const emptyMpesaSettings = {
   businessName: "",
@@ -274,6 +274,7 @@ export default function MpesaDemoLanding() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("idle");
   const [transactions, setTransactions] = useState([]);
+  const [metricsTransactions, setMetricsTransactions] = useState([]);
   const [dailyMetrics, setDailyMetrics] = useState([]);
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -1506,6 +1507,22 @@ export default function MpesaDemoLanding() {
           ...doc.data(),
         }));
 
+      // Stable sync for metrics fallback (always loads 500 most recent)
+      const metricsQuery = firestoreModule.query(
+        transactionsCollection,
+        ...baseConstraints,
+        firestoreModule.orderBy("date", "desc"),
+        firestoreModule.orderBy("time", "desc"),
+        firestoreModule.limit(500),
+      );
+
+      const unsubscribeMetrics = firestoreModule.onSnapshot(
+        metricsQuery,
+        (snapshot) => {
+          setMetricsTransactions(mapSnapshotRows(snapshot));
+        }
+      );
+
       if (hasActiveHistoryQuery) {
         debounceId = window.setTimeout(async () => {
           try {
@@ -1577,7 +1594,9 @@ export default function MpesaDemoLanding() {
           }
         }, HISTORY_QUERY_DEBOUNCE_MS);
 
-        return;
+        return () => {
+          unsubscribeMetrics();
+        };
       }
 
       const transactionsQuery = firestoreModule.query(
@@ -1602,6 +1621,11 @@ export default function MpesaDemoLanding() {
           );
         },
       );
+
+      return () => {
+        unsubscribeMetrics();
+        unsubscribe();
+      };
     };
 
     watchTransactions().catch((error) => {
@@ -1964,7 +1988,7 @@ export default function MpesaDemoLanding() {
       }
     });
 
-    transactions.forEach((item) => {
+    metricsTransactions.forEach((item) => {
       if (item.status !== "Complete") return;
 
       const metricDate = String(item.date || "").trim();
@@ -1995,7 +2019,7 @@ export default function MpesaDemoLanding() {
     });
 
     return metrics;
-  }, [dailyMetrics, transactions]);
+  }, [dailyMetrics, metricsTransactions]);
 
   const filteredTransactions = useMemo(() => {
     return filterHistoryRows(transactions, {
