@@ -2608,8 +2608,8 @@ export default function MpesaDemoLanding() {
     <div className="min-h-screen bg-[#050806] text-white selection:bg-emerald-500/30">
       {/* Toast Notification System */}
       <div
-        className={`pointer-events-none fixed left-1/2 top-5 z-[100] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:top-6 ${
-          toast.visible ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
+        className={`pointer-events-none fixed left-1/2 top-5 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:top-6 ${
+          toast.visible ? "z-[100] translate-y-0 opacity-100" : "z-[-1] -translate-y-4 opacity-0"
         }`}
         role="status"
         aria-live="polite"
@@ -2942,7 +2942,7 @@ export default function MpesaDemoLanding() {
                 <div className="h-8 w-px bg-white/5" />
                 
                 {/* Account Menu Button */}
-                <div className="relative" ref={userMenuRef}>
+                <div className="relative z-40" ref={userMenuRef}>
                    <button 
                     onClick={() => setShowUserMenu(!showUserMenu)}
                     className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10 text-emerald-400 transition hover:bg-white/10"
