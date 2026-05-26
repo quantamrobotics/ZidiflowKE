@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { 
   TrendingUp, 
   CreditCard, 
@@ -28,6 +28,17 @@ export default function AdminOverviewView({
   loading,
 }) {
   const [chartType, setChartType] = useState("line");
+  const [chartWidth, setChartWidth] = useState(
+    Math.min(Math.max(window.innerWidth * 0.8, 500), 900)
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setChartWidth(Math.min(Math.max(window.innerWidth * 0.8, 500), 900));
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const activeOperatorsCount = operators.filter(
     (op) => op.status === "active",
@@ -69,7 +80,6 @@ export default function AdminOverviewView({
   const effectiveRange = displayMax - displayMin;
 
   const chartHeight = 160;
-  const chartWidth = 800; // SVG relative coordinate system
 
   const getY = (val) => chartHeight - ((val - displayMin) / effectiveRange) * chartHeight;
 
