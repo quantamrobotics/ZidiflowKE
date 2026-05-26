@@ -1635,7 +1635,7 @@ export default function MpesaDemoLanding() {
   useEffect(() => {
     if (!authReady) return undefined;
 
-    if (!user?.uid || userRole !== "admin") {
+    if (!user?.uid || !effectiveUserUid) {
       setDailyMetrics([]);
       return undefined;
     }
@@ -1663,15 +1663,45 @@ export default function MpesaDemoLanding() {
       const periodStart =
         weekStart < monthStart ? weekStart : monthStart;
 
+      // Operators fetch their own metrics if they exist, otherwise they fall back to business metrics
+      // Actually, let's just fetch the business metrics for now to ensure they see the full total
+      // unless we want to separate them. Given the user's issue, business metrics is a good start.
+      const metricsUid = isOperator ? `operator_${operatorProfile.id}` : effectiveUserUid;
+
       const dailyMetricsQuery = firestoreModule.query(
-        firestoreModule.collection(db, "paymentMetrics", user.uid, "daily"),
+        firestoreModule.collection(db, "paymentMetrics", metricsUid, "daily"),
         firestoreModule.where("date", ">=", formatDateInputValue(periodStart)),
         firestoreModule.orderBy("date", "desc"),
       );
 
+      // If operator metrics are empty, we can optionally fall back to admin metrics
+      // but let's keep it simple for now.
+
       unsubscribe = firestoreModule.onSnapshot(
         dailyMetricsQuery,
         (snapshot) => {
+          if (snapshot.empty && isOperator) {
+            // Fallback to admin metrics for operators if their own are empty (for backward compatibility)
+            const adminMetricsQuery = firestoreModule.query(
+              firestoreModule.collection(db, "paymentMetrics", effectiveUserUid, "daily"),
+              firestoreModule.where("date", ">=", formatDateInputValue(periodStart)),
+              firestoreModule.orderBy("date", "desc"),
+            );
+            
+            firestoreModule.getDocs(adminMetricsQuery).then(adminSnap => {
+               if (active) {
+                 setDailyMetrics(
+                   adminSnap.docs.map((doc) => ({
+                     id: doc.id,
+                     ...doc.data(),
+                   })),
+                 );
+                 setMetricsLoading(false);
+               }
+            });
+            return;
+          }
+
           setDailyMetrics(
             snapshot.docs.map((doc) => ({
               id: doc.id,
@@ -1698,7 +1728,7 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user, userRole]);
+  }, [authReady, user, userRole, effectiveUserUid, isOperator, operatorProfile?.id]);
 
   useEffect(() => {
     if (!authReady || !user?.uid || userRole !== "admin") return;
