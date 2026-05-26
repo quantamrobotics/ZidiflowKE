@@ -323,7 +323,7 @@ export default function MpesaDemoLanding() {
   const [mpesaSettingsMeta, setMpesaSettingsMeta] = useState(
     emptyMpesaSettingsMeta,
   );
-  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(true);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsTesting, setSettingsTesting] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
@@ -3006,14 +3006,29 @@ export default function MpesaDemoLanding() {
 
               <div className="flex items-center gap-4">
                 {isAdmin && (
-                  <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
-                    hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"
-                  }`}>
-                    <ShieldCheck size={12} className={hasPaymentConfig ? "text-emerald-400" : "text-amber-400"} />
-                    <span className="hidden sm:inline">{hasPaymentConfig ? "System Ready" : "Setup Required"}</span>
-                    {!hasPaymentConfig && <span className="sm:hidden">Setup</span>}
-                    {hasPaymentConfig && <span className="sm:hidden">Ready</span>}
-                  </div>
+                  <button 
+                    onClick={() => setActiveView("settings")}
+                    disabled={settingsLoading}
+                    className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest transition-all ${
+                      settingsLoading 
+                        ? "border-white/10 bg-white/5 text-slate-500 animate-pulse cursor-default" 
+                        : `hover:scale-105 active:scale-95 ${hasPaymentConfig ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20" : "border-amber-500/20 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"}`
+                    }`}
+                  >
+                    {settingsLoading ? (
+                      <>
+                        <Loader2 size={12} className="animate-spin" />
+                        <span>Checking...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck size={12} className={hasPaymentConfig ? "text-emerald-400" : "text-amber-400"} />
+                        <span className="hidden sm:inline">{hasPaymentConfig ? "System Ready" : "Setup Required"}</span>
+                        {!hasPaymentConfig && <span className="sm:hidden">Setup</span>}
+                        {hasPaymentConfig && <span className="sm:hidden">Ready</span>}
+                      </>
+                    )}
+                  </button>
                 )}
                 <div className="h-8 w-px bg-white/5" />
                 

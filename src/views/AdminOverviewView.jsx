@@ -96,7 +96,7 @@ export default function AdminOverviewView({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 mb-6 md:mb-10">
           <div>
             <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
-               <Activity size={18} className="text-emerald-400" />
+               <Activity size={18} className="text-emerald-400 animate-pulse" />
                7-Day Collection Trend
             </h3>
             <p className="text-[10px] md:text-xs font-medium text-slate-500 mt-1">Daily revenue performance across all terminals</p>
@@ -269,9 +269,6 @@ export default function AdminOverviewView({
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
                   <TrendingUp size={20} />
                 </div>
-                <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 ring-1 ring-emerald-500/20">
-                  Live <Activity size={10} className="animate-pulse" />
-                </span>
               </div>
               <div className="mt-6 md:mt-8">
                 <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-emerald-500/70">Total Collected Today</p>
