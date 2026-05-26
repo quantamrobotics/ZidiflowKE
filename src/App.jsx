@@ -49,7 +49,7 @@ const backendBaseUrl =
 const successSoundPath = "/success.mp3";
 const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
 const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
-const DEFAULT_HISTORY_LIMIT = 20;
+const DEFAULT_HISTORY_LIMIT = 100;
 const HISTORY_QUERY_DEBOUNCE_MS = 400;
 const emptyMpesaSettings = {
   businessName: "",
@@ -1904,19 +1904,32 @@ export default function MpesaDemoLanding() {
 
   const collectionMetrics = useMemo(() => {
     const now = new Date();
+    // Use Kenya time for start of periods to match Safaricom/Backend
+    const kenyaTime = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Nairobi" }));
+    
     const todayStart = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
+      kenyaTime.getFullYear(),
+      kenyaTime.getMonth(),
+      kenyaTime.getDate(),
     );
     const weekStart = new Date(todayStart);
     const daysSinceMonday = (todayStart.getDay() + 6) % 7;
     weekStart.setDate(todayStart.getDate() - daysSinceMonday);
 
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const todayKey = formatDateInputValue(todayStart);
-    const weekStartKey = formatDateInputValue(weekStart);
-    const monthStartKey = formatDateInputValue(monthStart);
+    const monthStart = new Date(kenyaTime.getFullYear(), kenyaTime.getMonth(), 1);
+    
+    // We use a helper to get YYYY-MM-DD that doesn't depend on local offset
+    const toKey = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const todayKey = toKey(todayStart);
+    const weekStartKey = toKey(weekStart);
+    const monthStartKey = toKey(monthStart);
+
     const metrics = {
       today: { total: 0, count: 0 },
       week: { total: 0, count: 0 },
@@ -1929,7 +1942,7 @@ export default function MpesaDemoLanding() {
     };
 
     dailyMetrics.forEach((item) => {
-      const metricDate = item.date;
+      const metricDate = String(item.date || item.id || "").trim();
       const amountValue = Number(item.total) || 0;
       const countValue = Number(item.count) || 0;
 
@@ -1940,12 +1953,12 @@ export default function MpesaDemoLanding() {
         metrics.today.count += countValue;
       }
 
-      if (metricDate >= weekStartKey && metricDate <= todayKey) {
+      if (metricDate >= weekStartKey) {
         metrics.week.total += amountValue;
         metrics.week.count += countValue;
       }
 
-      if (metricDate >= monthStartKey && metricDate <= todayKey) {
+      if (metricDate >= monthStartKey) {
         metrics.month.total += amountValue;
         metrics.month.count += countValue;
       }
@@ -1954,7 +1967,7 @@ export default function MpesaDemoLanding() {
     transactions.forEach((item) => {
       if (item.status !== "Complete") return;
 
-      const metricDate = item.date;
+      const metricDate = String(item.date || "").trim();
       const amountValue = Number(item.amount) || 0;
 
       if (!metricDate) return;
@@ -1964,12 +1977,12 @@ export default function MpesaDemoLanding() {
         transactionMetrics.today.count += 1;
       }
 
-      if (metricDate >= weekStartKey && metricDate <= todayKey) {
+      if (metricDate >= weekStartKey) {
         transactionMetrics.week.total += amountValue;
         transactionMetrics.week.count += 1;
       }
 
-      if (metricDate >= monthStartKey && metricDate <= todayKey) {
+      if (metricDate >= monthStartKey) {
         transactionMetrics.month.total += amountValue;
         transactionMetrics.month.count += 1;
       }

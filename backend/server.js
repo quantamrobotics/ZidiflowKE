@@ -2,6 +2,7 @@
 /* eslint-disable no-undef */
 
 require("dotenv").config();
+process.env.TZ = "Africa/Nairobi";
 
 const crypto = require("crypto");
 const admin = require("firebase-admin");
