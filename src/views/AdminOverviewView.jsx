@@ -371,12 +371,23 @@ export default function AdminOverviewView({
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/10 text-orange-400 ring-1 ring-orange-500/20">
                   <CreditCard size={20} />
                 </div>
-                <p className="mt-4 md:mt-6 text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">Recent Load</p>
-                <h4 className="mt-2 text-xl md:text-2xl font-bold text-white">
-                  {summary.total} <span className="text-sm font-medium text-slate-500">Entries</span>
-                </h4>
+                <div className="mt-4 md:mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-500">All Time Transactions</p>
+                    <h4 className="mt-2 text-xl md:text-2xl font-bold text-white">
+                      {summary.total} <span className="text-sm font-medium text-slate-500">Entries</span>
+                    </h4>
+                  </div>
+                  <div className="sm:text-right">
+                    <p className="text-[10px] md:text-xs font-bold uppercase tracking-widest text-emerald-500/60">All Time Collection</p>
+                    <h4 className="mt-2 text-xl md:text-2xl font-bold text-emerald-400">
+                      <span className="text-sm font-medium opacity-60 mr-1">KES</span>
+                      {formatAmount(summary.totalAmount)}
+                    </h4>
+                  </div>
+                </div>
               </div>
-              <div className="mt-4 flex gap-1 items-end h-8">
+              <div className="mt-6 flex gap-1 items-end h-8 opacity-50">
                 {[35, 60, 45, 90, 65, 80, 40, 70, 85, 50, 75, 95].map((h, i) => (
                   <div key={i} className="flex-1 bg-white/5 rounded-t-sm transition-all hover:bg-emerald-500/40" style={{ height: `${h}%` }} />
                 ))}

@@ -2671,6 +2671,15 @@ export default function MpesaDemoLanding() {
     }
   };
 
+  const overviewSummary = useMemo(() => {
+    const visible = metricsTransactions.filter((item) => !item.deleted);
+    const total = visible.length;
+    const totalAmount = visible
+      .filter((item) => item.status === "Complete")
+      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    return { total, totalAmount };
+  }, [metricsTransactions]);
+
   return (
     <div className="min-h-screen bg-[#050806] text-white selection:bg-emerald-500/30">
       {/* Toast Notification System */}
@@ -3059,7 +3068,7 @@ export default function MpesaDemoLanding() {
                     dailyMetrics={dailyMetrics}
                     formatAmount={formatAmount}
                     operators={operators}
-                    summary={summary}
+                    summary={overviewSummary}
                     loading={metricsLoading}
                   />
 
