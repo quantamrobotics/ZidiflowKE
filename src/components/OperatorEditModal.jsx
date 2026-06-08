@@ -72,9 +72,12 @@ export default function OperatorEditModal({ operator, onClose, onSave, saving })
                 <input
                   type="text"
                   value={formData.nationalId}
-                  onChange={(e) => setFormData({ ...formData, nationalId: e.target.value })}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    setFormData({ ...formData, nationalId: val });
+                  }}
                   className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pl-12 text-sm font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
-                  placeholder="Enter ID number"
+                  placeholder="8-Digit ID Number"
                   required
                 />
               </div>

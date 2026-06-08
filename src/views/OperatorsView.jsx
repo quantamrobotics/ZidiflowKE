@@ -85,8 +85,11 @@ export default function OperatorsView({
                 <input
                   type="text"
                   value={newOperator.nationalId}
-                  onChange={(e) => setNewOperator({ ...newOperator, nationalId: e.target.value })}
-                  placeholder="Identification Number"
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    setNewOperator({ ...newOperator, nationalId: val });
+                  }}
+                  placeholder="8-Digit ID Number"
                   required
                   className="w-full rounded-xl border border-white/5 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500/40"
                 />

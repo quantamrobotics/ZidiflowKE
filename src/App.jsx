@@ -914,6 +914,11 @@ export default function MpesaDemoLanding() {
   const handleCreateOperator = async (event) => {
     event.preventDefault();
 
+    if (!/^\d{8}$/.test(newOperator.nationalId)) {
+      showToast("National ID must be exactly 8 digits.", "error");
+      return;
+    }
+
     try {
       setOperatorSaving(true);
       const headers = await createAuthorizedHeaders(user);
@@ -963,6 +968,11 @@ export default function MpesaDemoLanding() {
 
   const handleEditOperator = async (operator, updatedData) => {
     if (!updatedData) return;
+
+    if (updatedData.nationalId && !/^\d{8}$/.test(updatedData.nationalId)) {
+      showToast("National ID must be exactly 8 digits.", "error");
+      return;
+    }
 
     await updateOperator(
       operator,
@@ -2981,8 +2991,13 @@ export default function MpesaDemoLanding() {
                     <p className="truncate text-xs font-bold text-white">{isOperator ? operatorProfile?.name : user.email}</p>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{userRole}</p>
                   </div>
-                  <button type="button" onClick={handleLogout} className="text-slate-500 hover:text-red-400 transition-colors">
-                    <LogOut size={18} />
+                  <button 
+                    type="button" 
+                    disabled={logoutLoading}
+                    onClick={handleLogout} 
+                    className="text-slate-500 hover:text-red-400 transition-colors disabled:opacity-50"
+                  >
+                    {logoutLoading ? <Spinner className="h-4 w-4 border-red-500/30 border-t-red-400" /> : <LogOut size={18} />}
                   </button>
                 </div>
               </div>
