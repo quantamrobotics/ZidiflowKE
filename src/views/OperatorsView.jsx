@@ -19,6 +19,19 @@ export default function OperatorsView({
   const [editingOperator, setEditingOperator] = useState(null);
   const [activeAction, setActiveAction] = useState({ id: null, type: null });
   const [searchTerm, setSearchTerm] = useState("");
+  
+  // State to manage the active confirmation dialog
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    operator: null,
+    type: null, // 'reset', 'toggle', or 'delete'
+    title: "",
+    message: "",
+    actionLabel: "",
+    themeColor: "", // 'amber', 'blue', 'red', 'emerald'
+    icon: null,
+    actionFn: null
+  });
 
   const runAction = async (opId, type, actionFn) => {
     setActiveAction({ id: opId, type });
@@ -26,6 +39,60 @@ export default function OperatorsView({
       await actionFn();
     } finally {
       setActiveAction({ id: null, type: null });
+    }
+  };
+
+  // Helper to trigger and customize the dialog style rules
+  const triggerConfirmation = (op, type) => {
+    let dialogConfig = {
+      isOpen: true,
+      operator: op,
+      type: type,
+    };
+
+    if (type === 'reset') {
+      dialogConfig = {
+        ...dialogConfig,
+        title: "Reset Security PIN",
+        message: `Are you sure you want to reset the security PIN for ${op.name}? They will need to set up a new credential to access their profile.`,
+        actionLabel: "Reset PIN",
+        themeColor: "amber",
+        icon: <KeyRound size={20} className="text-amber-400" />,
+        actionFn: () => runAction(op.id, 'reset', () => onResetOperatorPin(op))
+      };
+    } else if (type === 'toggle') {
+      const isSuspending = op.status === 'active';
+      dialogConfig = {
+        ...dialogConfig,
+        title: isSuspending ? "Suspend Operator Access" : "Restore Operator Access",
+        message: isSuspending 
+          ? `Are you sure you want to suspend access for ${op.name}? This will revoke their ability to sign in and process transactions.` 
+          : `Are you sure you want to restore access for ${op.name}? This will allow them to log into the terminal instantly.`,
+        actionLabel: isSuspending ? "Suspend Access" : "Restore Access",
+        themeColor: isSuspending ? "blue" : "emerald",
+        icon: isSuspending ? <ShieldAlert size={20} className="text-blue-400" /> : <ShieldCheck size={20} className="text-emerald-400" />,
+        actionFn: () => runAction(op.id, 'toggle', () => onToggleOperatorStatus(op))
+      };
+    } else if (type === 'delete') {
+      dialogConfig = {
+        ...dialogConfig,
+        title: "Revoke All Access",
+        message: `Are you absolutely sure you want to permanently delete ${op.name} from your personnel records? This action cannot be undone.`,
+        actionLabel: "Delete permanently",
+        themeColor: "red",
+        icon: <Trash2 size={20} className="text-red-400" />,
+        actionFn: () => runAction(op.id, 'delete', () => onDeleteOperator(op))
+      };
+    }
+
+    setConfirmDialog(dialogConfig);
+  };
+
+  const handleConfirmAction = async () => {
+    if (confirmDialog.actionFn) {
+      const executeAction = confirmDialog.actionFn;
+      setConfirmDialog(prev => ({ ...prev, isOpen: false }));
+      await executeAction();
     }
   };
 
@@ -41,6 +108,21 @@ export default function OperatorsView({
   }, [operators, searchTerm]);
 
   if (activeView !== "operators") return null;
+
+  // Dynamic utility classes mapping based on configuration actions
+  const actionButtonStyles = {
+    amber: "bg-amber-500 hover:bg-amber-400 text-black",
+    blue: "bg-blue-500 hover:bg-blue-400 text-white",
+    emerald: "bg-emerald-500 hover:bg-emerald-400 text-black",
+    red: "bg-red-500 hover:bg-red-400 text-white"
+  };
+
+  const ringStyles = {
+    amber: "ring-amber-500/20 bg-amber-500/10",
+    blue: "ring-blue-500/20 bg-blue-500/10",
+    emerald: "ring-emerald-500/20 bg-emerald-500/10",
+    red: "ring-red-500/20 bg-red-500/10"
+  };
 
   return (
     <>
@@ -200,7 +282,7 @@ export default function OperatorsView({
                     </button>
                     <button
                       disabled={operatorSaving}
-                      onClick={() => runAction(op.id, 'reset', () => onResetOperatorPin(op))}
+                      onClick={() => triggerConfirmation(op, 'reset')}
                       className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-amber-400 disabled:opacity-50"
                       title="Reset Security PIN"
                     >
@@ -208,7 +290,7 @@ export default function OperatorsView({
                     </button>
                     <button
                       disabled={operatorSaving}
-                      onClick={() => runAction(op.id, 'toggle', () => onToggleOperatorStatus(op))}
+                      onClick={() => triggerConfirmation(op, 'toggle')}
                       className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-blue-400 disabled:opacity-50"
                       title={op.status === 'active' ? 'Suspend Access' : 'Restore Access'}
                     >
@@ -221,7 +303,7 @@ export default function OperatorsView({
                  </div>
                  <button
                   disabled={operatorSaving}
-                  onClick={() => runAction(op.id, 'delete', () => onDeleteOperator(op))}
+                  onClick={() => triggerConfirmation(op, 'delete')}
                   className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
                   title="Revoke All Access"
                 >
@@ -267,6 +349,60 @@ export default function OperatorsView({
             setEditingOperator(null);
           }}
         />
+      )}
+
+      {/* Custom Confirmation Modal Panel */}
+      {confirmDialog.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-black/40 animate-fade-in">
+          <div className="glass-panel w-full max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-slate-900/95 shadow-2xl animate-scale-up">
+            
+            {/* Header section matching styling layout */}
+            <div className="border-b border-white/5 bg-white/[0.02] px-6 py-4 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+                {confirmDialog.title}
+              </h2>
+              <button 
+                onClick={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
+                className="text-slate-500 hover:text-white transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Inner description content & Dynamic Context Icon */}
+            <div className="p-6 space-y-4">
+              <div className="flex items-start gap-4">
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 text-slate-400 ${ringStyles[confirmDialog.themeColor]}`}>
+                  {confirmDialog.icon}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-300">
+                    {confirmDialog.message}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Choices: Cancel and OK matching styling parameters */}
+              <div className="mt-6 flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
+                  className="rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-slate-400 transition hover:bg-white/10 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmAction}
+                  className={`rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition shadow-lg ${actionButtonStyles[confirmDialog.themeColor]}`}
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
       )}
     </>
   );
