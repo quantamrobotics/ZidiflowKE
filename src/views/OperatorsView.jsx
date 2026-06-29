@@ -168,10 +168,10 @@ export default function OperatorsView({
                   type="text"
                   value={newOperator.nationalId}
                   onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    const val = e.target.value.replace(/\D/g, "").slice(0, 9);
                     setNewOperator({ ...newOperator, nationalId: val });
                   }}
-                  placeholder="8-Digit ID Number"
+                  placeholder="8 or 9-Digit ID Number"
                   required
                   className="w-full rounded-xl border border-white/5 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500/40"
                 />

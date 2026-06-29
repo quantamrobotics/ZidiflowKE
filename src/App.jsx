@@ -51,6 +51,7 @@ const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
 const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
 const DEFAULT_HISTORY_LIMIT = 1000;
 const HISTORY_QUERY_DEBOUNCE_MS = 400;
+const RECEIPT_ACTION_STORAGE_KEY = "zidiflow-receipt-actions";
 const emptyMpesaSettings = {
   businessName: "",
   shortcode: "",
@@ -117,6 +118,34 @@ function formatDateTimeLabel(value) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function escapeReceiptHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function loadReceiptActionIds() {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(RECEIPT_ACTION_STORAGE_KEY) || "[]",
+    );
+
+    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistReceiptActionIds(ids) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(RECEIPT_ACTION_STORAGE_KEY, JSON.stringify(ids));
 }
 
 function parseTransactionDate(value) {
@@ -305,6 +334,9 @@ export default function MpesaDemoLanding() {
   const [downloadRecords, setDownloadRecords] = useState([]);
   const [downloadLoading, setDownloadLoading] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState("pdf");
+  const [latestReceiptTransaction, setLatestReceiptTransaction] =
+    useState(null);
+  const [receiptActionIds, setReceiptActionIds] = useState(loadReceiptActionIds);
   const [showDocPreview, setShowDocPreview] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const [authMode, setAuthMode] = useState("login");
@@ -915,8 +947,8 @@ export default function MpesaDemoLanding() {
   const handleCreateOperator = async (event) => {
     event.preventDefault();
 
-    if (!/^\d{8}$/.test(newOperator.nationalId)) {
-      showToast("National ID must be exactly 8 digits.", "error");
+    if (!/^\d{8,9}$/.test(newOperator.nationalId)) {
+      showToast("National ID must be 8 or 9 digits.", "error");
       return;
     }
 
@@ -970,8 +1002,8 @@ export default function MpesaDemoLanding() {
   const handleEditOperator = async (operator, updatedData) => {
     if (!updatedData) return;
 
-    if (updatedData.nationalId && !/^\d{8}$/.test(updatedData.nationalId)) {
-      showToast("National ID must be exactly 8 digits.", "error");
+    if (updatedData.nationalId && !/^\d{8,9}$/.test(updatedData.nationalId)) {
+      showToast("National ID must be 8 or 9 digits.", "error");
       return;
     }
 
@@ -2433,6 +2465,342 @@ export default function MpesaDemoLanding() {
     }
   };
 
+  const buildReceiptData = (transaction) => {
+    if (!transaction) return null;
+
+    const rawTimestamp =
+      transaction.date && transaction.time
+        ? `${transaction.date}T${transaction.time}`
+        : transaction.date;
+    const parsedTimestamp = rawTimestamp ? new Date(rawTimestamp) : null;
+    const timestamp =
+      parsedTimestamp && !Number.isNaN(parsedTimestamp.getTime())
+        ? new Intl.DateTimeFormat("en-KE", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(parsedTimestamp)
+        : [transaction.date, transaction.time].filter(Boolean).join(" ") ||
+          formatDateTimeLabel(new Date().toISOString());
+
+    return {
+      id: transaction.checkoutRequestID || transaction.mpesaCode || "",
+      businessName:
+        transaction.businessName ||
+        userProfile?.businessName ||
+        mpesaSettings.businessName ||
+        "ZidiFlow",
+      amount: formatAmount(transaction.amount),
+      mpesaCode: transaction.mpesaCode || "N/A",
+      timestamp,
+      operator:
+        transaction.operatorName ||
+        operatorProfile?.name ||
+        (isOperator ? "Operator" : "Admin"),
+      reference:
+        transaction.accountReference ||
+        mpesaSettings.defaultAccountReference ||
+        mpesaSettings.businessName ||
+        "ZidiFlow",
+      phone: formatPhoneDisplay(transaction.phone),
+    };
+  };
+
+  const receiptData = buildReceiptData(latestReceiptTransaction);
+
+  const receiptActionUsed = Boolean(
+    receiptData?.id && receiptActionIds.includes(receiptData.id),
+  );
+
+  const markReceiptActionUsed = (receiptId) => {
+    if (!receiptId || receiptActionIds.includes(receiptId)) return;
+
+    const nextIds = [...receiptActionIds, receiptId];
+    setReceiptActionIds(nextIds);
+    persistReceiptActionIds(nextIds);
+  };
+
+  const generateReceiptPdf = async (receipt) => {
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({
+      unit: "mm",
+      format: [80, 170],
+    });
+
+    const pageWidth = 80;
+    const margin = 8;
+    const center = pageWidth / 2;
+    const emerald = [16, 185, 129];
+    const ink = [17, 24, 39];
+    const muted = [100, 116, 139];
+
+    doc.setFillColor(248, 246, 239);
+    doc.rect(0, 0, pageWidth, 170, "F");
+
+    doc.setTextColor(17, 24, 39);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(30);
+    doc.setTextColor(225, 229, 224);
+    doc.text("ZidiFlow", center, 92, {
+      align: "center",
+      angle: -25,
+    });
+
+    doc.setTextColor(...ink);
+    doc.setDrawColor(17, 24, 39);
+    doc.circle(center, 13, 5);
+    doc.setFontSize(8);
+    doc.text("ZF", center, 15, { align: "center" });
+
+    doc.setFontSize(12);
+    doc.text(receipt.businessName, center, 26, {
+      align: "center",
+      maxWidth: pageWidth - margin * 2,
+    });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...muted);
+    doc.text("PAYMENT RECEIPT", center, 31, { align: "center" });
+
+    doc.setLineDashPattern([1, 1], 0);
+    doc.line(margin, 38, pageWidth - margin, 38);
+    doc.line(margin, 57, pageWidth - margin, 57);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.text("AMOUNT PAID", center, 45, { align: "center" });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.setTextColor(...ink);
+    doc.text(`KES ${receipt.amount}`, center, 53, { align: "center" });
+
+    const rows = [
+      ["M-PESA CODE", receipt.mpesaCode],
+      ["REFERENCE", receipt.reference],
+      ["OPERATOR", receipt.operator],
+      ["CUSTOMER", receipt.phone],
+      ["DATE", receipt.timestamp],
+    ];
+
+    let y = 68;
+    rows.forEach(([label, value]) => {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(...muted);
+      doc.text(label, margin, y);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...ink);
+      const lines = doc.splitTextToSize(String(value), 37);
+      doc.text(lines, pageWidth - margin, y, { align: "right" });
+      y += Math.max(8, lines.length * 4 + 2);
+    });
+
+    doc.setDrawColor(148, 163, 184);
+    doc.line(margin, y + 2, pageWidth - margin, y + 2);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...emerald);
+    doc.text("THANK YOU", center, y + 12, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6);
+    doc.setTextColor(...muted);
+    doc.text("Powered by ZidiFlow", center, y + 18, { align: "center" });
+
+    doc.save(`Receipt-${receipt.mpesaCode || receipt.id}.pdf`);
+  };
+
+  const getReceiptPrintHtml = (receipt) => `
+<!doctype html>
+<html>
+  <head>
+    <title>Receipt ${escapeReceiptHtml(receipt.mpesaCode)}</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: #f3f4f6;
+        color: #111827;
+        font-family: "JetBrains Mono", "Courier New", monospace;
+      }
+      .page {
+        min-height: 100vh;
+        display: grid;
+        place-items: start center;
+        padding: 24px;
+      }
+      .receipt {
+        position: relative;
+        width: 302px;
+        overflow: hidden;
+        background: #f8f6ef;
+        padding: 28px 24px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+      }
+      .watermark {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        transform: rotate(-18deg);
+        color: rgba(17, 24, 39, 0.045);
+        font: 900 52px Arial, sans-serif;
+        letter-spacing: -4px;
+        pointer-events: none;
+      }
+      .content { position: relative; }
+      .logo {
+        width: 42px;
+        height: 42px;
+        margin: 0 auto 10px;
+        border: 1px solid rgba(17, 24, 39, 0.24);
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        font: 900 12px Arial, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        text-align: center;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+      }
+      .subtitle {
+        margin: 6px 0 18px;
+        text-align: center;
+        color: #64748b;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+      }
+      .amount {
+        border: 1px dashed rgba(100, 116, 139, 0.75);
+        border-left: 0;
+        border-right: 0;
+        padding: 14px 0;
+        text-align: center;
+      }
+      .amount span {
+        display: block;
+        color: #64748b;
+        font-size: 10px;
+        letter-spacing: 2px;
+      }
+      .amount strong {
+        display: block;
+        margin-top: 4px;
+        font: 900 24px Arial, sans-serif;
+      }
+      .rows { margin-top: 18px; }
+      .row {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        margin: 9px 0;
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .row span {
+        flex: 0 0 86px;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .row strong {
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .footer {
+        margin-top: 18px;
+        border-top: 1px dashed rgba(100, 116, 139, 0.75);
+        padding-top: 14px;
+        text-align: center;
+      }
+      .footer strong {
+        display: block;
+        color: #059669;
+        font-size: 10px;
+        letter-spacing: 2px;
+      }
+      .footer span {
+        display: block;
+        margin-top: 6px;
+        color: #94a3b8;
+        font-size: 9px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      @media print {
+        body { background: #fff; }
+        .page { min-height: auto; padding: 0; }
+        .receipt { width: 80mm; box-shadow: none; }
+        @page { margin: 6mm; size: 80mm auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="receipt">
+        <div class="watermark">ZidiFlow</div>
+        <div class="content">
+          <div class="logo">ZF</div>
+          <h1>${escapeReceiptHtml(receipt.businessName)}</h1>
+          <p class="subtitle">Payment Receipt</p>
+          <div class="amount">
+            <span>Amount Paid</span>
+            <strong>KES ${escapeReceiptHtml(receipt.amount)}</strong>
+          </div>
+          <div class="rows">
+            <div class="row"><span>M-Pesa Code</span><strong>${escapeReceiptHtml(receipt.mpesaCode)}</strong></div>
+            <div class="row"><span>Reference</span><strong>${escapeReceiptHtml(receipt.reference)}</strong></div>
+            <div class="row"><span>Operator</span><strong>${escapeReceiptHtml(receipt.operator)}</strong></div>
+            <div class="row"><span>Customer</span><strong>${escapeReceiptHtml(receipt.phone)}</strong></div>
+            <div class="row"><span>Date</span><strong>${escapeReceiptHtml(receipt.timestamp)}</strong></div>
+          </div>
+          <div class="footer">
+            <strong>THANK YOU</strong>
+            <span>Powered by ZidiFlow</span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      window.addEventListener("load", () => {
+        window.focus();
+        window.print();
+      });
+    </script>
+  </body>
+</html>`;
+
+  const handlePrintReceipt = () => {
+    if (!receiptData || receiptActionUsed) return;
+
+    const receiptWindow = window.open("", "_blank", "width=420,height=720");
+
+    if (!receiptWindow) {
+      showToast("Allow popups to print the receipt.", "error");
+      return;
+    }
+
+    receiptWindow.document.open();
+    receiptWindow.document.write(getReceiptPrintHtml(receiptData));
+    receiptWindow.document.close();
+    markReceiptActionUsed(receiptData.id);
+    showToast("Receipt sent to printer.", "success");
+  };
+
+  const handleDownloadReceipt = async () => {
+    if (!receiptData || receiptActionUsed) return;
+
+    try {
+      await generateReceiptPdf(receiptData);
+      markReceiptActionUsed(receiptData.id);
+      showToast("Receipt PDF downloaded.", "success");
+    } catch (error) {
+      showToast(error.message || "Unable to generate receipt.", "error");
+    }
+  };
+
   const navItems = useMemo(
     () =>
       isAdmin
@@ -2550,6 +2918,7 @@ export default function MpesaDemoLanding() {
 
     setMessageType("idle");
     setMessage("");
+    setLatestReceiptTransaction(null);
 
     if (!canRequestPayments) {
       setMessageType("error");
@@ -2664,6 +3033,10 @@ export default function MpesaDemoLanding() {
             setMessage(
               `Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`,
             );
+            setLatestReceiptTransaction({
+              ...statusData,
+              checkoutRequestID,
+            });
             showSuccessToast(statusData);
             setPhone("");
             setAmount("");
@@ -2999,7 +3372,6 @@ export default function MpesaDemoLanding() {
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} className={isActive ? "text-emerald-400" : "text-slate-600 group-hover:text-slate-400"} />
                       <span className="text-sm font-bold">{item.label}</span>
-                      {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />}
                     </button>
                   );
                 })}
@@ -3136,10 +3508,14 @@ export default function MpesaDemoLanding() {
                     paymentFeedbackText={paymentFeedbackText}
                     paymentNote={paymentNote}
                     phone={phone}
+                    receiptActionUsed={receiptActionUsed}
+                    receiptData={receiptData}
                     setAmount={setAmount}
                     setPaymentNote={setPaymentNote}
                     setPhone={setPhone}
                     setShowCalculator={setShowCalculator}
+                    onDownloadReceipt={handleDownloadReceipt}
+                    onPrintReceipt={handlePrintReceipt}
                   />
 
                   <HistoryView

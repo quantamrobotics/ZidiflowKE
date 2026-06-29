@@ -261,7 +261,7 @@ function sanitizeOperatorInput(payload = {}) {
 function validateOperatorInput(payload) {
     if (!payload.name) return "Operator name is required.";
     if (!payload.nationalId) return "National ID is required.";
-    if (!/^\d{8}$/.test(payload.nationalId)) return "National ID must be exactly 8 digits.";
+    if (!/^\d{8,9}$/.test(payload.nationalId)) return "National ID must be 8 or 9 digits.";
     if (!/^254\d{9}$/.test(payload.phone)) return "Enter a valid operator phone number.";
     return null;
 }

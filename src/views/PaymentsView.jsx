@@ -1,4 +1,16 @@
-import { Calculator, Phone, Wallet, Loader2, ShieldCheck, AlertCircle, SendHorizontal, StickyNote } from "lucide-react";
+import {
+  Calculator,
+  Phone,
+  Wallet,
+  Loader2,
+  ShieldCheck,
+  AlertCircle,
+  SendHorizontal,
+  StickyNote,
+  Printer,
+  Download,
+  ReceiptText,
+} from "lucide-react";
 
 export default function PaymentsView({
   activeView,
@@ -10,21 +22,25 @@ export default function PaymentsView({
   paymentFeedbackText,
   paymentNote,
   phone,
+  receiptActionUsed,
+  receiptData,
   setAmount,
   setPaymentNote,
   setPhone,
   setShowCalculator,
+  onDownloadReceipt,
+  onPrintReceipt,
 }) {
   if (activeView !== "payments") return null;
 
   return (
     <div className="max-w-2xl mx-auto space-y-8 animate-slide-up">
-      {/* Page Header */}
+      {/* Page Header 
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-white">Request Payment</h1>
         <p className="text-slate-400">Initiate a secure M-Pesa STK push to a customer's device.</p>
       </div>
-
+*/}
       <div className="glass-panel overflow-hidden rounded-[2.5rem] border border-white/5 shadow-2xl">
         <div className="bg-white/[0.02] p-8 sm:p-10">
           <form onSubmit={handleSubmit} className="space-y-8">
@@ -104,6 +120,82 @@ export default function PaymentsView({
                    {paymentFeedbackClasses.includes('text-red-300') ? <AlertCircle size={18} /> : <ShieldCheck size={18} />}
                 </div>
                 <p className="leading-relaxed">{paymentFeedbackText}</p>
+              </div>
+            )}
+
+            {receiptData && (
+              <div className="rounded-[2rem] border border-emerald-500/20 bg-emerald-500/[0.03] p-4 shadow-[0_0_45px_-25px_rgba(16,185,129,0.55)]">
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
+                      <ReceiptText size={20} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-black text-white">Receipt Ready</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                        {receiptActionUsed ? "Receipt action used" : "Print or download once"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={onPrintReceipt}
+                      disabled={receiptActionUsed}
+                      className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Printer size={15} /> Print
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onDownloadReceipt}
+                      disabled={receiptActionUsed}
+                      className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Download size={15} /> PDF
+                    </button>
+                  </div>
+                </div>
+
+                <div className="relative mx-auto max-w-xs overflow-hidden rounded-sm bg-[#f8f6ef] px-6 py-7 font-mono text-slate-950 shadow-2xl">
+                  <div className="pointer-events-none absolute inset-0 flex rotate-[-18deg] items-center justify-center text-5xl font-black uppercase tracking-tighter text-slate-900/[0.04]">
+                    ZidiFlow
+                  </div>
+                  <div className="relative space-y-4">
+                    <div className="text-center">
+                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full border border-slate-900/20 text-slate-900">
+                        <Wallet size={18} />
+                      </div>
+                      <p className="text-sm font-black uppercase tracking-widest">{receiptData.businessName}</p>
+                      <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-slate-500">Payment Receipt</p>
+                    </div>
+
+                    <div className="border-y border-dashed border-slate-400/70 py-3 text-center">
+                      <p className="text-[10px] uppercase tracking-widest text-slate-500">Amount Paid</p>
+                      <p className="mt-1 text-2xl font-black">KES {receiptData.amount}</p>
+                    </div>
+
+                    <div className="space-y-2 text-[11px]">
+                      {[
+                        ["M-Pesa Code", receiptData.mpesaCode],
+                        ["Reference", receiptData.reference],
+                        ["Operator", receiptData.operator],
+                        ["Date", receiptData.timestamp],
+                      ].map(([label, value]) => (
+                        <div key={label} className="flex gap-3">
+                          <span className="w-24 shrink-0 uppercase tracking-wider text-slate-500">{label}</span>
+                          <span className="flex-1 text-right font-bold break-words">{value}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="border-t border-dashed border-slate-400/70 pt-3 text-center">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Thank you</p>
+                      <p className="mt-1 text-[9px] uppercase tracking-[0.2em] text-slate-400">Powered by ZidiFlow</p>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 

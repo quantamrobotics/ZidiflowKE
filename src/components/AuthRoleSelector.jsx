@@ -55,7 +55,7 @@ export default function AuthRoleSelector({ onChooseAdmin, onChooseOperator }) {
       </div>
 
       <div className="mt-8 sm:mt-12 flex items-center justify-center gap-3 rounded-xl sm:rounded-2xl border border-white/5 bg-white/[0.01] px-4 sm:px-6 py-3 sm:py-4 text-[10px] sm:text-sm text-slate-500">
-        <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+        {/* <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" /> */}
         <p>Enterprise-grade encryption active for all financial operations.</p>
       </div>
     </div>
