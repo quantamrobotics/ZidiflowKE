@@ -270,6 +270,7 @@ const sortHistoryRowsByNewest = (rows) =>
 export default function MpesaDemoLanding() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
+  const [paymentNote, setPaymentNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("idle");
@@ -2583,6 +2584,7 @@ export default function MpesaDemoLanding() {
     }
 
     const formattedPhone = normalizeMpesaPhone(phone);
+    const accountReferenceOverride = paymentNote.trim();
 
     if (!/^254\d{9}$/.test(formattedPhone)) {
       setMessageType("error");
@@ -2603,6 +2605,7 @@ export default function MpesaDemoLanding() {
         body: JSON.stringify({
           phone: formattedPhone,
           amount: parsedAmount,
+          accountReference: accountReferenceOverride,
           operatorId: operatorProfile?.id || null,
           operatorName: operatorProfile?.name || "",
         }),
@@ -2664,6 +2667,7 @@ export default function MpesaDemoLanding() {
             showSuccessToast(statusData);
             setPhone("");
             setAmount("");
+            setPaymentNote("");
             return;
           }
 
@@ -3130,11 +3134,12 @@ export default function MpesaDemoLanding() {
                     loading={loading}
                     paymentFeedbackClasses={paymentFeedbackClasses}
                     paymentFeedbackText={paymentFeedbackText}
+                    paymentNote={paymentNote}
                     phone={phone}
                     setAmount={setAmount}
+                    setPaymentNote={setPaymentNote}
                     setPhone={setPhone}
                     setShowCalculator={setShowCalculator}
-                    user={user}
                   />
 
                   <HistoryView

@@ -1,4 +1,4 @@
-import { Calculator, Phone, Wallet, ArrowRight, Loader2, ShieldCheck, AlertCircle, SendHorizontal } from "lucide-react";
+import { Calculator, Phone, Wallet, Loader2, ShieldCheck, AlertCircle, SendHorizontal, StickyNote } from "lucide-react";
 
 export default function PaymentsView({
   activeView,
@@ -8,11 +8,12 @@ export default function PaymentsView({
   loading,
   paymentFeedbackClasses,
   paymentFeedbackText,
+  paymentNote,
   phone,
   setAmount,
+  setPaymentNote,
   setPhone,
   setShowCalculator,
-  user,
 }) {
   if (activeView !== "payments") return null;
 
@@ -54,6 +55,27 @@ export default function PaymentsView({
                     <Calculator size={20} />
                   </button>
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Payment Note <span className="text-slate-600">(Optional)</span>
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-500">
+                    <StickyNote size={20} />
+                  </div>
+                  <input
+                    type="text"
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                    placeholder="Invoice no, table number, order ID..."
+                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-4 pl-12 text-base font-bold text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+                <p className="px-1 text-[11px] font-medium text-slate-500">
+                  Used as the M-Pesa account reference for this request only.
+                </p>
               </div>
               
               <div className="space-y-2">
