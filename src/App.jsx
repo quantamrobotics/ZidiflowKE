@@ -30,7 +30,9 @@ import {
   TrendingUp,
   SendHorizontal,
   Clock,
-  ChevronDown
+  ChevronDown,
+  ReceiptText,
+  Printer
 } from "lucide-react";
 import { loadFirebaseAuthClient, loadFirebaseClient } from "./firebaseClient";
 import AuthRoleSelector from "./components/AuthRoleSelector";
@@ -1944,10 +1946,6 @@ export default function MpesaDemoLanding() {
   }, [showUserMenu]);
 
   const showSuccessToast = (payload) => {
-    const toastText = `${payload.mpesaCode || "Payment"} Confirmed You have received Ksh.${formatAmount(payload.amount)} from account ${payload.phone} ✅`;
-
-    showToast(toastText, "success", { priority: "high" });
-
     if (successAudioRef.current) {
       successAudioRef.current.currentTime = 0;
       successAudioRef.current.play().catch((error) => {
@@ -2801,6 +2799,26 @@ export default function MpesaDemoLanding() {
     }
   };
 
+  const handleCloseReceipt = () => {
+    setLatestReceiptTransaction(null);
+  };
+
+  useEffect(() => {
+    if (!receiptData) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        handleCloseReceipt();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [receiptData]);
+
   const navItems = useMemo(
     () =>
       isAdmin
@@ -3508,14 +3526,10 @@ export default function MpesaDemoLanding() {
                     paymentFeedbackText={paymentFeedbackText}
                     paymentNote={paymentNote}
                     phone={phone}
-                    receiptActionUsed={receiptActionUsed}
-                    receiptData={receiptData}
                     setAmount={setAmount}
                     setPaymentNote={setPaymentNote}
                     setPhone={setPhone}
                     setShowCalculator={setShowCalculator}
-                    onDownloadReceipt={handleDownloadReceipt}
-                    onPrintReceipt={handlePrintReceipt}
                   />
 
                   <HistoryView
@@ -3613,6 +3627,86 @@ export default function MpesaDemoLanding() {
             setShowCalculator(false);
           }}
         />
+      )}
+
+      {receiptData && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="glass-panel w-full max-w-[360px] rounded-[2rem] border border-white/10 p-6 shadow-2xl animate-slide-up flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <ReceiptText size={16} />
+                </div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500/70">Receipt Ready</span>
+              </div>
+              <button onClick={handleCloseReceipt} className="text-slate-500 hover:text-white transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Receipt Content */}
+            <div className="relative mx-auto w-full overflow-hidden rounded-2xl bg-[#f8f6ef] px-6 py-7 font-mono text-slate-950 shadow-2xl mb-6 select-none">
+              <div className="pointer-events-none absolute inset-0 flex rotate-[-18deg] items-center justify-center text-5xl font-black uppercase tracking-tighter text-slate-900/[0.04]">
+                ZidiFlow
+              </div>
+              <div className="relative space-y-4">
+                <div className="text-center">
+                  <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full border border-slate-900/20 text-slate-900">
+                    <Wallet size={18} />
+                  </div>
+                  <p className="text-sm font-black uppercase tracking-widest">{receiptData.businessName}</p>
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-slate-500">Payment Receipt</p>
+                </div>
+
+                <div className="border-y border-dashed border-slate-400/70 py-3 text-center">
+                  <p className="text-[10px] uppercase tracking-widest text-slate-500">Amount Paid</p>
+                  <p className="mt-1 text-2xl font-black">KES {receiptData.amount}</p>
+                </div>
+
+                <div className="space-y-2 text-[11px]">
+                  {[
+                    ["M-Pesa Code", receiptData.mpesaCode],
+                    ["Reference", receiptData.reference],
+                    ["Operator", receiptData.operator],
+                    ["Date", receiptData.timestamp],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex gap-3">
+                      <span className="w-24 shrink-0 uppercase tracking-wider text-slate-500">{label}</span>
+                      <span className="flex-1 text-right font-bold break-words">{value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-dashed border-slate-400/70 pt-3 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Thank you</p>
+                  <p className="mt-1 text-[9px] uppercase tracking-[0.2em] text-slate-400">Powered by ZidiFlow</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Buttons at the bottom: Print and Done */}
+            <div className="grid grid-cols-2 gap-3 mt-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  handlePrintReceipt();
+                  handleCloseReceipt();
+                }}
+                className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-bold uppercase tracking-widest text-slate-950 transition hover:bg-slate-100 active:scale-95 shadow-md"
+              >
+                <Printer size={16} /> Print
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseReceipt}
+                className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-bold uppercase tracking-widest text-black transition hover:bg-emerald-400 active:scale-95 shadow-md"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showDownloadConfirmation && (

@@ -1,5 +1,5 @@
 import { Settings, ShieldCheck, ShieldAlert, Save, RefreshCw, KeyRound, Globe, Building, Layout, Eye, EyeOff, AlertCircle, Pencil, X } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function SettingsView({
   activeView,
@@ -21,6 +21,16 @@ export default function SettingsView({
 }) {
   const [showSecrets, setShowSecrets] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && isEditing) {
+        handleCancelEdit();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isEditing]);
 
   if (activeView !== "settings") return null;
 
@@ -59,49 +69,60 @@ export default function SettingsView({
             {hasPaymentConfig ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
             {hasPaymentConfig ? 'Gateway Operational' : 'Action Required'}
           </div>
-          {!isEditing && (
-            <button 
-              onClick={handleEditClick}
-              className="flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black transition hover:bg-emerald-400"
-            >
-              <Pencil size={14} /> Edit
-            </button>
-          )}
-          {isEditing && (
-            <button 
-              onClick={handleCancelEdit}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-white"
-            >
-              <X size={18} />
-            </button>
-          )}
+          <button 
+            onClick={handleEditClick}
+            className="flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black transition hover:bg-emerald-400"
+          >
+            <Pencil size={14} /> Edit
+          </button>
         </div>
       </div>
 
-      {!isEditing ? (
-        /* Read-Only Summary View */
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 animate-slide-up">
-           <SummaryItem label="Business Identity" value={mpesaSettings.businessName} icon={Building} />
-           <SummaryItem label="PayBill / Till" value={mpesaSettings.shortcode} icon={KeyRound} />
-           <SummaryItem label="Account Reference" value={mpesaSettings.defaultAccountReference} icon={Layout} />
-           <SummaryItem label="Payment Description" value={mpesaSettings.defaultTransactionDesc} icon={Layout} />
-           
-           <div className="sm:col-span-2 mt-4 p-6 rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
-              <p className="text-xs text-slate-500 mb-4">Last verified: {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}</p>
-              <button
-                onClick={handleTestSettings}
-                disabled={settingsTesting}
-                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/10"
+      {/* Read-Only Summary View */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 animate-slide-up">
+         <SummaryItem label="Business Identity" value={mpesaSettings.businessName} icon={Building} />
+         <SummaryItem label="PayBill / Till" value={mpesaSettings.shortcode} icon={KeyRound} />
+         <SummaryItem label="Account Reference" value={mpesaSettings.defaultAccountReference} icon={Layout} />
+         <SummaryItem label="Payment Description" value={mpesaSettings.defaultTransactionDesc} icon={Layout} />
+         
+         <div className="sm:col-span-2 mt-4 p-6 rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
+            <p className="text-xs text-slate-500 mb-4">Last verified: {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}</p>
+            <button
+              onClick={handleTestSettings}
+              disabled={settingsTesting}
+              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/10"
+            >
+              {settingsTesting ? <Spinner className="h-4 w-4" /> : <><RefreshCw size={14} /> Validate Connection</>}
+            </button>
+         </div>
+      </div>
+
+      {/* Edit Mode Modal Overlay */}
+      {isEditing && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="glass-panel w-full max-w-2xl rounded-[2.5rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
+            
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.02] px-8 py-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
+                  <Settings size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Edit Gateway Settings</h3>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Configure credentials & defaults</p>
+                </div>
+              </div>
+              <button 
+                onClick={handleCancelEdit}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white/5 hover:text-white"
               >
-                {settingsTesting ? <Spinner className="h-4 w-4" /> : <><RefreshCw size={14} /> Validate Connection</>}
+                <X size={20} />
               </button>
-           </div>
-        </div>
-      ) : (
-        /* Edit Mode Form */
-        <div className="glass-panel overflow-hidden rounded-[2.5rem] border border-white/5 shadow-2xl">
-          <div className="bg-white/[0.02] p-8 sm:p-10">
-            <form className="space-y-10">
+            </div>
+
+            {/* Scrollable Form Body */}
+            <div className="overflow-y-auto p-8 space-y-8 flex-1">
               {/* Section: Business Identity */}
               <div className="space-y-6">
                 <div className="flex items-center gap-2 border-b border-white/5 pb-4">
@@ -122,18 +143,9 @@ export default function SettingsView({
 
               {/* Section: API Configuration */}
               <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-white/5 pb-4">
-                  <div className="flex items-center gap-2">
-                    <Globe size={18} className="text-emerald-500" />
-                    <h2 className="text-sm font-bold uppercase tracking-widest text-white">M-Pesa Daraja API</h2>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => setShowSecrets(!showSecrets)}
-                    className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors"
-                  >
-                    {showSecrets ? <><EyeOff size={14} /> Hide Keys</> : <><Eye size={14} /> Reveal Keys</>}
-                  </button>
+                <div className="flex items-center gap-2 border-b border-white/5 pb-4">
+                  <Globe size={18} className="text-emerald-500" />
+                  <h2 className="text-sm font-bold uppercase tracking-widest text-white">M-Pesa Daraja API</h2>
                 </div>
 
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -160,18 +172,28 @@ export default function SettingsView({
                   </div>
                   <div className="md:col-span-2 space-y-2">
                     <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Consumer Key</label>
-                    <input
-                      type="text"
-                      value={mpesaSettings.consumerKey}
-                      onChange={(e) => updateMpesaField("consumerKey", e.target.value)}
-                      placeholder="API Consumer Key"
-                      className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 text-sm font-medium text-white outline-none focus:border-emerald-500/40"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showSecrets ? "text" : "password"}
+                        value={mpesaSettings.consumerKey}
+                        onChange={(e) => updateMpesaField("consumerKey", e.target.value)}
+                        placeholder="API Consumer Key"
+                        className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pr-12 text-sm font-medium text-white outline-none focus:border-emerald-500/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecrets(!showSecrets)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
+                        title={showSecrets ? "Hide Consumer Key" : "Reveal Consumer Key"}
+                      >
+                        {showSecrets ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Consumer Secret</label>
                     <input
-                      type={showSecrets ? "text" : "password"}
+                      type="password"
                       value={mpesaSettings.consumerSecret}
                       onChange={(e) => updateMpesaField("consumerSecret", e.target.value)}
                       placeholder={mpesaSettingsMeta.hasConsumerSecret ? "••••••••••••••••" : "Enter Secret"}
@@ -181,7 +203,7 @@ export default function SettingsView({
                   <div className="space-y-2">
                     <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">LNM Passkey</label>
                     <input
-                      type={showSecrets ? "text" : "password"}
+                      type="password"
                       value={mpesaSettings.passkey}
                       onChange={(e) => updateMpesaField("passkey", e.target.value)}
                       placeholder={mpesaSettingsMeta.hasPasskey ? "••••••••••••••••" : "Enter Passkey"}
@@ -220,31 +242,39 @@ export default function SettingsView({
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Action Bar */}
-              <div className="flex flex-col gap-6 pt-6 border-t border-white/5">
-                {settingsMessage && (
-                  <div className={`flex items-start gap-3 rounded-2xl border border-white/5 bg-white/5 p-4 text-xs font-medium ${settingsMessage.includes('successful') ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    <AlertCircle size={16} className="shrink-0" />
-                    <p>{settingsMessage}</p>
-                  </div>
-                )}
-                
-                <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleSaveSettings();
-                      setIsEditing(false);
-                    }}
-                    disabled={settingsSaving || settingsTesting}
-                    className="w-full sm:flex-1 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-4 text-xs font-black uppercase tracking-widest text-black transition hover:bg-emerald-400 disabled:opacity-50"
-                  >
-                    {settingsSaving ? <Spinner className="h-4 w-4 border-black/20 border-t-black" /> : <><Save size={14} /> Save Changes</>}
-                  </button>
+            {/* Action Bar */}
+            <div className="p-8 border-t border-white/5 bg-white/[0.01] space-y-4">
+              {settingsMessage && (
+                <div className={`flex items-start gap-3 rounded-2xl border border-white/5 bg-white/5 p-4 text-xs font-medium ${settingsMessage.includes('successful') ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  <AlertCircle size={16} className="shrink-0" />
+                  <p>{settingsMessage}</p>
                 </div>
+              )}
+              
+              <div className="flex gap-4">
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="flex-1 rounded-2xl border border-white/10 bg-white/5 py-4 text-xs font-black uppercase tracking-widest text-white transition hover:bg-white/10"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleSaveSettings();
+                    setIsEditing(false);
+                  }}
+                  disabled={settingsSaving || settingsTesting}
+                  className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-4 text-xs font-black uppercase tracking-widest text-black transition hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  {settingsSaving ? <Spinner className="h-4 w-4 border-black/20 border-t-black" /> : <><Save size={14} /> Save Changes</>}
+                </button>
               </div>
-            </form>
+            </div>
+
           </div>
         </div>
       )}
