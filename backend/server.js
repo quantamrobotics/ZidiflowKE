@@ -1020,6 +1020,9 @@ app.post("/settings/mpesa/test", requireActiveAuth, requireAdmin, async (req, re
 app.post("/stkpush", requireActiveAuth, async (req, res) => {
     try {
         const { phone, amount } = req.body;
+        const requestedAccountReference = String(
+            req.body.accountReference || "",
+        ).trim();
 
         if (!phone || !amount) {
             return res.status(400).json({
@@ -1054,6 +1057,13 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
             `${resolved.shortcode}${resolved.passkey}${timestamp}`,
         ).toString("base64");
         const endpoints = mpesaEndpoints[normalizeEnvironment(resolved.environment)];
+        const accountReference =
+            requestedAccountReference ||
+            resolved.defaultAccountReference ||
+            resolved.businessName ||
+            "ZidiFlow";
+        const transactionDesc =
+            resolved.defaultTransactionDesc || "Customer payment";
 
         const stkPayload = {
             BusinessShortCode: resolved.shortcode,
@@ -1065,12 +1075,8 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
             PartyB: resolved.shortcode,
             PhoneNumber: formattedPhone,
             CallBackURL: callbackUrl,
-            AccountReference:
-                resolved.defaultAccountReference ||
-                resolved.businessName ||
-                "ZidiFlow",
-            TransactionDesc:
-                resolved.defaultTransactionDesc || "Customer payment",
+            AccountReference: accountReference,
+            TransactionDesc: transactionDesc,
         };
 
         const stkResponse = await axios.post(endpoints.stkPushUrl, stkPayload, {
@@ -1094,12 +1100,8 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
             environment: resolved.environment,
             shortcode: resolved.shortcode,
             businessName: resolved.businessName || "",
-            accountReference:
-                resolved.defaultAccountReference ||
-                resolved.businessName ||
-                "ZidiFlow",
-            transactionDesc:
-                resolved.defaultTransactionDesc || "Customer payment",
+            accountReference,
+            transactionDesc,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 
