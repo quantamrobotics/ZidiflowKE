@@ -1,46 +1,15 @@
 import { Settings, ShieldCheck, ShieldAlert, Save, RefreshCw, KeyRound, Globe, Building, Layout, Eye, EyeOff, AlertCircle, Pencil, X } from "lucide-react";
 import { useState, useEffect } from "react";
+import Spinner from "../components/Spinner";
 
-export default function SettingsView({
-  activeView,
-  formatDateTimeLabel,
-  handleSaveSettings,
-  handleTestSettings,
-  hasPaymentConfig,
-  mpesaSettings,
-  mpesaSettingsMeta,
-  setShowSettingsPanel,
-  settingsLoading,
-  settingsMessage,
-  settingsSaving,
-  settingsTesting,
-  showSettingsPanel,
-  Spinner,
-  updateMpesaField,
-  user,
-}) {
-  const [showSecrets, setShowSecrets] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isEditing) {
-        handleCancelEdit();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isEditing]);
-
-  if (activeView !== "settings") return null;
-
-  const handleEditClick = () => setIsEditing(true);
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setShowSecrets(false);
-  };
-
-  const SummaryItem = ({ label, value, icon: Icon, isSensitive = false }) => (
+// Declared at module scope so it is never re-created during render
+// (fixes react-hooks/static-components).
+function SummaryItem({ label, value, icon, isSensitive = false }) {
+  // Assign to a capitalized variable so it can be used as a JSX element.
+  // The destructure-rename pattern (icon: Icon) is not tracked by
+  // no-unused-vars without eslint-plugin-react/jsx-uses-vars.
+  const Icon = icon;
+  return (
     <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:bg-white/[0.04]">
       <div className="flex items-center gap-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-slate-400">
@@ -55,49 +24,90 @@ export default function SettingsView({
       </div>
     </div>
   );
+}
+
+export default function SettingsView({
+  activeView,
+  formatDateTimeLabel,
+  handleSaveSettings,
+  handleTestSettings,
+  hasPaymentConfig,
+  mpesaSettings,
+  mpesaSettingsMeta,
+  settingsMessage,
+  settingsSaving,
+  settingsTesting,
+  updateMpesaField,
+}) {
+  const [showSecrets, setShowSecrets] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Declared before the useEffect that references it to satisfy
+  // the react-hooks/immutability (no-use-before-define) rule.
+  const handleEditClick = () => setIsEditing(true);
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setShowSecrets(false);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && isEditing) {
+        handleCancelEdit();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isEditing]);
+
+  if (activeView !== "settings") return null;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-slide-up">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">System Settings</h1>
-          <p className="text-sm text-slate-400">Configure your M-Pesa Daraja integration and business profile.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-black uppercase tracking-widest ${hasPaymentConfig ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400' : 'border-amber-500/20 bg-amber-500/10 text-amber-400'}`}>
-            {hasPaymentConfig ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
-            {hasPaymentConfig ? 'Gateway Operational' : 'Action Required'}
+    <>
+      <div className="max-w-4xl mx-auto space-y-8 animate-slide-up">
+        {/* Page Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">System Settings</h1>
+            <p className="text-sm text-slate-400">Configure your M-Pesa Daraja integration and business profile.</p>
           </div>
-          <button 
-            onClick={handleEditClick}
-            className="flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black transition hover:bg-emerald-400"
-          >
-            <Pencil size={14} /> Edit
-          </button>
+          <div className="flex items-center gap-3">
+            <div className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-black uppercase tracking-widest ${hasPaymentConfig ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400' : 'border-amber-500/20 bg-amber-500/10 text-amber-400'}`}>
+              {hasPaymentConfig ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
+              {hasPaymentConfig ? 'Gateway Operational' : 'Action Required'}
+            </div>
+            <button 
+              onClick={handleEditClick}
+              className="flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-black transition hover:bg-emerald-400"
+            >
+              <Pencil size={14} /> Edit
+            </button>
+          </div>
+        </div>
+
+        {/* Read-Only Summary View */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 animate-slide-up">
+           <SummaryItem label="Business Identity" value={mpesaSettings.businessName} icon={Building} />
+           <SummaryItem label="PayBill / Till" value={mpesaSettings.shortcode} icon={KeyRound} />
+           <SummaryItem label="Account Reference" value={mpesaSettings.defaultAccountReference} icon={Layout} />
+           <SummaryItem label="Payment Description" value={mpesaSettings.defaultTransactionDesc} icon={Layout} />
+           
+           <div className="sm:col-span-2 mt-4 p-6 rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
+              <p className="text-xs text-slate-500 mb-4">Last verified: {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}</p>
+              <button
+                onClick={handleTestSettings}
+                disabled={settingsTesting}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/10"
+              >
+                {settingsTesting ? <Spinner className="h-4 w-4" /> : <><RefreshCw size={14} /> Validate Connection</>}
+              </button>
+           </div>
         </div>
       </div>
 
-      {/* Read-Only Summary View */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 animate-slide-up">
-         <SummaryItem label="Business Identity" value={mpesaSettings.businessName} icon={Building} />
-         <SummaryItem label="PayBill / Till" value={mpesaSettings.shortcode} icon={KeyRound} />
-         <SummaryItem label="Account Reference" value={mpesaSettings.defaultAccountReference} icon={Layout} />
-         <SummaryItem label="Payment Description" value={mpesaSettings.defaultTransactionDesc} icon={Layout} />
-         
-         <div className="sm:col-span-2 mt-4 p-6 rounded-3xl border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
-            <p className="text-xs text-slate-500 mb-4">Last verified: {formatDateTimeLabel(mpesaSettingsMeta.lastTestedAt)}</p>
-            <button
-              onClick={handleTestSettings}
-              disabled={settingsTesting}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-bold text-white transition hover:bg-white/10"
-            >
-              {settingsTesting ? <Spinner className="h-4 w-4" /> : <><RefreshCw size={14} /> Validate Connection</>}
-            </button>
-         </div>
-      </div>
-
-      {/* Edit Mode Modal Overlay */}
+      {/* Edit Mode Modal Overlay — rendered outside the animated wrapper so
+          the CSS transform from animate-slide-up does NOT create a new
+          containing block for this fixed-positioned element. */}
       {isEditing && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="glass-panel w-full max-w-2xl rounded-[2.5rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
@@ -110,7 +120,7 @@ export default function SettingsView({
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-white">Edit Gateway Settings</h3>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Configure credentials & defaults</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Configure credentials &amp; defaults</p>
                 </div>
               </div>
               <button 
@@ -278,6 +288,6 @@ export default function SettingsView({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
