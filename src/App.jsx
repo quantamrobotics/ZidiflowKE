@@ -2,6 +2,7 @@
 // /* eslint-disable no-undef */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Calculator,
   CalendarDays,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   History,
   Loader2,
   LogOut,
+  Package,
   Pencil,
   Phone,
   Search,
@@ -42,6 +44,7 @@ import OperatorLogin from "./components/OperatorLogin";
 import Spinner from "./components/Spinner";
 import AdminOverviewView from "./views/AdminOverviewView";
 import HistoryView from "./views/HistoryView";
+import InventoryView from "./views/InventoryView";
 import OperatorsView from "./views/OperatorsView";
 import PaymentsView from "./views/PaymentsView";
 import SettingsView from "./views/SettingsView";
@@ -349,6 +352,7 @@ export default function MpesaDemoLanding() {
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeView, setActiveView] = useState("");
+  const [inventoryAlert, setInventoryAlert] = useState(null); // null | 'low' | 'out'
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -1897,6 +1901,56 @@ export default function MpesaDemoLanding() {
   }, [authReady, user, userRole]);
 
   useEffect(() => {
+    if (!authReady || !user?.uid || userRole !== "admin") {
+      setInventoryAlert(null);
+      return undefined;
+    }
+
+    let unsubscribe = () => {};
+    let active = true;
+
+    const watchInventoryAlert = async () => {
+      const { db, firestoreModule } = await getFirebaseClient();
+      if (!active) return;
+
+      const col = firestoreModule.collection(db, "inventory", user.uid, "items");
+      unsubscribe = firestoreModule.onSnapshot(col, (snap) => {
+        if (!active) return;
+        
+        let hasOut = false;
+        let hasLow = false;
+
+        snap.docs.forEach((doc) => {
+          const data = doc.data();
+          const q = Number(data.quantity) ?? 0;
+          if (q <= 0) {
+            hasOut = true;
+          } else if (q <= 10) {
+            hasLow = true;
+          }
+        });
+
+        if (hasOut) {
+          setInventoryAlert("out");
+        } else if (hasLow) {
+          setInventoryAlert("low");
+        } else {
+          setInventoryAlert(null);
+        }
+      }, (error) => {
+        console.error("Inventory alert sync error:", error);
+      });
+    };
+
+    watchInventoryAlert().catch(() => {});
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [authReady, user, userRole]);
+
+  useEffect(() => {
     successAudioRef.current = new Audio(successSoundPath);
     successAudioRef.current.preload = "none";
 
@@ -2848,6 +2902,12 @@ export default function MpesaDemoLanding() {
           icon: History,
         },
         {
+          id: "inventory",
+          label: "Inventory",
+          description: "Stock management",
+          icon: Package,
+        },
+        {
           id: "settings",
           label: "Settings",
           description: hasPaymentConfig ? "Configured" : "Needs setup",
@@ -2882,7 +2942,7 @@ export default function MpesaDemoLanding() {
       return;
     }
 
-    const isAdminView = ["overview", "operators", "settings"].includes(activeView);
+    const isAdminView = ["overview", "operators", "settings", "inventory"].includes(activeView);
     if (isOperator && isAdminView) {
       setActiveView("payments");
     }
@@ -3390,6 +3450,14 @@ export default function MpesaDemoLanding() {
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} className={isActive ? "text-emerald-400" : "text-slate-600 group-hover:text-slate-400"} />
                       <span className="text-sm font-bold">{item.label}</span>
+                      {item.id === "inventory" && inventoryAlert && (
+                        <AlertTriangle
+                          size={14}
+                          className={`ml-auto shrink-0 ${
+                            inventoryAlert === "out" ? "text-red-500 animate-pulse" : "text-amber-500"
+                          }`}
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -3572,6 +3640,13 @@ export default function MpesaDemoLanding() {
                     Spinner={Spinner}
                   />
 
+                  <InventoryView
+                    activeView={activeView}
+                    user={user}
+                    showToast={showToast}
+                    getFirebaseClient={getFirebaseClient}
+                  />
+
                   <SettingsView
                     activeView={activeView}
                     formatDateTimeLabel={formatDateTimeLabel}
@@ -3604,11 +3679,18 @@ export default function MpesaDemoLanding() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveView(item.id)}
-                    className={`flex flex-1 flex-col items-center justify-center gap-1 transition-all ${
+                    className={`flex flex-1 flex-col items-center justify-center gap-1 transition-all relative ${
                       isActive ? "text-emerald-400" : "text-slate-500"
                     }`}
                   >
-                    <Icon size={20} />
+                    <div className="relative">
+                      <Icon size={20} />
+                      {item.id === "inventory" && inventoryAlert && (
+                        <span className={`absolute -top-1.5 -right-1.5 flex h-2 w-2 rounded-full ${
+                          inventoryAlert === "out" ? "bg-red-500 animate-pulse" : "bg-amber-500"
+                        }`} />
+                      )}
+                    </div>
                     <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                   </button>
                 );
