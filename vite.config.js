@@ -40,6 +40,10 @@ export default defineConfig({
             return 'react-vendor'
           }
 
+          if (id.includes('node_modules/xlsx')) {
+            return 'xlsx-vendor'
+          }
+
           if (
             id.includes('node_modules/jspdf') ||
             id.includes('node_modules/jspdf-autotable')

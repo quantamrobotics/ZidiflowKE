@@ -1,7 +1,6 @@
 /* eslint-disable no-unused-vars */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import * as XLSX from "xlsx";
 import {
   AlertTriangle,
   Archive,
@@ -554,45 +553,51 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   }, [activeView, user?.uid]);
 
   // ── Parse spreadsheet file ─────────────────────────────────────────────────
-  const parseFile = useCallback((file) => {
+  const parseFile = useCallback(async (file) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = e.target.result;
-        const wb = XLSX.read(data, { type: "binary" });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
 
-        if (rows.length === 0) {
-          showToast("The file appears to be empty.", "error");
-          return;
+    try {
+      const XLSX = await import("xlsx");
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = e.target.result;
+          const wb = XLSX.read(data, { type: "binary" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+
+          if (rows.length === 0) {
+            showToast("The file appears to be empty.", "error");
+            return;
+          }
+
+          const headers = Object.keys(rows[0]);
+
+          // Auto-detect column mapping
+          const autoMap = {
+            sku: detectColumn(headers, EXPECTED_COLUMNS.sku),
+            name: detectColumn(headers, EXPECTED_COLUMNS.name),
+            category: detectColumn(headers, EXPECTED_COLUMNS.category),
+            quantity: detectColumn(headers, EXPECTED_COLUMNS.quantity),
+            unitCost: detectColumn(headers, EXPECTED_COLUMNS.unitCost),
+          };
+
+          const needsManual = !autoMap.name || !autoMap.quantity || !autoMap.unitCost;
+
+          if (needsManual) {
+            setMapperData({ headers, rows, autoMap, fileName: file.name });
+            setShowMapper(true);
+          } else {
+            setUploadPreview({ rows, map: autoMap, headers, fileName: file.name });
+          }
+        } catch {
+          showToast("Unable to parse file. Please use a valid .xlsx or .csv file.", "error");
         }
-
-        const headers = Object.keys(rows[0]);
-
-        // Auto-detect column mapping
-        const autoMap = {
-          sku: detectColumn(headers, EXPECTED_COLUMNS.sku),
-          name: detectColumn(headers, EXPECTED_COLUMNS.name),
-          category: detectColumn(headers, EXPECTED_COLUMNS.category),
-          quantity: detectColumn(headers, EXPECTED_COLUMNS.quantity),
-          unitCost: detectColumn(headers, EXPECTED_COLUMNS.unitCost),
-        };
-
-        const needsManual = !autoMap.name || !autoMap.quantity || !autoMap.unitCost;
-
-        if (needsManual) {
-          setMapperData({ headers, rows, autoMap, fileName: file.name });
-          setShowMapper(true);
-        } else {
-          setUploadPreview({ rows, map: autoMap, headers, fileName: file.name });
-        }
-      } catch {
-        showToast("Unable to parse file. Please use a valid .xlsx or .csv file.", "error");
-      }
-    };
-    reader.readAsBinaryString(file);
+      };
+      reader.readAsBinaryString(file);
+    } catch {
+      showToast("Unable to parse file. Please use a valid .xlsx or .csv file.", "error");
+    }
   }, [showToast]);
 
   const handleFileChange = (e) => {
@@ -726,23 +731,29 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   };
 
   // ── Export CSV ─────────────────────────────────────────────────────────────
-  const handleExport = () => {
+  const handleExport = async () => {
     if (items.length === 0) return;
-    const ws = XLSX.utils.json_to_sheet(
-      items.map((item) => ({
-        SKU: item.sku || "",
-        Name: item.name || "",
-        Category: item.category || "",
-        Quantity: item.quantity ?? 0,
-        "Unit Cost (KES)": item.unitCost ?? 0,
-        "Total Value (KES)": ((item.quantity ?? 0) * (item.unitCost ?? 0)).toFixed(2),
-        Status: getStockStatus(item.quantity) === "in" ? "In Stock" : getStockStatus(item.quantity) === "low" ? "Low Stock" : "Out of Stock",
-        "Last Updated": item.updatedAt ? new Date(item.updatedAt).toLocaleString("en-KE") : "",
-      }))
-    );
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Inventory");
-    XLSX.writeFile(wb, `ZidiFlow_Inventory_${new Date().toISOString().split("T")[0]}.csv`);
+
+    try {
+      const XLSX = await import("xlsx");
+      const ws = XLSX.utils.json_to_sheet(
+        items.map((item) => ({
+          SKU: item.sku || "",
+          Name: item.name || "",
+          Category: item.category || "",
+          Quantity: item.quantity ?? 0,
+          "Unit Cost (KES)": item.unitCost ?? 0,
+          "Total Value (KES)": ((item.quantity ?? 0) * (item.unitCost ?? 0)).toFixed(2),
+          Status: getStockStatus(item.quantity) === "in" ? "In Stock" : getStockStatus(item.quantity) === "low" ? "Low Stock" : "Out of Stock",
+          "Last Updated": item.updatedAt ? new Date(item.updatedAt).toLocaleString("en-KE") : "",
+        }))
+      );
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Inventory");
+      XLSX.writeFile(wb, `ZidiFlow_Inventory_${new Date().toISOString().split("T")[0]}.csv`);
+    } catch {
+      showToast("Unable to export inventory right now.", "error");
+    }
   };
 
   // ── Sorting ────────────────────────────────────────────────────────────────
@@ -967,7 +978,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-black text-white">Inventory</h2>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">{items.length} total items · Last synced live</p>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">{items.length} total items</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -1003,9 +1014,9 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
             <StatCard
               icon={Package}
-              label="Total SKUs"
+              label="Total Products"
               value={formatNumber(stats.totalItems)}
-              sub="unique items"
+              sub="Unique Items"
               colorClass="text-slate-300"
               bgClass="bg-white/[0.03]"
               borderClass="border-white/10"
@@ -1014,7 +1025,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
               icon={Tag}
               label="Stock Value"
               value={`KES ${formatKES(stats.totalValue)}`}
-              sub="cost × quantity"
+              sub="Total Inventory Value"
               colorClass="text-indigo-400"
               bgClass="bg-indigo-500/[0.04]"
               borderClass="border-indigo-500/20"
@@ -1055,7 +1066,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 <div className="flex items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 px-5 py-3">
                   <PackageX size={16} className="text-red-400 shrink-0" />
                   <p className="text-sm font-semibold text-slate-300">
-                    <span className="font-black text-red-400">{stats.outOfStock} item{stats.outOfStock > 1 ? "s" : ""}</span> out of stock — reorder immediately.
+                    <span className="font-black text-red-400">{stats.outOfStock} item{stats.outOfStock > 1 ? "s" : ""}</span> out of stock — place order immediately !
                   </p>
                 </div>
               )}
@@ -1078,7 +1089,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, SKU, or category..."
+                placeholder="Name, SKU, or category..."
                 className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 pl-10 pr-10 text-sm font-medium text-white outline-none placeholder:text-slate-600 focus:border-emerald-500/40 focus:ring-1 focus:ring-emerald-500/10 transition"
               />
               {search && (

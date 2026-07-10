@@ -1922,7 +1922,8 @@ export default function MpesaDemoLanding() {
 
         snap.docs.forEach((doc) => {
           const data = doc.data();
-          const q = Number(data.quantity) ?? 0;
+          const parsedQty = Number(data.quantity);
+          const q = Number.isFinite(parsedQty) && !Number.isNaN(parsedQty) ? parsedQty : 0;
           if (q <= 0) {
             hasOut = true;
           } else if (q <= 10) {
