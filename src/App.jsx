@@ -3590,6 +3590,7 @@ export default function MpesaDemoLanding() {
                     activeView={activeView}
                     collectionMetrics={collectionMetrics}
                     dailyMetrics={dailyMetrics}
+                    metricsTransactions={metricsTransactions}
                     formatAmount={formatAmount}
                     operators={operators}
                     summary={overviewSummary}

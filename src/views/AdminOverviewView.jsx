@@ -26,6 +26,7 @@ export default function AdminOverviewView({
   operators,
   summary,
   loading,
+  metricsTransactions,
 }) {
   const [chartType, setChartType] = useState("line");
   const [chartWidth, setChartWidth] = useState(
@@ -45,8 +46,22 @@ export default function AdminOverviewView({
   ).length;
 
   const trendData = useMemo(() => {
-    if (!dailyMetrics || dailyMetrics.length === 0) return [];
-    
+    // We aggregate daily totals from metricsTransactions to supplement dailyMetrics.
+    const transactionDailyMap = {};
+    if (metricsTransactions) {
+      metricsTransactions.forEach(tx => {
+        if (tx.status !== "Complete") return;
+        const dateKey = String(tx.date || "").trim();
+        if (!dateKey) return;
+        
+        if (!transactionDailyMap[dateKey]) {
+          transactionDailyMap[dateKey] = { total: 0, count: 0 };
+        }
+        transactionDailyMap[dateKey].total += Number(tx.amount) || 0;
+        transactionDailyMap[dateKey].count += 1;
+      });
+    }
+
     // Get last 7 days including today
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -55,16 +70,24 @@ export default function AdminOverviewView({
       const dateKey = d.toISOString().split("T")[0];
       const label = d.toLocaleDateString("en-KE", { weekday: "short" });
       
-      const dayData = dailyMetrics.find(m => m.date === dateKey);
+      const metricDay = (dailyMetrics || []).find(m => m.date === dateKey);
+      const txDay = transactionDailyMap[dateKey];
+      
+      const metricTotal = metricDay ? Number(metricDay.total) : 0;
+      const metricCount = metricDay ? Number(metricDay.count) : 0;
+      
+      const txTotal = txDay ? txDay.total : 0;
+      const txCount = txDay ? txDay.count : 0;
+
       days.push({
         label,
-        total: dayData ? Number(dayData.total) : 0,
-        count: dayData ? Number(dayData.count) : 0,
+        total: Math.max(metricTotal, txTotal),
+        count: Math.max(metricCount, txCount),
         date: dateKey
       });
     }
     return days;
-  }, [dailyMetrics]);
+  }, [dailyMetrics, metricsTransactions]);
 
   if (activeView !== "overview") return null;
 
