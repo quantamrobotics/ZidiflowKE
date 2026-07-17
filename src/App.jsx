@@ -31,6 +31,7 @@ import {
   ArrowLeft,
   TrendingUp,
   SendHorizontal,
+  ShoppingCart,
   Clock,
   ChevronDown,
   ReceiptText,
@@ -46,7 +47,7 @@ import AdminOverviewView from "./views/AdminOverviewView";
 import HistoryView from "./views/HistoryView";
 import InventoryView from "./views/InventoryView";
 import OperatorsView from "./views/OperatorsView";
-import PaymentsView from "./views/PaymentsView";
+import CheckoutView from "./views/CheckoutView";
 import SettingsView from "./views/SettingsView";
 
 const backendBaseUrl =
@@ -1310,7 +1311,7 @@ export default function MpesaDemoLanding() {
       // Session lock is already claimed by the backend for operators
       await loadUserProfile(userCredential.user);
       setAuthEntryMode("select");
-      setActiveView("payments");
+      setActiveView("checkout");
       showToast("Operator logged in successfully.", "success");
       return data;
     } catch (error) {
@@ -2885,10 +2886,10 @@ export default function MpesaDemoLanding() {
           icon: LayoutDashboard,
         },
         {
-          id: "payments",
-          label: "Payments",
-          description: "Request STK payments",
-          icon: CreditCard,
+          id: "checkout",
+          label: "Checkout",
+          description: "Process orders",
+          icon: ShoppingCart,
         },
         {
           id: "operators",
@@ -2917,10 +2918,10 @@ export default function MpesaDemoLanding() {
       ]
         : [
         {
-          id: "payments",
-          label: "Payments",
-          description: "Request STK payments",
-          icon: CreditCard,
+          id: "checkout",
+          label: "Checkout",
+          description: "Process orders",
+          icon: ShoppingCart,
         },
         {
           id: "history",
@@ -2939,13 +2940,13 @@ export default function MpesaDemoLanding() {
     if (!authReady || !user || !userRole) return;
     
     if (!activeView) {
-      setActiveView(isAdmin ? "overview" : "payments");
+      setActiveView(isAdmin ? "overview" : "checkout");
       return;
     }
 
     const isAdminView = ["overview", "operators", "settings", "inventory"].includes(activeView);
     if (isOperator && isAdminView) {
-      setActiveView("payments");
+      setActiveView("checkout");
     }
   }, [activeView, user, userRole, isOperator, isAdmin, authReady]);
 
@@ -3585,7 +3586,7 @@ export default function MpesaDemoLanding() {
                     loading={metricsLoading}
                   />
 
-                  <PaymentsView
+                  <CheckoutView
                     activeView={activeView}
                     amount={amount}
                     handleSubmit={handleSubmit}
@@ -3593,12 +3594,15 @@ export default function MpesaDemoLanding() {
                     loading={loading}
                     paymentFeedbackClasses={paymentFeedbackClasses}
                     paymentFeedbackText={paymentFeedbackText}
-                    paymentNote={paymentNote}
                     phone={phone}
                     setAmount={setAmount}
-                    setPaymentNote={setPaymentNote}
                     setPhone={setPhone}
-                    setShowCalculator={setShowCalculator}
+                    effectiveUserUid={effectiveUserUid}
+                    isOperator={isOperator}
+                    operatorProfile={operatorProfile}
+                    setLatestReceiptTransaction={setLatestReceiptTransaction}
+                    getFirebaseClient={getFirebaseClient}
+                    latestReceiptTransaction={latestReceiptTransaction}
                   />
 
                   <HistoryView
