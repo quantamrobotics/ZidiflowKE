@@ -3135,6 +3135,12 @@ export default function MpesaDemoLanding() {
           icon: ShoppingCart,
         },
         {
+          id: "inventory",
+          label: "Inventory",
+          description: "Stock management",
+          icon: Package,
+        },
+        {
           id: "operators",
           label: "Operators",
           description: `${operators.length} employees`,
@@ -3145,12 +3151,6 @@ export default function MpesaDemoLanding() {
           label: "History",
           description: `${filteredTransactions.length} records`,
           icon: History,
-        },
-        {
-          id: "inventory",
-          label: "Inventory",
-          description: "Stock management",
-          icon: Package,
         },
         {
           id: "settings",
