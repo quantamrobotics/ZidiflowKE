@@ -2579,263 +2579,496 @@ export default function MpesaDemoLanding() {
 
   const generateReceiptPdf = async (receipt) => {
     const { jsPDF } = await import("jspdf");
-    const doc = new jsPDF({
-      unit: "mm",
-      format: [80, 170],
-    });
 
-    const pageWidth = 80;
-    const margin = 8;
-    const center = pageWidth / 2;
-    const emerald = [16, 185, 129];
-    const ink = [17, 24, 39];
-    const muted = [100, 116, 139];
+    const isCash = receipt.paymentMethod === "Cash" || receipt.paymentMethod === "CASH";
+    const items = receipt.items || [];
 
-    doc.setFillColor(248, 246, 239);
-    doc.rect(0, 0, pageWidth, 170, "F");
+    // Dynamic height: header ~70mm + items ~6mm each + footer ~40mm
+    const pageH = Math.max(160, 80 + items.length * 7 + 60);
+    const doc = new jsPDF({ unit: "mm", format: [80, pageH] });
 
-    doc.setTextColor(17, 24, 39);
+    const W = 80;
+    const M = 7;
+    const C = W / 2;
+
+    // ── Background ──────────────────────────────────────────
+    doc.setFillColor(10, 12, 10);
+    doc.rect(0, 0, W, pageH, "F");
+
+    // Subtle emerald glow at top
+    doc.setFillColor(16, 185, 129);
+    doc.setGState(doc.GState({ opacity: 0.06 }));
+    doc.ellipse(C, 0, 50, 25, "F");
+    doc.setGState(doc.GState({ opacity: 1 }));
+
+    // ── Logo area ─────────────────────────────────────────
+    // Circle
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(0.6);
+    doc.circle(C, 14, 7);
+
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(30);
-    doc.setTextColor(225, 229, 224);
-    doc.text("ZidiFlow", center, 92, {
-      align: "center",
-      angle: -25,
-    });
-
-    doc.setTextColor(...ink);
-    doc.setDrawColor(17, 24, 39);
-    doc.circle(center, 13, 5);
     doc.setFontSize(8);
-    doc.text("ZF", center, 15, { align: "center" });
+    doc.setTextColor(16, 185, 129);
+    doc.text("ZF", C, 16.5, { align: "center" });
 
-    doc.setFontSize(12);
-    doc.text(receipt.businessName, center, 26, {
-      align: "center",
-      maxWidth: pageWidth - margin * 2,
-    });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(...muted);
-    doc.text("PAYMENT RECEIPT", center, 31, { align: "center" });
-
-    doc.setLineDashPattern([1, 1], 0);
-    doc.line(margin, 38, pageWidth - margin, 38);
-    doc.line(margin, 57, pageWidth - margin, 57);
+    // Business name
+    doc.setFontSize(11);
+    doc.setTextColor(255, 255, 255);
+    doc.text(receipt.businessName, C, 29, { align: "center", maxWidth: W - M * 2 });
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
-    doc.text("AMOUNT PAID", center, 45, { align: "center" });
+    doc.setTextColor(100, 116, 139);
+    doc.text(isCash ? "CASH RECEIPT" : "M-PESA RECEIPT", C, 35, { align: "center" });
+
+    // ── Dashed separator ─────────────────────────────────
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.setDrawColor(40, 50, 45);
+    doc.line(M, 40, W - M, 40);
+    doc.setLineDashPattern([], 0);
+
+    // ── Amount block ─────────────────────────────────────
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text("AMOUNT PAID", C, 47, { align: "center" });
+
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.setTextColor(...ink);
-    doc.text(`KES ${receipt.amount}`, center, 53, { align: "center" });
+    doc.setFontSize(22);
+    doc.setTextColor(16, 185, 129);
+    doc.text(`KES ${receipt.amount}`, C, 57, { align: "center" });
 
+    // ── Dashed separator ─────────────────────────────────
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.setDrawColor(40, 50, 45);
+    doc.line(M, 62, W - M, 62);
+    doc.setLineDashPattern([], 0);
+
+    // ── Item lines ────────────────────────────────────────
+    let y = 68;
+    if (items.length > 0) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.setTextColor(60, 80, 70);
+      doc.text("QTY  ITEM", M, y);
+      doc.text("AMOUNT", W - M, y, { align: "right" });
+      y += 4;
+
+      doc.setLineDashPattern([0.8, 1.2], 0);
+      doc.setDrawColor(30, 40, 35);
+      doc.line(M, y, W - M, y);
+      doc.setLineDashPattern([], 0);
+      y += 4;
+
+      items.forEach((item) => {
+        const lineTotal = (Number(item.quantity) * Number(item.unitCost)).toLocaleString();
+        const label = `${item.quantity}×  ${item.name}`;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(200, 210, 205);
+        const lines = doc.splitTextToSize(label, 48);
+        doc.text(lines, M, y);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(255, 255, 255);
+        doc.text(`${lineTotal}`, W - M, y, { align: "right" });
+        y += Math.max(6, lines.length * 4 + 1);
+      });
+
+      // Subtotal line
+      y += 2;
+      doc.setLineDashPattern([0.8, 1.2], 0);
+      doc.setDrawColor(30, 40, 35);
+      doc.line(M, y, W - M, y);
+      doc.setLineDashPattern([], 0);
+      y += 5;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text("TOTAL", M, y);
+      doc.setTextColor(16, 185, 129);
+      doc.text(`KES ${receipt.amount}`, W - M, y, { align: "right" });
+      y += 8;
+
+      doc.setLineDashPattern([1.5, 1.5], 0);
+      doc.setDrawColor(40, 50, 45);
+      doc.line(M, y, W - M, y);
+      doc.setLineDashPattern([], 0);
+      y += 6;
+    }
+
+    // ── Detail rows ───────────────────────────────────────
     const rows = [
-      ["METHOD", receipt.paymentMethod.toUpperCase()],
-      receipt.paymentMethod === "M-Pesa" ? ["M-PESA CODE", receipt.mpesaCode] : null,
-      ["REFERENCE", receipt.reference],
+      ["METHOD", isCash ? "Cash" : "M-Pesa"],
+      ...(isCash ? [
+        receipt.tenderedAmount ? ["TENDERED", `KES ${receipt.tenderedAmount}`] : null,
+        receipt.balance !== null && receipt.balance !== undefined ? ["CHANGE", `KES ${receipt.balance}`] : null,
+      ] : [
+        ["M-PESA CODE", receipt.mpesaCode],
+        ["CUSTOMER", receipt.phone],
+      ]),
       ["OPERATOR", receipt.operator],
-      receipt.paymentMethod === "M-Pesa" ? ["CUSTOMER", receipt.phone] : null,
       ["DATE", receipt.timestamp],
-      receipt.tenderedAmount ? ["TENDERED", `KES ${receipt.tenderedAmount}`] : null,
-      receipt.balance ? ["CHANGE", `KES ${receipt.balance}`] : null,
     ].filter(Boolean);
 
-    let y = 68;
     rows.forEach(([label, value]) => {
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-      doc.setTextColor(...muted);
-      doc.text(label, margin, y);
+      doc.setFontSize(6.5);
+      doc.setTextColor(60, 80, 70);
+      doc.text(label, M, y);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(...ink);
-      const lines = doc.splitTextToSize(String(value), 37);
-      doc.text(lines, pageWidth - margin, y, { align: "right" });
-      y += Math.max(8, lines.length * 4 + 2);
+      doc.setFontSize(7);
+      doc.setTextColor(200, 210, 205);
+      const lines = doc.splitTextToSize(String(value), 38);
+      doc.text(lines, W - M, y, { align: "right" });
+      y += Math.max(7, lines.length * 4 + 2);
     });
 
-    doc.setDrawColor(148, 163, 184);
-    doc.line(margin, y + 2, pageWidth - margin, y + 2);
+    // ── Footer ────────────────────────────────────────────
+    y += 4;
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.setDrawColor(40, 50, 45);
+    doc.line(M, y, W - M, y);
+    doc.setLineDashPattern([], 0);
+    y += 8;
+
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(...emerald);
-    doc.text("THANK YOU", center, y + 12, { align: "center" });
+    doc.setFontSize(10);
+    doc.setTextColor(16, 185, 129);
+    doc.text("THANK YOU", C, y, { align: "center" });
+    y += 6;
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6);
-    doc.setTextColor(...muted);
-    doc.text("Powered by ZidiFlow", center, y + 18, { align: "center" });
+    doc.setTextColor(40, 50, 45);
+    doc.text("Powered by ZidiFlow · zidiflow.com", C, y, { align: "center" });
 
     doc.save(`Receipt-${receipt.mpesaCode || receipt.id}.pdf`);
   };
 
-  const getReceiptPrintHtml = (receipt) => `
-<!doctype html>
-<html>
-  <head>
-    <title>Receipt ${escapeReceiptHtml(receipt.mpesaCode)}</title>
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: #f3f4f6;
-        color: #111827;
-        font-family: "JetBrains Mono", "Courier New", monospace;
-      }
-      .page {
-        min-height: 100vh;
-        display: grid;
-        place-items: start center;
-        padding: 24px;
-      }
-      .receipt {
-        position: relative;
-        width: 302px;
-        overflow: hidden;
-        background: #f8f6ef;
-        padding: 28px 24px;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
-      }
-      .watermark {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        transform: rotate(-18deg);
-        color: rgba(17, 24, 39, 0.045);
-        font: 900 52px Arial, sans-serif;
-        letter-spacing: -4px;
-        pointer-events: none;
-      }
-      .content { position: relative; }
-      .logo {
-        width: 42px;
-        height: 42px;
-        margin: 0 auto 10px;
-        border: 1px solid rgba(17, 24, 39, 0.24);
-        border-radius: 999px;
-        display: grid;
-        place-items: center;
-        font: 900 12px Arial, sans-serif;
-      }
-      h1 {
-        margin: 0;
-        text-align: center;
-        font-size: 14px;
-        text-transform: uppercase;
-        letter-spacing: 1.5px;
-      }
-      .subtitle {
-        margin: 6px 0 18px;
-        text-align: center;
-        color: #64748b;
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: 3px;
-      }
-      .amount {
-        border: 1px dashed rgba(100, 116, 139, 0.75);
-        border-left: 0;
-        border-right: 0;
-        padding: 14px 0;
-        text-align: center;
-      }
-      .amount span {
-        display: block;
-        color: #64748b;
-        font-size: 10px;
-        letter-spacing: 2px;
-      }
-      .amount strong {
-        display: block;
-        margin-top: 4px;
-        font: 900 24px Arial, sans-serif;
-      }
-      .rows { margin-top: 18px; }
-      .row {
-        display: flex;
-        gap: 12px;
-        justify-content: space-between;
-        margin: 9px 0;
-        font-size: 11px;
-        line-height: 1.35;
-      }
-      .row span {
-        flex: 0 0 86px;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      .row strong {
-        text-align: right;
-        overflow-wrap: anywhere;
-      }
-      .footer {
-        margin-top: 18px;
-        border-top: 1px dashed rgba(100, 116, 139, 0.75);
-        padding-top: 14px;
-        text-align: center;
-      }
-      .footer strong {
-        display: block;
-        color: #059669;
-        font-size: 10px;
-        letter-spacing: 2px;
-      }
-      .footer span {
-        display: block;
-        margin-top: 6px;
-        color: #94a3b8;
-        font-size: 9px;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-      }
-      @media print {
-        body { background: #fff; }
-        .page { min-height: auto; padding: 0; }
-        .receipt { width: 80mm; box-shadow: none; }
-        @page { margin: 6mm; size: 80mm auto; }
-      }
-    </style>
-  </head>
-  <body>
-    <main class="page">
-      <section class="receipt">
-        <div class="watermark">ZidiFlow</div>
-        <div class="content">
-          <div class="logo">ZF</div>
-          <h1>${escapeReceiptHtml(receipt.businessName)}</h1>
-          <p class="subtitle">Payment Receipt</p>
-          <div class="amount">
-            <span>Amount Paid</span>
-            <strong>KES ${escapeReceiptHtml(receipt.amount)}</strong>
-          </div>
-          <div class="rows">
-            <div class="row"><span>Method</span><strong>${escapeReceiptHtml(receipt.paymentMethod)}</strong></div>
-            ${receipt.paymentMethod === 'M-Pesa' ? `<div class="row"><span>M-Pesa Code</span><strong>${escapeReceiptHtml(receipt.mpesaCode)}</strong></div>` : ''}
-            <div class="row"><span>Reference</span><strong>${escapeReceiptHtml(receipt.reference)}</strong></div>
-            <div class="row"><span>Operator</span><strong>${escapeReceiptHtml(receipt.operator)}</strong></div>
-            ${receipt.paymentMethod === 'M-Pesa' ? `<div class="row"><span>Customer</span><strong>${escapeReceiptHtml(receipt.phone)}</strong></div>` : ''}
-            <div class="row"><span>Date</span><strong>${escapeReceiptHtml(receipt.timestamp)}</strong></div>
-            ${receipt.tenderedAmount ? `<div class="row"><span>Tendered</span><strong>KES ${escapeReceiptHtml(receipt.tenderedAmount)}</strong></div>` : ''}
-            ${receipt.balance ? `<div class="row"><span>Change</span><strong>KES ${escapeReceiptHtml(receipt.balance)}</strong></div>` : ''}
-          </div>
-          <div class="footer">
-            <strong>THANK YOU</strong>
-            <span>Powered by ZidiFlow</span>
-          </div>
-        </div>
-      </section>
-    </main>
-    <script>
-      window.addEventListener("load", () => {
-        window.focus();
-        window.print();
-      });
-    </script>
-  </body>
-</html>`;
+  const getReceiptPrintHtml = (receipt) => {
+    const isCash = receipt.paymentMethod === "Cash" || receipt.paymentMethod === "CASH";
+    const items = receipt.items || [];
+    const itemRows = items.map(it => `
+      <tr class="item-row">
+        <td class="item-name">${escapeReceiptHtml(String(it.name))}</td>
+        <td class="item-qty">${escapeReceiptHtml(String(it.quantity))}</td>
+        <td class="item-price">${(Number(it.quantity) * Number(it.unitCost)).toLocaleString()}</td>
+      </tr>`).join("");
 
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Receipt · ${escapeReceiptHtml(receipt.businessName)}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0c0a;
+      color: #e2e8e4;
+      font-family: 'Space Mono', 'Courier New', monospace;
+      min-height: 100vh;
+      display: grid;
+      place-items: start center;
+      padding: 32px 16px;
+    }
+
+    .receipt {
+      width: 320px;
+      background: #0d120e;
+      border: 1px solid rgba(16,185,129,0.15);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
+    }
+
+    /* ── Green top strip ── */
+    .top-strip {
+      background: linear-gradient(135deg, #10b981, #059669);
+      padding: 20px 24px 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .top-strip::before {
+      content: '';
+      position: absolute;
+      top: -30px; right: -30px;
+      width: 100px; height: 100px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+    }
+    .brand-circle {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.25);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 10px;
+      font-size: 13px; font-weight: 700; color: #fff;
+      letter-spacing: 1px;
+    }
+    .biz-name {
+      font-size: 14px; font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      line-height: 1.3;
+    }
+    .receipt-type {
+      margin-top: 4px;
+      font-size: 9px; font-weight: 400;
+      color: rgba(255,255,255,0.65);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    /* ── Amount block ── */
+    .amount-block {
+      background: #080c09;
+      padding: 20px 24px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .amount-label {
+      font-size: 9px; font-weight: 400;
+      color: #4b5563;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .amount-value {
+      font-size: 36px; font-weight: 700;
+      color: #10b981;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .amount-value .currency {
+      font-size: 15px;
+      color: #059669;
+      font-weight: 400;
+      margin-right: 2px;
+      vertical-align: super;
+    }
+
+    /* ── Items table ── */
+    .items-section {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .items-header {
+      display: grid;
+      grid-template-columns: 1fr 28px 72px;
+      gap: 8px;
+      font-size: 8px; font-weight: 700;
+      color: #374151;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      margin-bottom: 4px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    .item-row td {
+      padding: 5px 0;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .item-name { color: #c9d5ce; width: 100%; }
+    .item-qty  { color: #6b7280; text-align: center; white-space: nowrap; padding: 0 6px; }
+    .item-price { color: #e2e8e4; text-align: right; font-weight: 700; white-space: nowrap; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .total-label {
+      font-size: 9px; font-weight: 700;
+      color: #374151;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .total-value {
+      font-size: 14px; font-weight: 700;
+      color: #10b981;
+    }
+
+    /* ── Detail rows ── */
+    .details {
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 5px 0;
+      font-size: 10px;
+      line-height: 1.5;
+    }
+    .detail-label {
+      color: #374151;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-size: 9px;
+      flex-shrink: 0;
+    }
+    .detail-value {
+      color: #9ca3af;
+      text-align: right;
+      overflow-wrap: anywhere;
+      font-weight: 700;
+    }
+    .highlight { color: #10b981; }
+
+    /* ── Cash summary pill ── */
+    .cash-summary {
+      margin: 0 20px 14px;
+      background: rgba(16,185,129,0.07);
+      border: 1px solid rgba(16,185,129,0.15);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cash-summary .cs-label { font-size: 9px; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 1.5px; }
+    .cash-summary .cs-val   { font-size: 16px; font-weight: 700; color: #10b981; }
+
+    /* ── Footer ── */
+    .footer {
+      padding: 16px 24px 20px;
+      text-align: center;
+    }
+    .thank-you {
+      font-size: 11px; font-weight: 700;
+      color: #10b981;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .powered-by {
+      font-size: 8px;
+      color: #1f2d23;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* ── Print styles ── */
+    @media print {
+      body { background: #fff; padding: 0; }
+      .receipt {
+        width: 80mm;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: #fff;
+        color: #000;
+      }
+      .top-strip { background: #000; }
+      .brand-circle { background: transparent; border-color: #fff; }
+      .biz-name, .receipt-type { color: #fff; }
+      .amount-block { background: #f9fafb; }
+      .amount-value { color: #059669; }
+      .amount-value .currency { color: #059669; }
+      .item-name { color: #111; }
+      .item-qty  { color: #6b7280; }
+      .item-price { color: #111; }
+      .total-value { color: #059669; }
+      .detail-value { color: #374151; }
+      .highlight { color: #059669; }
+      .cash-summary { background: #f0fdf4; border-color: #bbf7d0; }
+      .cash-summary .cs-label { color: #059669; }
+      .cash-summary .cs-val   { color: #047857; }
+      .footer { border-top: 1px dashed #d1d5db; }
+      .thank-you { color: #059669; }
+      .powered-by { color: #9ca3af; }
+      @page { margin: 4mm; size: 80mm auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+
+    <div class="top-strip">
+      <div class="brand-circle">ZF</div>
+      <div class="biz-name">${escapeReceiptHtml(receipt.businessName)}</div>
+      <div class="receipt-type">${isCash ? "Cash Receipt" : "M-Pesa Receipt"}</div>
+    </div>
+
+    <div class="amount-block">
+      <div class="amount-label">Amount Paid</div>
+      <div class="amount-value"><span class="currency">KES</span>${escapeReceiptHtml(receipt.amount)}</div>
+    </div>
+
+    ${items.length > 0 ? `
+    <div class="items-section">
+      <div class="items-header">
+        <span>Item</span><span style="text-align:center">Qty</span><span style="text-align:right">Amount</span>
+      </div>
+      <table>
+        <tbody>${itemRows}</tbody>
+      </table>
+      <div class="total-row">
+        <span class="total-label">Total</span>
+        <span class="total-value">KES ${escapeReceiptHtml(receipt.amount)}</span>
+      </div>
+    </div>` : ""}
+
+    <div class="details">
+      <div class="detail-row">
+        <span class="detail-label">Method</span>
+        <span class="detail-value highlight">${escapeReceiptHtml(receipt.paymentMethod)}</span>
+      </div>
+      ${!isCash ? `
+      <div class="detail-row">
+        <span class="detail-label">M-Pesa Code</span>
+        <span class="detail-value">${escapeReceiptHtml(receipt.mpesaCode)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Customer</span>
+        <span class="detail-value">${escapeReceiptHtml(receipt.phone)}</span>
+      </div>` : ""}
+      <div class="detail-row">
+        <span class="detail-label">Operator</span>
+        <span class="detail-value">${escapeReceiptHtml(receipt.operator)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Date</span>
+        <span class="detail-value">${escapeReceiptHtml(receipt.timestamp)}</span>
+      </div>
+    </div>
+
+    ${isCash && receipt.tenderedAmount ? `
+    <div class="cash-summary">
+      <div>
+        <div class="cs-label">Tendered</div>
+        <div class="cs-val">KES ${escapeReceiptHtml(receipt.tenderedAmount)}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="cs-label">Change</div>
+        <div class="cs-val">KES ${escapeReceiptHtml(String(receipt.balance))}</div>
+      </div>
+    </div>` : ""}
+
+    <div class="footer">
+      <div class="thank-you">Thank You</div>
+      <div class="powered-by">Powered by ZidiFlow</div>
+    </div>
+
+  </div>
+  <script>window.addEventListener('load',()=>{window.focus();window.print();});<\/script>
+</body>
+</html>`;
+  };
   const handlePrintReceipt = () => {
     if (!receiptData || receiptActionUsed) return;
 
