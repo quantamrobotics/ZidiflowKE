@@ -34,6 +34,7 @@ export default function CheckoutView({
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash"); // 'cash' | 'mpesa'
   const [cashLoading, setCashLoading] = useState(false);
+  const [tenderedAmount, setTenderedAmount] = useState("");
 
   // Load inventory
   useEffect(() => {
@@ -105,7 +106,11 @@ export default function CheckoutView({
   };
 
   const handleCashPayment = async () => {
-    if (cartTotal <= 0) return;
+    const tendered = Number(tenderedAmount);
+    if (cartTotal <= 0 || tendered < cartTotal) {
+      return; // or handle error visually if needed
+    }
+    const balance = tendered - cartTotal;
     setCashLoading(true);
     try {
       const { db, firestoreModule } = await getFirebaseClient();
@@ -127,6 +132,9 @@ export default function CheckoutView({
         status: "Complete",
         date: dateStr,
         time: timeStr,
+        paymentMethod: "CASH",
+        tenderedAmount: tendered,
+        balance: balance,
         timestamp: firestoreModule.serverTimestamp(),
         items: cart.map(c => ({ id: c.id, name: c.name, quantity: c.quantity, unitCost: c.unitCost }))
       };
@@ -320,10 +328,30 @@ export default function CheckoutView({
           )}
 
           {paymentMethod === "cash" && (
-            <div className="animate-slide-up">
+            <div className="space-y-4 animate-slide-up">
+              <div className="relative group">
+                <Wallet size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors" />
+                <input
+                  type="number"
+                  value={tenderedAmount}
+                  onChange={(e) => setTenderedAmount(e.target.value)}
+                  placeholder="Amount Tendered (KES)"
+                  min={cartTotal}
+                  className="w-full rounded-xl border border-white/5 bg-white/5 px-4 py-3 pl-11 text-sm font-bold text-white outline-none transition focus:border-emerald-500/40"
+                  required
+                />
+              </div>
+
+              {Number(tenderedAmount) > 0 && Number(tenderedAmount) >= cartTotal && (
+                <div className="flex items-end justify-between px-2">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Change Due</span>
+                  <span className="text-xl font-black text-emerald-400">KES {(Number(tenderedAmount) - cartTotal).toLocaleString()}</span>
+                </div>
+              )}
+
               <button
                 onClick={handleCashPayment}
-                disabled={cashLoading || cartTotal === 0}
+                disabled={cashLoading || cartTotal === 0 || Number(tenderedAmount) < cartTotal}
                 className="w-full rounded-xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-all hover:bg-slate-200 active:scale-95 disabled:opacity-50"
               >
                 {cashLoading ? "Processing..." : "Complete Cash Payment"}

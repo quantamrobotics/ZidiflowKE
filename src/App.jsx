@@ -55,7 +55,7 @@ const backendBaseUrl =
 const successSoundPath = "/success.mp3";
 const HIGH_PRIORITY_TOAST_DURATION_MS = 5000;
 const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
-const DEFAULT_HISTORY_LIMIT = 1000;
+const DEFAULT_HISTORY_LIMIT = 20000;
 const HISTORY_QUERY_DEBOUNCE_MS = 400;
 const RECEIPT_ACTION_STORAGE_KEY = "zidiflow-receipt-actions";
 const emptyMpesaSettings = {
@@ -2556,6 +2556,10 @@ export default function MpesaDemoLanding() {
         mpesaSettings.businessName ||
         "ZidiFlow",
       phone: formatPhoneDisplay(transaction.phone),
+      paymentMethod: transaction.paymentMethod || (transaction.phone === "CASH" ? "Cash" : "M-Pesa"),
+      tenderedAmount: transaction.tenderedAmount ? formatAmount(transaction.tenderedAmount) : null,
+      balance: transaction.balance !== undefined ? formatAmount(transaction.balance) : null,
+      items: transaction.items || []
     };
   };
 
@@ -2628,12 +2632,15 @@ export default function MpesaDemoLanding() {
     doc.text(`KES ${receipt.amount}`, center, 53, { align: "center" });
 
     const rows = [
-      ["M-PESA CODE", receipt.mpesaCode],
+      ["METHOD", receipt.paymentMethod.toUpperCase()],
+      receipt.paymentMethod === "M-Pesa" ? ["M-PESA CODE", receipt.mpesaCode] : null,
       ["REFERENCE", receipt.reference],
       ["OPERATOR", receipt.operator],
-      ["CUSTOMER", receipt.phone],
+      receipt.paymentMethod === "M-Pesa" ? ["CUSTOMER", receipt.phone] : null,
       ["DATE", receipt.timestamp],
-    ];
+      receipt.tenderedAmount ? ["TENDERED", `KES ${receipt.tenderedAmount}`] : null,
+      receipt.balance ? ["CHANGE", `KES ${receipt.balance}`] : null,
+    ].filter(Boolean);
 
     let y = 68;
     rows.forEach(([label, value]) => {
@@ -2804,11 +2811,14 @@ export default function MpesaDemoLanding() {
             <strong>KES ${escapeReceiptHtml(receipt.amount)}</strong>
           </div>
           <div class="rows">
-            <div class="row"><span>M-Pesa Code</span><strong>${escapeReceiptHtml(receipt.mpesaCode)}</strong></div>
+            <div class="row"><span>Method</span><strong>${escapeReceiptHtml(receipt.paymentMethod)}</strong></div>
+            ${receipt.paymentMethod === 'M-Pesa' ? `<div class="row"><span>M-Pesa Code</span><strong>${escapeReceiptHtml(receipt.mpesaCode)}</strong></div>` : ''}
             <div class="row"><span>Reference</span><strong>${escapeReceiptHtml(receipt.reference)}</strong></div>
             <div class="row"><span>Operator</span><strong>${escapeReceiptHtml(receipt.operator)}</strong></div>
-            <div class="row"><span>Customer</span><strong>${escapeReceiptHtml(receipt.phone)}</strong></div>
+            ${receipt.paymentMethod === 'M-Pesa' ? `<div class="row"><span>Customer</span><strong>${escapeReceiptHtml(receipt.phone)}</strong></div>` : ''}
             <div class="row"><span>Date</span><strong>${escapeReceiptHtml(receipt.timestamp)}</strong></div>
+            ${receipt.tenderedAmount ? `<div class="row"><span>Tendered</span><strong>KES ${escapeReceiptHtml(receipt.tenderedAmount)}</strong></div>` : ''}
+            ${receipt.balance ? `<div class="row"><span>Change</span><strong>KES ${escapeReceiptHtml(receipt.balance)}</strong></div>` : ''}
           </div>
           <div class="footer">
             <strong>THANK YOU</strong>
