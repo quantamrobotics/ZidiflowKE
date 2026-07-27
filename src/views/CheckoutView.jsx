@@ -50,6 +50,7 @@ export default function CheckoutView({
   setLatestReceiptTransaction,
   getFirebaseClient,
   latestReceiptTransaction,
+  onCartSnapshot,
 }) {
   const [inventory, setInventory] = useState([]);
   const [cart, setCart] = useState([]);
@@ -109,6 +110,7 @@ export default function CheckoutView({
   }, [latestReceiptTransaction, activeView, setPhone]);
 
   // ── Sync total to App-level amount state ───────────
+  // unitCost in cart is already the effective (possibly sale) price
   const cartSubtotal = cart.reduce((s, i) => s + i.quantity * (Number(i.unitCost) || 0), 0);
   
   const discountAmount = discountType === "percent"
@@ -116,6 +118,12 @@ export default function CheckoutView({
     : Number(discountValue) || 0;
   
   const cartTotal = Math.max(0, cartSubtotal - discountAmount);
+
+  // Total savings from active sale promotions on items in cart
+  const saleSavings = cart.reduce((s, i) => {
+    if (!i.onSale || !i.originalUnitCost) return s;
+    return s + i.quantity * (i.originalUnitCost - i.unitCost);
+  }, 0);
 
   useEffect(() => {
     if (cartTotal > 0 && Number(amount) !== cartTotal) setAmount(String(cartTotal));
@@ -157,15 +165,42 @@ export default function CheckoutView({
     setActiveSuggestionIdx(matches.length > 0 ? 0 : -1);
   }, [search, inventory]);
 
+  // ── Check if item is currently on an active sale ───
+  const getEffectiveUnitCost = (item) => {
+    if (!item?.salePrice) return Number(item.unitCost) || 0;
+    const now = new Date();
+    if (item.saleStart && new Date(item.saleStart) > now) return Number(item.unitCost) || 0;
+    if (item.saleEnd && new Date(item.saleEnd) < now) return Number(item.unitCost) || 0;
+    return Number(item.salePrice);
+  };
+
+  const isOnActiveSale = (item) => {
+    if (!item?.salePrice) return false;
+    const now = new Date();
+    if (item.saleStart && new Date(item.saleStart) > now) return false;
+    if (item.saleEnd && new Date(item.saleEnd) < now) return false;
+    return true;
+  };
+
   // ── Cart helper ───────────────────────────────────
   const addToCart = (item) => {
     const outOfStock = Number(item.quantity) === 0;
     if (outOfStock) return;
 
+    // Automatically apply sale price if item is on active promotion
+    const effectiveCost = getEffectiveUnitCost(item);
+    const onSale = isOnActiveSale(item);
+    const cartItem = {
+      ...item,
+      unitCost: effectiveCost,
+      originalUnitCost: onSale ? Number(item.unitCost) : null,
+      onSale,
+    };
+
     setCart((prev) => {
       const ex = prev.find((c) => c.id === item.id);
       if (ex) return prev.map((c) => (c.id === item.id ? { ...c, quantity: c.quantity + 1 } : c));
-      return [...prev, { ...item, quantity: 1 }];
+      return [...prev, { ...cartItem, quantity: 1 }];
     });
   };
 
@@ -292,6 +327,7 @@ export default function CheckoutView({
         amount: cartTotal,
         subtotal: cartSubtotal,
         discount: discountAmount,
+        saleSavings,
         phone: "CASH",
         mpesaCode: "CASH-" + Math.floor(Math.random() * 1000000),
         accountReference: "Cash Payment",
@@ -302,7 +338,14 @@ export default function CheckoutView({
         tenderedAmount: tendered,
         balance,
         timestamp: firestoreModule.serverTimestamp(),
-        items: cart.map((c) => ({ id: c.id, name: c.name, quantity: c.quantity, unitCost: c.unitCost })),
+        items: cart.map((c) => ({
+          id: c.id,
+          name: c.name,
+          quantity: c.quantity,
+          unitCost: c.unitCost,
+          onSale: c.onSale || false,
+          originalUnitCost: c.originalUnitCost || null,
+        })),
       };
       await firestoreModule.setDoc(txRef, transactionData);
 
@@ -326,6 +369,22 @@ export default function CheckoutView({
   const handleMpesaSubmit = (e) => {
     e.preventDefault();
     if (cartTotal <= 0) return;
+    // Save a snapshot of the cart for use in the Mpesa receipt
+    if (onCartSnapshot) {
+      onCartSnapshot({
+        items: cart.map((c) => ({
+          id: c.id,
+          name: c.name,
+          quantity: c.quantity,
+          unitCost: c.unitCost,
+          onSale: c.onSale || false,
+          originalUnitCost: c.originalUnitCost || null,
+        })),
+        subtotal: cartSubtotal,
+        discount: discountAmount,
+        saleSavings,
+      });
+    }
     setAmount(String(cartTotal));
     handleSubmit(e);
   };
@@ -666,6 +725,8 @@ export default function CheckoutView({
             >
               {suggestions.map((item, idx) => {
                 const outOfStock = Number(item.quantity) === 0;
+                const onSale = isOnActiveSale(item);
+                const salePrice = onSale ? getEffectiveUnitCost(item) : null;
                 return (
                   <button
                     key={item.id}
@@ -676,13 +737,27 @@ export default function CheckoutView({
                     } ${outOfStock ? "opacity-30 cursor-not-allowed" : "cursor-pointer"}`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold truncate">{item.name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold truncate">{item.name}</p>
+                        {onSale && (
+                          <span className="shrink-0 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse">
+                            SALE
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500 font-mono mt-0.5">
                         SKU: {item.sku || "N/A"} · {item.category || "General"}
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0 pl-4">
-                      <p className="text-sm font-black text-white">KES {Number(item.unitCost).toLocaleString()}</p>
+                      {onSale ? (
+                        <div>
+                          <p className="text-sm font-black text-emerald-400">KES {Number(salePrice).toLocaleString()}</p>
+                          <p className="text-[10px] text-slate-500 line-through">KES {Number(item.unitCost).toLocaleString()}</p>
+                        </div>
+                      ) : (
+                        <p className="text-sm font-black text-white">KES {Number(item.unitCost).toLocaleString()}</p>
+                      )}
                       <p className={`text-[10px] font-bold ${outOfStock ? "text-red-400" : "text-slate-500"}`}>
                         {outOfStock ? "Out of stock" : `${item.quantity} units left`}
                       </p>
@@ -734,9 +809,26 @@ export default function CheckoutView({
                         {(idx + 1).toString().padStart(2, "0")}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-white leading-tight truncate">{item.name}</p>
+                        <div className="flex items-center gap-2 leading-tight">
+                          <p className="text-sm font-bold text-white truncate">{item.name}</p>
+                          {item.onSale && (
+                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                              PROMO
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500 font-semibold mt-1">
-                          SKU: {item.sku} · KES {Number(item.unitCost).toLocaleString()} / unit
+                          SKU: {item.sku}
+                          {item.onSale && item.originalUnitCost ? (
+                            <>
+                              {" · "}
+                              <span className="line-through text-slate-600">KES {Number(item.originalUnitCost).toLocaleString()}</span>
+                              {" → "}
+                              <span className="text-emerald-400">KES {Number(item.unitCost).toLocaleString()}</span>
+                            </>
+                          ) : (
+                            ` · KES ${Number(item.unitCost).toLocaleString()} / unit`
+                          )}
                         </p>
                       </div>
                     </div>
@@ -827,10 +919,22 @@ export default function CheckoutView({
                 <span>Subtotal</span>
                 <span className="tabular-nums">KES {cartSubtotal.toLocaleString()}</span>
               </div>
+              {saleSavings > 0 && (
+                <div className="flex justify-between text-sm text-emerald-400 font-semibold">
+                  <span className="flex items-center gap-1"><span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/25">PROMO</span> Savings</span>
+                  <span className="tabular-nums">- KES {saleSavings.toLocaleString()}</span>
+                </div>
+              )}
               {discountAmount > 0 && (
                 <div className="flex justify-between text-sm text-emerald-400 font-semibold">
-                  <span>Discount</span>
+                  <span>Manual Discount</span>
                   <span className="tabular-nums">- KES {discountAmount.toLocaleString()}</span>
+                </div>
+              )}
+              {(discountAmount > 0 || saleSavings > 0) && (
+                <div className="flex justify-between text-xs text-slate-600 font-bold">
+                  <span>Total Savings</span>
+                  <span className="tabular-nums text-emerald-500/80">- KES {(discountAmount + saleSavings).toLocaleString()}</span>
                 </div>
               )}
               <div className="border-t border-white/5 pt-3 flex items-end justify-between">

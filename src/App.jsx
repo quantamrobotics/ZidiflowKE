@@ -342,6 +342,7 @@ export default function MpesaDemoLanding() {
   const [downloadFormat, setDownloadFormat] = useState("pdf");
   const [latestReceiptTransaction, setLatestReceiptTransaction] =
     useState(null);
+  const [pendingCartSnapshot, setPendingCartSnapshot] = useState(null);
   const [receiptActionIds, setReceiptActionIds] = useState(loadReceiptActionIds);
   const [showDocPreview, setShowDocPreview] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -2559,6 +2560,8 @@ export default function MpesaDemoLanding() {
       paymentMethod: transaction.paymentMethod || (transaction.phone === "CASH" ? "Cash" : "M-Pesa"),
       tenderedAmount: transaction.tenderedAmount ? formatAmount(transaction.tenderedAmount) : null,
       balance: transaction.balance !== undefined ? formatAmount(transaction.balance) : null,
+      subtotal: transaction.subtotal ? formatAmount(transaction.subtotal) : null,
+      discount: transaction.discount ? formatAmount(transaction.discount) : null,
       items: transaction.items || []
     };
   };
@@ -2682,6 +2685,27 @@ export default function MpesaDemoLanding() {
       doc.line(M, y, W - M, y);
       doc.setLineDashPattern([], 0);
       y += 5;
+
+      if (receipt.discount && Number(receipt.discount) > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text("SUBTOTAL", M, y);
+        doc.setTextColor(200, 210, 205);
+        doc.text(`KES ${receipt.subtotal}`, W - M, y, { align: "right" });
+        y += 4.5;
+
+        doc.setTextColor(100, 116, 139);
+        doc.text("DISCOUNT", M, y);
+        doc.setTextColor(16, 185, 129);
+        doc.text(`- KES ${receipt.discount}`, W - M, y, { align: "right" });
+        y += 5.5;
+
+        doc.setLineDashPattern([0.8, 1.2], 0);
+        doc.line(M, y, W - M, y);
+        doc.setLineDashPattern([], 0);
+        y += 5;
+      }
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.5);
@@ -3017,6 +3041,16 @@ export default function MpesaDemoLanding() {
       <table>
         <tbody>${itemRows}</tbody>
       </table>
+      ${receipt.discount && Number(receipt.discount) > 0 ? `
+      <div class="total-row" style="margin-top: 4px; padding-top: 4px; border-top: none; font-size: 10px; opacity: 0.85;">
+        <span class="total-label" style="font-weight: normal; color: #6b7280; letter-spacing: 0.5px;">Subtotal</span>
+        <span style="font-weight: 500;">KES ${escapeReceiptHtml(receipt.subtotal)}</span>
+      </div>
+      <div class="total-row" style="margin-top: 2px; padding-top: 2px; border-top: none; font-size: 10px; color: #10b981;">
+        <span class="total-label" style="font-weight: normal; color: #10b981; letter-spacing: 0.5px;">Discount</span>
+        <span>- KES ${escapeReceiptHtml(receipt.discount)}</span>
+      </div>
+      ` : ""}
       <div class="total-row">
         <span class="total-label">Total</span>
         <span class="total-value">KES ${escapeReceiptHtml(receipt.amount)}</span>
@@ -3356,10 +3390,17 @@ export default function MpesaDemoLanding() {
             setMessage(
               `Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`,
             );
+            // Merge pending cart snapshot (items, discount) into receipt data
+            const cartSnap = pendingCartSnapshot || {};
             setLatestReceiptTransaction({
               ...statusData,
               checkoutRequestID,
+              items: cartSnap.items || statusData.items || [],
+              subtotal: cartSnap.subtotal ?? statusData.subtotal ?? statusData.amount,
+              discount: cartSnap.discount ?? statusData.discount ?? 0,
+              saleSavings: cartSnap.saleSavings ?? statusData.saleSavings ?? 0,
             });
+            setPendingCartSnapshot(null);
             showSuccessToast(statusData);
             setPhone("");
             setAmount("");
@@ -3847,6 +3888,7 @@ export default function MpesaDemoLanding() {
                     setLatestReceiptTransaction={setLatestReceiptTransaction}
                     getFirebaseClient={getFirebaseClient}
                     latestReceiptTransaction={latestReceiptTransaction}
+                    onCartSnapshot={setPendingCartSnapshot}
                   />
 
                   <HistoryView
@@ -4007,14 +4049,53 @@ export default function MpesaDemoLanding() {
                         </div>
                       </div>
                       {receiptData.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between text-slate-900 font-medium">
-                          <span className="truncate max-w-[140px]" title={item.name}>{item.name}</span>
-                          <div className="flex gap-4">
-                            <span className="w-8 text-center text-slate-500">{item.quantity}</span>
-                            <span className="w-16 text-right font-bold">{(item.quantity * Number(item.unitCost)).toLocaleString()}</span>
+                        <div key={idx} className="space-y-0.5">
+                          <div className="flex justify-between text-slate-900 font-medium">
+                            <span className="truncate max-w-[140px]" title={item.name}>{item.name}</span>
+                            <div className="flex gap-4">
+                              <span className="w-8 text-center text-slate-500">{item.quantity}</span>
+                              <span className="w-16 text-right font-bold">{(item.quantity * Number(item.unitCost)).toLocaleString()}</span>
+                            </div>
                           </div>
+                          {item.onSale && item.originalUnitCost && (
+                            <div className="flex justify-between pl-2 text-[9px] text-slate-400">
+                              <span className="line-through">was KES {Number(item.originalUnitCost).toLocaleString()} / unit</span>
+                              <span className="text-emerald-600 font-bold">PROMO PRICE</span>
+                            </div>
+                          )}
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Discount Breakdown */}
+                  {((Number(receiptData.saleSavings) > 0) || (Number(receiptData.discount) > 0)) && (
+                    <div className="border-b border-dashed border-slate-400/70 pb-3 text-[11px] space-y-1.5">
+                      {receiptData.subtotal && (
+                        <div className="flex justify-between text-slate-600">
+                          <span className="uppercase tracking-wider">Subtotal</span>
+                          <span className="font-semibold">KES {Number(receiptData.subtotal).toLocaleString()}</span>
+                        </div>
+                      )}
+                      {Number(receiptData.saleSavings) > 0 && (
+                        <div className="flex justify-between text-emerald-700">
+                          <span className="uppercase tracking-wider flex items-center gap-1">
+                            <span className="text-[8px] font-black px-1 py-0.5 bg-emerald-100 rounded">PROMO</span>
+                            Savings
+                          </span>
+                          <span className="font-bold">- KES {Number(receiptData.saleSavings).toLocaleString()}</span>
+                        </div>
+                      )}
+                      {Number(receiptData.discount) > 0 && (
+                        <div className="flex justify-between text-emerald-700">
+                          <span className="uppercase tracking-wider">Manual Discount</span>
+                          <span className="font-bold">- KES {Number(receiptData.discount).toLocaleString()}</span>
+                        </div>
+                      )}
+                      <div className="border-t border-dashed border-slate-300 pt-1 flex justify-between text-[10px] font-black text-emerald-700">
+                        <span>Total Saved</span>
+                        <span>- KES {(Number(receiptData.saleSavings || 0) + Number(receiptData.discount || 0)).toLocaleString()}</span>
+                      </div>
                     </div>
                   )}
 

@@ -64,6 +64,14 @@ function formatKES(value) {
   return new Intl.NumberFormat("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 }
 
+function isItemOnSale(item) {
+  if (!item || !item.salePrice) return false;
+  const now = new Date();
+  if (item.saleStart && new Date(item.saleStart) > now) return false;
+  if (item.saleEnd && new Date(item.saleEnd) < now) return false;
+  return true;
+}
+
 function formatNumber(value) {
   return new Intl.NumberFormat("en-KE").format(Number(value) || 0);
 }
@@ -181,6 +189,9 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
     category: item?.category || "",
     quantity: item?.quantity ?? "",
     unitCost: item?.unitCost ?? "",
+    salePrice: item?.salePrice ?? "",
+    saleStart: item?.saleStart ?? "",
+    saleEnd: item?.saleEnd ?? "",
   });
   const [errors, setErrors] = useState({});
 
@@ -194,6 +205,21 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
     if (!form.name.trim()) e.name = "Item name is required.";
     if (form.quantity === "" || isNaN(Number(form.quantity))) e.quantity = "Enter a valid quantity.";
     if (form.unitCost === "" || isNaN(Number(form.unitCost))) e.unitCost = "Enter a valid unit cost.";
+    
+    if (form.salePrice !== "") {
+      const sp = Number(form.salePrice);
+      if (isNaN(sp) || sp <= 0) {
+        e.salePrice = "Enter a valid sale price.";
+      } else if (sp >= Number(form.unitCost)) {
+        e.salePrice = "Sale price must be less than regular unit cost.";
+      }
+    }
+    
+    if (form.saleStart && form.saleEnd) {
+      if (new Date(form.saleStart) >= new Date(form.saleEnd)) {
+        e.saleEnd = "End date/time must be after start date/time.";
+      }
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -205,13 +231,17 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
       ...form,
       quantity: Number(form.quantity),
       unitCost: Number(form.unitCost),
+      salePrice: form.salePrice !== "" ? Number(form.salePrice) : null,
+      saleStart: form.saleStart || null,
+      saleEnd: form.saleEnd || null,
     });
   };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="glass-panel w-full max-w-lg rounded-[2rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up">
-        <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.02] px-8 py-6">
+      <div className="glass-panel w-full max-w-lg max-h-[90vh] flex flex-col rounded-[2rem] border border-white/10 overflow-hidden shadow-2xl animate-slide-up">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.02] px-8 py-5 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
               {isEdit ? <Edit3 size={20} /> : <Plus size={20} />}
@@ -232,7 +262,8 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-6">
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="p-8 space-y-6 overflow-y-auto flex-1 scrollbar-thin">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
@@ -319,7 +350,7 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
 
             <div className="space-y-2">
               <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                <Package size={10} /> Unit Cost (KES) <span className="text-red-400">*</span>
+                <Package size={10} /> Regular Price (KES) <span className="text-red-400">*</span>
               </label>
               <div className="relative group">
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors">
@@ -342,7 +373,68 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
             </div>
           </div>
 
-          <div className="mt-8 flex gap-3 pt-4 border-t border-white/5">
+          {/* Sale Offer Promotions Area */}
+          <div className="border-t border-white/5 pt-5 space-y-4">
+            <h4 className="text-xs font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
+              <TrendingDown size={14} /> Sale Promotion (Optional)
+            </h4>
+            
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Sale Price (KES)
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors">
+                    <TrendingDown size={16} />
+                  </div>
+                  <input
+                    type="number"
+                    value={form.salePrice}
+                    onChange={(e) => update("salePrice", e.target.value)}
+                    placeholder="e.g. 4000"
+                    min="0"
+                    step="0.01"
+                    className={`w-full rounded-2xl border bg-white/5 px-4 py-3.5 pl-12 text-sm font-medium text-white outline-none transition focus:bg-white/[0.07] ${
+                      errors.salePrice ? "border-red-500/40 focus:border-red-500/60" : "border-white/5 focus:border-emerald-500/40"
+                    }`}
+                  />
+                </div>
+                {errors.salePrice && <p className="px-1 mt-1 text-[11px] text-red-400">{errors.salePrice}</p>}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Promo Starts At
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.saleStart}
+                    onChange={(e) => update("saleStart", e.target.value)}
+                    className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Promo Ends At
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.saleEnd}
+                    onChange={(e) => update("saleEnd", e.target.value)}
+                    className={`w-full rounded-2xl border bg-white/5 px-4 py-3.5 text-xs font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07] ${
+                      errors.saleEnd ? "border-red-500/40" : "border-white/5 focus:border-emerald-500/40"
+                    }`}
+                  />
+                  {errors.saleEnd && <p className="px-1 mt-1 text-[11px] text-red-400">{errors.saleEnd}</p>}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-4 border-t border-white/5 flex-shrink-0">
             <button
               type="button"
               onClick={onCancel}
@@ -1166,8 +1258,9 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {filteredItems.map((item) => {
-                    const status = getStockStatus(item.quantity);
-                    const totalVal = (Number(item.quantity) || 0) * (Number(item.unitCost) || 0);
+                    const activeSale = isItemOnSale(item);
+                    const unitPrice = activeSale ? Number(item.salePrice) : Number(item.unitCost);
+                    const totalVal = (Number(item.quantity) || 0) * (unitPrice || 0);
                     return (
                       <tr key={item.id} className="group transition-colors hover:bg-white/[0.025]">
                         <td className="px-4 py-4"><span className="font-mono text-xs text-slate-500">{item.sku || "—"}</span></td>
@@ -1183,7 +1276,17 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                           <span className="text-sm font-semibold text-slate-300">{Number(item.quantity) || 0}</span>
                         </td>
                         <td className="px-4 py-4">
-                          <span className="text-sm font-semibold text-slate-300">KES {formatKES(item.unitCost)}</span>
+                          {activeSale ? (
+                            <div className="flex flex-col">
+                              <span className="text-[11px] text-slate-500 line-through">KES {formatKES(item.unitCost)}</span>
+                              <span className="text-sm font-bold text-emerald-400 flex items-center gap-1">
+                                KES {formatKES(item.salePrice)}
+                                <span className="px-1 py-0.5 rounded text-[8px] bg-emerald-500/20 text-emerald-300 font-black tracking-wide">SALE</span>
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-sm font-semibold text-slate-300">KES {formatKES(item.unitCost)}</span>
+                          )}
                         </td>
                         <td className="px-4 py-4">
                           <span className="text-sm font-bold text-indigo-400">KES {formatKES(totalVal)}</span>
@@ -1217,7 +1320,9 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
             <div className="lg:hidden space-y-3 p-4">
               {filteredItems.map((item) => {
                 const status = getStockStatus(item.quantity);
-                const totalVal = (Number(item.quantity) || 0) * (Number(item.unitCost) || 0);
+                const activeSale = isItemOnSale(item);
+                const unitPrice = activeSale ? Number(item.salePrice) : Number(item.unitCost);
+                const totalVal = (Number(item.quantity) || 0) * (unitPrice || 0);
                 return (
                   <div key={item.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -1238,7 +1343,14 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                       </div>
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Unit Cost</p>
-                        <p className="mt-1 text-slate-300">KES {formatKES(item.unitCost)}</p>
+                        {activeSale ? (
+                          <p className="mt-1 text-slate-300">
+                            <span className="text-xs text-slate-500 line-through mr-1.5">KES {formatKES(item.unitCost)}</span>
+                            <span className="font-bold text-emerald-400">KES {formatKES(item.salePrice)}</span>
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-slate-300">KES {formatKES(item.unitCost)}</p>
+                        )}
                       </div>
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Total Value</p>
