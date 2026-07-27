@@ -3962,9 +3962,9 @@ export default function MpesaDemoLanding() {
 
       {receiptData && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="glass-panel w-full max-w-[360px] rounded-[2rem] border border-white/10 p-6 shadow-2xl animate-slide-up flex flex-col">
+          <div className="glass-panel w-full max-w-[360px] max-h-[90vh] rounded-[2rem] border border-white/10 p-6 shadow-2xl animate-slide-up flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-4 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
                   <ReceiptText size={16} />
@@ -3976,42 +3976,86 @@ export default function MpesaDemoLanding() {
               </button>
             </div>
 
-            {/* Receipt Content */}
-            <div className="relative mx-auto w-full overflow-hidden rounded-2xl bg-[#f8f6ef] px-6 py-7 font-mono text-slate-950 shadow-2xl mb-6 select-none">
-              <div className="pointer-events-none absolute inset-0 flex rotate-[-18deg] items-center justify-center text-5xl font-black uppercase tracking-tighter text-slate-900/[0.04]">
-                ZidiFlow
-              </div>
-              <div className="relative space-y-4">
-                <div className="text-center">
-                  <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full border border-slate-900/20 text-slate-900">
-                    <Wallet size={18} />
-                  </div>
-                  <p className="text-sm font-black uppercase tracking-widest">{receiptData.businessName}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-slate-500">Payment Receipt</p>
+            {/* Scrollable Receipt Content Container */}
+            <div className="flex-1 overflow-y-auto w-full rounded-2xl bg-[#f8f6ef] shadow-inner mb-6 pr-0.5 scrollbar-thin select-none">
+              <div className="relative px-6 py-7 font-mono text-slate-950">
+                <div className="pointer-events-none absolute inset-0 flex rotate-[-18deg] items-center justify-center text-5xl font-black uppercase tracking-tighter text-slate-900/[0.04]">
+                  ZidiFlow
                 </div>
-
-                <div className="border-y border-dashed border-slate-400/70 py-3 text-center">
-                  <p className="text-[10px] uppercase tracking-widest text-slate-500">Amount Paid</p>
-                  <p className="mt-1 text-2xl font-black">KES {receiptData.amount}</p>
-                </div>
-
-                <div className="space-y-2 text-[11px]">
-                  {[
-                    ["M-Pesa Code", receiptData.mpesaCode],
-                    ["Reference", receiptData.reference],
-                    ["Operator", receiptData.operator],
-                    ["Date", receiptData.timestamp],
-                  ].map(([label, value]) => (
-                    <div key={label} className="flex gap-3">
-                      <span className="w-24 shrink-0 uppercase tracking-wider text-slate-500">{label}</span>
-                      <span className="flex-1 text-right font-bold break-words">{value}</span>
+                <div className="relative space-y-4">
+                  <div className="text-center">
+                    <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full border border-slate-900/20 text-slate-900">
+                      <Wallet size={18} />
                     </div>
-                  ))}
-                </div>
+                    <p className="text-sm font-black uppercase tracking-widest">{receiptData.businessName}</p>
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-slate-500">Payment Receipt</p>
+                  </div>
 
-                <div className="border-t border-dashed border-slate-400/70 pt-3 text-center">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Thank you</p>
-                  <p className="mt-1 text-[9px] uppercase tracking-[0.2em] text-slate-400">Powered by ZidiFlow</p>
+                  <div className="border-y border-dashed border-slate-400/70 py-3 text-center">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500">Amount Paid</p>
+                    <p className="mt-1 text-2xl font-black">KES {receiptData.amount}</p>
+                  </div>
+
+                  {/* Items List */}
+                  {receiptData.items && receiptData.items.length > 0 && (
+                    <div className="border-b border-dashed border-slate-400/70 pb-3 text-[11px] space-y-1">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider pb-1">
+                        <span>Item</span>
+                        <div className="flex gap-4">
+                          <span className="w-8 text-center">Qty</span>
+                          <span className="w-16 text-right">Total</span>
+                        </div>
+                      </div>
+                      {receiptData.items.map((item, idx) => (
+                        <div key={idx} className="flex justify-between text-slate-900 font-medium">
+                          <span className="truncate max-w-[140px]" title={item.name}>{item.name}</span>
+                          <div className="flex gap-4">
+                            <span className="w-8 text-center text-slate-500">{item.quantity}</span>
+                            <span className="w-16 text-right font-bold">{(item.quantity * Number(item.unitCost)).toLocaleString()}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Cash Payment Details */}
+                  {(receiptData.paymentMethod === "Cash" || receiptData.paymentMethod === "CASH") && (
+                    <div className="border-b border-dashed border-slate-400/70 pb-3 text-[11px] space-y-1">
+                      <div className="flex justify-between text-slate-900">
+                        <span className="text-slate-500 uppercase tracking-wider">Tendered</span>
+                        <span className="font-bold">KES {receiptData.tenderedAmount || receiptData.amount}</span>
+                      </div>
+                      {receiptData.balance !== null && (
+                        <div className="flex justify-between text-slate-900">
+                          <span className="text-slate-500 uppercase tracking-wider">Change Due</span>
+                          <span className="font-bold text-emerald-700">KES {receiptData.balance}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2 text-[11px]">
+                    {[
+                      ["Payment Method", receiptData.paymentMethod],
+                      ...(receiptData.paymentMethod !== "Cash" && receiptData.paymentMethod !== "CASH" 
+                        ? [["M-Pesa Code", receiptData.mpesaCode]] 
+                        : []
+                      ),
+                      ["Reference", receiptData.reference],
+                      ["Operator", receiptData.operator],
+                      ["Date", receiptData.timestamp],
+                    ].map(([label, value]) => (
+                      <div key={label} className="flex gap-3">
+                        <span className="w-24 shrink-0 uppercase tracking-wider text-slate-500">{label}</span>
+                        <span className="flex-1 text-right font-bold break-words">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border-t border-dashed border-slate-400/70 pt-3 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Thank you</p>
+                    <p className="mt-1 text-[9px] uppercase tracking-[0.2em] text-slate-400">Powered by ZidiFlow</p>
+                  </div>
                 </div>
               </div>
             </div>
