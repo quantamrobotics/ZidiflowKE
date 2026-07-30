@@ -1526,6 +1526,7 @@ export default function MpesaDemoLanding() {
     }
 
     let unsubscribe = () => {};
+    let unsubscribeMetrics = () => {};
     let active = true;
     let debounceId = null;
 
@@ -1567,7 +1568,7 @@ export default function MpesaDemoLanding() {
         firestoreModule.limit(500),
       );
 
-      const unsubscribeMetrics = firestoreModule.onSnapshot(
+      unsubscribeMetrics = firestoreModule.onSnapshot(
         metricsQuery,
         (snapshot) => {
           setMetricsTransactions(mapSnapshotRows(snapshot));
@@ -1618,16 +1619,22 @@ export default function MpesaDemoLanding() {
               );
             }
 
-            const querySnapshot = await firestoreModule.getDocs(
+            unsubscribe = firestoreModule.onSnapshot(
               firestoreModule.query(transactionsCollection, ...queryConstraints),
+              (snapshot) => {
+                if (!active) return;
+                setTransactions(sortHistoryRowsByNewest(mapSnapshotRows(snapshot)));
+                setHistoryError("");
+                setHistoryLoading(false);
+              },
+              (error) => {
+                if (!active) return;
+                setHistoryLoading(false);
+                setHistoryError(
+                  error.message || "Unable to query transaction history.",
+                );
+              },
             );
-
-            if (!active) {
-              return;
-            }
-
-            setTransactions(sortHistoryRowsByNewest(mapSnapshotRows(querySnapshot)));
-            setHistoryError("");
           } catch (error) {
             if (active) {
               setHistoryError(
@@ -1638,16 +1645,9 @@ export default function MpesaDemoLanding() {
                 "error",
               );
             }
-          } finally {
-            if (active) {
-              setHistoryLoading(false);
-            }
           }
         }, HISTORY_QUERY_DEBOUNCE_MS);
-
-        return () => {
-          unsubscribeMetrics();
-        };
+        return;
       }
 
       const transactionsQuery = firestoreModule.query(
@@ -1691,6 +1691,7 @@ export default function MpesaDemoLanding() {
       if (debounceId) {
         window.clearTimeout(debounceId);
       }
+      unsubscribeMetrics();
       unsubscribe();
     };
   }, [
@@ -2009,6 +2010,21 @@ export default function MpesaDemoLanding() {
         console.error("Audio play failed:", error);
       });
     }
+  };
+
+  const syncCompletedTransaction = (transaction) => {
+    const id = transaction?.id || transaction?.checkoutRequestID;
+    if (!id) return;
+
+    const completedTransaction = { ...transaction, id };
+    const upsert = (records) =>
+      sortHistoryRowsByNewest([
+        completedTransaction,
+        ...records.filter((record) => record.id !== id),
+      ]);
+
+    setTransactions(upsert);
+    setMetricsTransactions(upsert);
   };
 
   const summary = useMemo(() => {
@@ -3264,7 +3280,7 @@ export default function MpesaDemoLanding() {
           ? "text-amber-200"
           : "text-white/70";
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, paymentRequest = {}) => {
     e.preventDefault();
     await unlockSuccessAudio();
 
@@ -3301,7 +3317,7 @@ export default function MpesaDemoLanding() {
       return;
     }
 
-    const parsedAmount = Number(amount);
+    const parsedAmount = Number(paymentRequest.amount ?? amount);
 
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setMessageType("error");
@@ -3334,6 +3350,10 @@ export default function MpesaDemoLanding() {
           accountReference: accountReferenceOverride,
           operatorId: operatorProfile?.id || null,
           operatorName: operatorProfile?.name || "",
+          items: paymentRequest.cartSnapshot?.items || [],
+          subtotal: paymentRequest.cartSnapshot?.subtotal ?? parsedAmount,
+          discount: paymentRequest.cartSnapshot?.discount ?? 0,
+          saleSavings: paymentRequest.cartSnapshot?.saleSavings ?? 0,
         }),
       });
 
@@ -3391,15 +3411,17 @@ export default function MpesaDemoLanding() {
               `Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`,
             );
             // Merge pending cart snapshot (items, discount) into receipt data
-            const cartSnap = pendingCartSnapshot || {};
-            setLatestReceiptTransaction({
+            const cartSnap = paymentRequest.cartSnapshot || pendingCartSnapshot || {};
+            const completedTransaction = {
               ...statusData,
               checkoutRequestID,
               items: cartSnap.items || statusData.items || [],
               subtotal: cartSnap.subtotal ?? statusData.subtotal ?? statusData.amount,
               discount: cartSnap.discount ?? statusData.discount ?? 0,
               saleSavings: cartSnap.saleSavings ?? statusData.saleSavings ?? 0,
-            });
+            };
+            setLatestReceiptTransaction(completedTransaction);
+            syncCompletedTransaction(completedTransaction);
             setPendingCartSnapshot(null);
             showSuccessToast(statusData);
             setPhone("");
@@ -3889,6 +3911,11 @@ export default function MpesaDemoLanding() {
                     getFirebaseClient={getFirebaseClient}
                     latestReceiptTransaction={latestReceiptTransaction}
                     onCartSnapshot={setPendingCartSnapshot}
+                    onCashPaymentStart={unlockSuccessAudio}
+                    onTransactionComplete={(transaction) => {
+                      syncCompletedTransaction(transaction);
+                      showSuccessToast(transaction);
+                    }}
                   />
 
                   <HistoryView

@@ -1023,6 +1023,21 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
         const requestedAccountReference = String(
             req.body.accountReference || "",
         ).trim();
+        const items = Array.isArray(req.body.items)
+            ? req.body.items.slice(0, 100).map((item) => ({
+                id: String(item?.id || ""),
+                name: String(item?.name || "Item").slice(0, 200),
+                quantity: Math.max(0, Number(item?.quantity) || 0),
+                unitCost: Math.max(0, Number(item?.unitCost) || 0),
+                onSale: Boolean(item?.onSale),
+                originalUnitCost: item?.originalUnitCost == null
+                    ? null
+                    : Math.max(0, Number(item.originalUnitCost) || 0),
+            })).filter((item) => item.quantity > 0)
+            : [];
+        const subtotal = Math.max(0, Number(req.body.subtotal) || 0);
+        const discount = Math.max(0, Number(req.body.discount) || 0);
+        const saleSavings = Math.max(0, Number(req.body.saleSavings) || 0);
 
         if (!phone || !amount) {
             return res.status(400).json({
@@ -1102,6 +1117,10 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
             businessName: resolved.businessName || "",
             accountReference,
             transactionDesc,
+            items,
+            subtotal,
+            discount,
+            saleSavings,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 

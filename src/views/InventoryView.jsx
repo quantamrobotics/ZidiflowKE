@@ -1258,6 +1258,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {filteredItems.map((item) => {
+                    const status = getStockStatus(item.quantity);
                     const activeSale = isItemOnSale(item);
                     const unitPrice = activeSale ? Number(item.salePrice) : Number(item.unitCost);
                     const totalVal = (Number(item.quantity) || 0) * (unitPrice || 0);

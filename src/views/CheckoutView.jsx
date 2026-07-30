@@ -51,6 +51,8 @@ export default function CheckoutView({
   getFirebaseClient,
   latestReceiptTransaction,
   onCartSnapshot,
+  onCashPaymentStart,
+  onTransactionComplete,
 }) {
   const [inventory, setInventory] = useState([]);
   const [cart, setCart] = useState([]);
@@ -317,6 +319,7 @@ export default function CheckoutView({
     const balance = tendered - cartTotal;
     setCashLoading(true);
     try {
+      await onCashPaymentStart?.();
       const { db, firestoreModule } = await getFirebaseClient();
       const now = new Date();
       const txRef = firestoreModule.doc(firestoreModule.collection(db, "transactions"));
@@ -358,7 +361,9 @@ export default function CheckoutView({
           batch.update(ref, { quantity: inv.quantity - item.quantity });
       }
       await batch.commit();
-      setLatestReceiptTransaction({ ...transactionData, id: txRef.id });
+      const completedTransaction = { ...transactionData, id: txRef.id };
+      setLatestReceiptTransaction(completedTransaction);
+      onTransactionComplete?.(completedTransaction);
     } catch (err) {
       console.error("Cash payment failed:", err);
     } finally {
@@ -370,23 +375,22 @@ export default function CheckoutView({
     e.preventDefault();
     if (cartTotal <= 0) return;
     // Save a snapshot of the cart for use in the Mpesa receipt
-    if (onCartSnapshot) {
-      onCartSnapshot({
-        items: cart.map((c) => ({
-          id: c.id,
-          name: c.name,
-          quantity: c.quantity,
-          unitCost: c.unitCost,
-          onSale: c.onSale || false,
-          originalUnitCost: c.originalUnitCost || null,
-        })),
-        subtotal: cartSubtotal,
-        discount: discountAmount,
-        saleSavings,
-      });
-    }
+    const cartSnapshot = {
+      items: cart.map((c) => ({
+        id: c.id,
+        name: c.name,
+        quantity: c.quantity,
+        unitCost: c.unitCost,
+        onSale: c.onSale || false,
+        originalUnitCost: c.originalUnitCost || null,
+      })),
+      subtotal: cartSubtotal,
+      discount: discountAmount,
+      saleSavings,
+    };
+    onCartSnapshot?.(cartSnapshot);
     setAmount(String(cartTotal));
-    handleSubmit(e);
+    handleSubmit(e, { amount: cartTotal, cartSnapshot });
   };
 
   if (activeView !== "checkout") return null;
