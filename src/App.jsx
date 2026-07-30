@@ -3188,12 +3188,6 @@ export default function MpesaDemoLanding() {
           icon: LayoutDashboard,
         },
         {
-          id: "checkout",
-          label: "Checkout",
-          description: "Process orders",
-          icon: ShoppingCart,
-        },
-        {
           id: "inventory",
           label: "Inventory",
           description: "Stock management",
@@ -3243,6 +3237,11 @@ export default function MpesaDemoLanding() {
     
     if (!activeView) {
       setActiveView(isAdmin ? "overview" : "checkout");
+      return;
+    }
+
+    if (isAdmin && activeView === "checkout") {
+      setActiveView("overview");
       return;
     }
 
@@ -3902,30 +3901,32 @@ export default function MpesaDemoLanding() {
                     loading={metricsLoading}
                   />
 
-                  <CheckoutView
-                    activeView={activeView}
-                    amount={amount}
-                    handleSubmit={handleSubmit}
-                    hasPaymentConfig={canRequestPayments}
-                    loading={loading}
-                    paymentFeedbackClasses={paymentFeedbackClasses}
-                    paymentFeedbackText={paymentFeedbackText}
-                    phone={phone}
-                    setAmount={setAmount}
-                    setPhone={setPhone}
-                    effectiveUserUid={effectiveUserUid}
-                    isOperator={isOperator}
-                    operatorProfile={operatorProfile}
-                    setLatestReceiptTransaction={setLatestReceiptTransaction}
-                    getFirebaseClient={getFirebaseClient}
-                    latestReceiptTransaction={latestReceiptTransaction}
-                    onCartSnapshot={setPendingCartSnapshot}
-                    onCashPaymentStart={unlockSuccessAudio}
-                    onTransactionComplete={(transaction) => {
-                      syncCompletedTransaction(transaction);
-                      showSuccessToast(transaction);
-                    }}
-                  />
+                  {!isAdmin && (
+                    <CheckoutView
+                      activeView={activeView}
+                      amount={amount}
+                      handleSubmit={handleSubmit}
+                      hasPaymentConfig={canRequestPayments}
+                      loading={loading}
+                      paymentFeedbackClasses={paymentFeedbackClasses}
+                      paymentFeedbackText={paymentFeedbackText}
+                      phone={phone}
+                      setAmount={setAmount}
+                      setPhone={setPhone}
+                      effectiveUserUid={effectiveUserUid}
+                      isOperator={isOperator}
+                      operatorProfile={operatorProfile}
+                      setLatestReceiptTransaction={setLatestReceiptTransaction}
+                      getFirebaseClient={getFirebaseClient}
+                      latestReceiptTransaction={latestReceiptTransaction}
+                      onCartSnapshot={setPendingCartSnapshot}
+                      onCashPaymentStart={unlockSuccessAudio}
+                      onTransactionComplete={(transaction) => {
+                        syncCompletedTransaction(transaction);
+                        showSuccessToast(transaction);
+                      }}
+                    />
+                  )}
 
                   <HistoryView
                     activeView={activeView}
