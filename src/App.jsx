@@ -1563,15 +1563,13 @@ export default function MpesaDemoLanding() {
       const metricsQuery = firestoreModule.query(
         transactionsCollection,
         ...baseConstraints,
-        firestoreModule.orderBy("date", "desc"),
-        firestoreModule.orderBy("time", "desc"),
         firestoreModule.limit(500),
       );
 
       unsubscribeMetrics = firestoreModule.onSnapshot(
         metricsQuery,
         (snapshot) => {
-          setMetricsTransactions(mapSnapshotRows(snapshot));
+          setMetricsTransactions(sortHistoryRowsByNewest(mapSnapshotRows(snapshot)));
         }
       );
 
@@ -1650,33 +1648,34 @@ export default function MpesaDemoLanding() {
         return;
       }
 
-      const transactionsQuery = firestoreModule.query(
-        transactionsCollection,
-        ...baseConstraints,
-        firestoreModule.orderBy("date", "desc"),
-        firestoreModule.orderBy("time", "desc"),
-        firestoreModule.limit(DEFAULT_HISTORY_LIMIT),
-      );
+      // Match the delayed startup used by filtered searches. On a fresh sign-in,
+      // Firestore may initialize before the authenticated profile has settled.
+      debounceId = window.setTimeout(() => {
+        if (!active) return;
 
-      unsubscribe = firestoreModule.onSnapshot(
-        transactionsQuery,
-        (snapshot) => {
-          setTransactions(mapSnapshotRows(snapshot));
-          setHistoryError("");
-          setHistoryLoading(false);
-        },
-        (error) => {
-          setHistoryLoading(false);
-          setHistoryError(
-            error.message || "Unable to load transaction history.",
-          );
-        },
-      );
+        const transactionsQuery = firestoreModule.query(
+          transactionsCollection,
+          ...baseConstraints,
+          firestoreModule.limit(DEFAULT_HISTORY_LIMIT),
+        );
 
-      return () => {
-        unsubscribeMetrics();
-        unsubscribe();
-      };
+        unsubscribe = firestoreModule.onSnapshot(
+          transactionsQuery,
+          (snapshot) => {
+            if (!active) return;
+            setTransactions(sortHistoryRowsByNewest(mapSnapshotRows(snapshot)));
+            setHistoryError("");
+            setHistoryLoading(false);
+          },
+          (error) => {
+            if (!active) return;
+            setHistoryLoading(false);
+            setHistoryError(
+              error.message || "Unable to load transaction history.",
+            );
+          },
+        );
+      }, HISTORY_QUERY_DEBOUNCE_MS);
     };
 
     watchTransactions().catch((error) => {
@@ -1859,10 +1858,15 @@ export default function MpesaDemoLanding() {
 
     let unsubscribe = () => {};
     let active = true;
+    let startupId = null;
 
     setOperatorsLoading(true);
 
     const watchOperators = async () => {
+      // Fetch through the authorized API first so the staff list is available
+      // even if Firestore initially serves an empty cached snapshot.
+      loadOperators();
+
       const { db, firestoreModule } = await getFirebaseClient();
       
       if (!active) return;
@@ -1875,6 +1879,8 @@ export default function MpesaDemoLanding() {
       unsubscribe = firestoreModule.onSnapshot(
         operatorsQuery,
         (snapshot) => {
+          if (snapshot.metadata.fromCache && snapshot.empty) return;
+
           const ops = snapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
@@ -1890,15 +1896,18 @@ export default function MpesaDemoLanding() {
       );
     };
 
-    watchOperators().catch((error) => {
-      if (active) {
-        setOperatorsLoading(false);
-        showToast("Error establishing real-time personnel link.", "error");
-      }
-    });
+    startupId = window.setTimeout(() => {
+      watchOperators().catch((error) => {
+        if (active) {
+          setOperatorsLoading(false);
+          showToast("Error establishing real-time personnel link.", "error");
+        }
+      });
+    }, HISTORY_QUERY_DEBOUNCE_MS);
 
     return () => {
       active = false;
+      if (startupId) window.clearTimeout(startupId);
       unsubscribe();
     };
   }, [authReady, user, userRole]);
