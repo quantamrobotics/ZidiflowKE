@@ -22,7 +22,7 @@ import {
   ShieldAlert,
   Trash2,
   User,
-  Wallet,
+  ScanLine,
   X,
   XCircle,
   LayoutDashboard,
@@ -3732,7 +3732,7 @@ export default function MpesaDemoLanding() {
               {/* Logo Area */}
               <div className="mb-10 flex items-center gap-3 px-2">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-black">
-                  <Wallet size={20} />
+                  <ScanLine size={20} strokeWidth={2.5} />
                 </div>
                 <div>
                   <h1 className="text-lg font-black tracking-tighter">ZidiFlow</h1>
@@ -3800,7 +3800,7 @@ export default function MpesaDemoLanding() {
             <header className="sticky top-0 z-30 h-20 border-b border-white/5 bg-[#050806]/80 backdrop-blur-xl px-6 sm:px-10 flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="lg:hidden h-10 w-10 flex items-center justify-center rounded-xl bg-emerald-500 text-black">
-                  <Wallet size={20} />
+                  <ScanLine size={20} strokeWidth={2.5} />
                 </div>
                 <div className="flex items-baseline gap-2">
                    <h2 className="text-lg font-bold text-white">{currentView.label}</h2>
@@ -4054,7 +4054,7 @@ export default function MpesaDemoLanding() {
                 <div className="relative space-y-4">
                   <div className="text-center">
                     <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full border border-slate-900/20 text-slate-900">
-                      <Wallet size={18} />
+                      <ScanLine size={18} strokeWidth={2.5} />
                     </div>
                     <p className="text-sm font-black uppercase tracking-widest">{receiptData.businessName}</p>
                     <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-slate-500">Payment Receipt</p>
