@@ -4,19 +4,14 @@ import {
   BarChart3,
   CheckCircle2,
   ChevronRight,
-  CircleDollarSign,
-  Clock3,
   CreditCard,
-  LayoutDashboard,
   LockKeyhole,
   Menu,
   Package,
   ScanLine,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
-  Zap,
 } from "lucide-react";
 import "./LandingPage.css";
 import adminOperatorImage from "../Landing_Page/Admin_Operator-removebg.png";
@@ -29,50 +24,32 @@ import registerImage from "../Landing_Page/Register-removebg.png";
 import signInImage from "../Landing_Page/SignIn-removebg.png";
 
 const navItems = [
-  { label: "Platform", target: "zf-platform" },
-  { label: "Operations", target: "zf-operations" },
-  { label: "Security", target: "zf-security" },
+  { label: "Checkout", target: "zf-checkout" },
+  { label: "Inventory", target: "zf-inventory" },
+  { label: "Access", target: "zf-access" },
 ];
 
-const highlights = [
-  { label: "Checkout speed", value: "3x", icon: ScanLine },
-  { label: "Live oversight", value: "24/7", icon: BarChart3 },
-  { label: "Operator control", value: "100%", icon: Users },
+const operatingPoints = [
+  "One admin view for stock, operators, settings, and reporting.",
+  "Checkout screens shaped for fast item entry and M-Pesa payment flow.",
+  "Readable transaction history for reconciliation and customer follow-up.",
 ];
 
-const featureCards = [
-  {
-    title: "Inventory that stays current",
-    body: "Track stock, spot low items early, and keep the team selling from one clean command center.",
-    image: inventoryImage,
-    icon: Package,
-  },
-  {
-    title: "Every payment accounted for",
-    body: "Review successful, pending, and failed transactions with the context your finance team needs.",
-    image: historyImage,
-    icon: Clock3,
-  },
-  {
-    title: "Made for the devices you run",
-    body: "Desktop, tablet, and mobile views are shaped for cashiers, admins, and fast-moving shops.",
-    image: devicesImage,
-    icon: LayoutDashboard,
-  },
+const metrics = [
+  { value: "KES", label: "local currency and payment context" },
+  { value: "3", label: "clear roles: admin, operator, customer payment" },
+  { value: "Live", label: "inventory and sales visibility" },
 ];
 
 const workflow = [
-  "Admin sets up operators, inventory, and business payment details.",
-  "Cashier scans, adds items, and sends a checkout request in seconds.",
-  "ZidiFlow records the sale, updates stock, and keeps reports ready.",
+  { title: "Set the business rules", body: "Admins configure products, operator access, and payment settings." },
+  { title: "Sell from a focused screen", body: "Operators build carts, confirm totals, and send the payment request." },
+  { title: "Review what happened", body: "Managers inspect history, stock movement, and collection trends." },
 ];
 
 export default function LandingPage({ onEnterApp }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
-
   const year = useMemo(() => new Date().getFullYear(), []);
 
   useEffect(() => {
@@ -94,46 +71,19 @@ export default function LandingPage({ onEnterApp }) {
   }, []);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      const pageHeight =
-        document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      setScrolled(scrollTop > 18);
-      setProgress(pageHeight > 0 ? Math.min(scrollTop / pageHeight, 1) : 0);
-    };
-
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useEffect(() => {
-    const handlePointerMove = (event) => {
-      const x = (event.clientX / window.innerWidth - 0.5) * 22;
-      const y = (event.clientY / window.innerHeight - 0.5) * 18;
-      setPointer({ x, y });
-    };
-
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    return () => window.removeEventListener("pointermove", handlePointerMove);
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const jumpTo = (target) => {
-    setMobileOpen(false);
+    setMenuOpen(false);
     document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <main
-      className="zf-landing"
-      style={{
-        "--zf-scroll": progress,
-        "--zf-pointer-x": pointer.x + "px",
-        "--zf-pointer-y": pointer.y + "px",
-      }}
-    >
-      <div className="zf-scrollbar" aria-hidden="true" />
-
+    <main className="zf-landing">
       <header className={scrolled ? "zf-nav zf-nav-scrolled" : "zf-nav"}>
         <button className="zf-brand" type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
           <span className="zf-brand-mark" aria-hidden="true">
@@ -157,26 +107,26 @@ export default function LandingPage({ onEnterApp }) {
         </nav>
 
         <div className="zf-nav-actions">
-          <button className="zf-nav-ghost" type="button" onClick={onEnterApp}>
+          <button className="zf-text-button" type="button" onClick={onEnterApp}>
             Sign in
           </button>
-          <button className="zf-nav-cta" type="button" onClick={onEnterApp}>
+          <button className="zf-button zf-button-primary" type="button" onClick={onEnterApp}>
             Open POS
             <ArrowRight size={17} />
           </button>
           <button
             className="zf-menu-button"
             type="button"
-            onClick={() => setMobileOpen((value) => !value)}
-            aria-label="Toggle menu"
-            aria-expanded={mobileOpen}
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-label="Toggle navigation"
+            aria-expanded={menuOpen}
           >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </header>
 
-      {mobileOpen && (
+      {menuOpen && (
         <div className="zf-mobile-menu">
           {navItems.map((item) => (
             <button key={item.target} type="button" onClick={() => jumpTo(item.target)}>
@@ -192,184 +142,174 @@ export default function LandingPage({ onEnterApp }) {
       )}
 
       <section className="zf-hero" aria-labelledby="zf-hero-title">
-        <img className="zf-hero-backdrop" src={devicesImage} alt="" aria-hidden="true" />
-        <div className="zf-hero-shade" aria-hidden="true" />
-        <div className="zf-grid-sheen" aria-hidden="true" />
+        <img className="zf-hero-image" src={devicesImage} alt="" aria-hidden="true" />
+        <div className="zf-hero-overlay" aria-hidden="true" />
 
-        <div className="zf-hero-content">
-          <p className="zf-kicker" data-zf-reveal>
-            <Sparkles size={16} />
-            Premium POS for modern retail teams
-          </p>
-          <h1 id="zf-hero-title" data-zf-reveal>
-            ZidiFlow POS
-          </h1>
+        <div className="zf-hero-inner">
+          <p className="zf-eyebrow" data-zf-reveal>Retail operations, payment flow, and stock control</p>
+          <h1 id="zf-hero-title" data-zf-reveal>ZidiFlow POS</h1>
           <p className="zf-hero-copy" data-zf-reveal>
-            A fast, elegant point-of-sale system for inventory, operators, M-Pesa checkout,
-            transaction history, and real-time business control.
+            A point-of-sale workspace for teams that need quick checkout, cleaner inventory control,
+            operator accountability, and payment history that is easy to reconcile.
           </p>
+
           <div className="zf-hero-actions" data-zf-reveal>
-            <button className="zf-primary-button" type="button" onClick={onEnterApp}>
-              Launch experience
+            <button className="zf-button zf-button-primary" type="button" onClick={onEnterApp}>
+              Enter POS
               <ArrowRight size={18} />
             </button>
-            <button className="zf-secondary-button" type="button" onClick={() => jumpTo("zf-platform")}>
-              Explore platform
+            <button className="zf-button zf-button-secondary" type="button" onClick={() => jumpTo("zf-checkout")}>
+              See workflow
               <ChevronRight size={18} />
             </button>
           </div>
 
-          <div className="zf-highlight-strip" data-zf-reveal>
-            {highlights.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div className="zf-highlight" key={item.label}>
-                  <Icon size={18} />
-                  <strong>{item.value}</strong>
-                  <span>{item.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="zf-hero-stage" aria-hidden="true">
-          <img className="zf-hero-macbook" src={macbookImage} alt="" />
-          <div className="zf-float-panel zf-panel-one">
-            <CreditCard size={18} />
-            <span>STK push ready</span>
-          </div>
-          <div className="zf-float-panel zf-panel-two">
-            <Zap size={18} />
-            <span>Stock updated</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="zf-proof-band" id="zf-platform">
-        <div className="zf-section-inner">
-          <div className="zf-proof-copy" data-zf-reveal>
-            <p className="zf-section-eyebrow">Built for speed</p>
-            <h2>Checkout, inventory, and reporting in one working rhythm.</h2>
-          </div>
-          <div className="zf-proof-metrics" data-zf-reveal>
-            <div>
-              <strong>1,740.6</strong>
-              <span>sample basket total</span>
-            </div>
-            <div>
-              <strong>KES</strong>
-              <span>local commerce ready</span>
-            </div>
-            <div>
-              <strong>Live</strong>
-              <span>admin oversight</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="zf-device-section">
-        <div className="zf-section-inner zf-device-layout">
-          <div className="zf-device-copy" data-zf-reveal>
-            <p className="zf-section-eyebrow">Operator first</p>
-            <h2>Give cashiers a checkout surface that feels calm under pressure.</h2>
-            <p>
-              The POS flow keeps products, quantities, totals, and payment status visible, so
-              the team can move quickly without losing accuracy.
-            </p>
-            <div className="zf-check-list">
-              <span><CheckCircle2 size={18} /> Fast order building</span>
-              <span><CheckCircle2 size={18} /> Clear payment status</span>
-              <span><CheckCircle2 size={18} /> Clean receipt trail</span>
-            </div>
-          </div>
-          <div className="zf-device-art" data-zf-reveal>
-            <img src={checkoutImage} alt="ZidiFlow checkout screen on an iPad with keyboard" />
-          </div>
-        </div>
-      </section>
-
-      <section className="zf-feature-band" id="zf-operations">
-        <div className="zf-section-inner">
-          <div className="zf-section-heading" data-zf-reveal>
-            <p className="zf-section-eyebrow">Business command center</p>
-            <h2>Everything important stays visible.</h2>
-            <p>
-              A premium POS should feel powerful without becoming noisy. These views keep the
-              busiest retail workflows easy to scan.
-            </p>
-          </div>
-
-          <div className="zf-feature-grid">
-            {featureCards.map((feature, index) => {
-              const Icon = feature.icon;
-              return (
-                <article className="zf-feature-card" key={feature.title} data-zf-reveal style={{ "--zf-delay": index }}>
-                  <div className="zf-feature-media">
-                    <img src={feature.image} alt={feature.title} />
-                  </div>
-                  <div className="zf-feature-body">
-                    <span className="zf-icon-pill"><Icon size={18} /></span>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.body}</p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="zf-security-band" id="zf-security">
-        <div className="zf-section-inner zf-security-layout">
-          <div className="zf-auth-stack" data-zf-reveal>
-            <img className="zf-auth-signin" src={signInImage} alt="ZidiFlow sign in screen" />
-            <img className="zf-auth-register" src={registerImage} alt="ZidiFlow registration screen" />
-            <img className="zf-auth-operator" src={adminOperatorImage} alt="ZidiFlow admin and operator access screen" />
-          </div>
-
-          <div className="zf-security-copy" data-zf-reveal>
-            <p className="zf-section-eyebrow">Access control</p>
-            <h2>Admin power, operator focus, and a cleaner way into the system.</h2>
-            <p>
-              Separate entry paths make it natural for admins and operators to do their work
-              without exposing more than each role needs.
-            </p>
-            <div className="zf-security-points">
-              <span><ShieldCheck size={18} /> Role-aware access</span>
-              <span><LockKeyhole size={18} /> Protected business settings</span>
-              <span><CircleDollarSign size={18} /> Payment configuration control</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="zf-workflow-band">
-        <div className="zf-section-inner">
-          <div className="zf-section-heading" data-zf-reveal>
-            <p className="zf-section-eyebrow">The flow</p>
-            <h2>From setup to sale, the path stays short.</h2>
-          </div>
-          <div className="zf-workflow">
-            {workflow.map((step, index) => (
-              <div className="zf-workflow-step" key={step} data-zf-reveal style={{ "--zf-delay": index }}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <p>{step}</p>
+          <dl className="zf-metric-row" data-zf-reveal>
+            {metrics.map((metric) => (
+              <div key={metric.label}>
+                <dt>{metric.value}</dt>
+                <dd>{metric.label}</dd>
               </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="zf-intro-band">
+        <div className="zf-section-inner zf-intro-grid">
+          <div data-zf-reveal>
+            <p className="zf-section-label">Product direction</p>
+            <h2>Less noise at the counter. More control in the office.</h2>
+          </div>
+          <div className="zf-intro-copy" data-zf-reveal>
+            <p>
+              ZidiFlow should feel like operational software, not a decorative demo. The interface puts
+              the real POS screens forward and keeps the path from sale to reporting short.
+            </p>
+            <ul>
+              {operatingPoints.map((point) => (
+                <li key={point}>
+                  <CheckCircle2 size={17} />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="zf-product-section" id="zf-checkout">
+        <div className="zf-section-inner zf-product-grid">
+          <div className="zf-product-copy" data-zf-reveal>
+            <p className="zf-section-label">Checkout</p>
+            <h2>Built around the moment money changes hands.</h2>
+            <p>
+              Product selection, cart review, totals, and payment status stay visible on one working
+              surface. That keeps the cashier focused and reduces small checkout mistakes.
+            </p>
+            <div className="zf-inline-points">
+              <span><ScanLine size={17} /> Fast cart entry</span>
+              <span><CreditCard size={17} /> Payment-ready flow</span>
+            </div>
+          </div>
+          <div className="zf-device-frame" data-zf-reveal>
+            <img src={checkoutImage} alt="ZidiFlow checkout on iPad with keyboard" />
+          </div>
+        </div>
+      </section>
+
+      <section className="zf-inventory-section" id="zf-inventory">
+        <div className="zf-section-inner">
+          <div className="zf-section-heading" data-zf-reveal>
+            <p className="zf-section-label">Inventory and reporting</p>
+            <h2>Use the actual product screens as the selling point.</h2>
+            <p>
+              The landing page now treats ZidiFlow as a serious retail tool: concrete screens,
+              specific workflows, and restrained motion that supports the product.
+            </p>
+          </div>
+
+          <div className="zf-screen-grid">
+            <article className="zf-screen-card zf-screen-card-large" data-zf-reveal>
+              <img src={macbookImage} alt="ZidiFlow dashboard overview on a laptop" />
+              <div>
+                <BarChart3 size={18} />
+                <h3>Dashboard overview</h3>
+                <p>Revenue trends and business performance stay easy to read.</p>
+              </div>
+            </article>
+
+            <article className="zf-screen-card" data-zf-reveal>
+              <img src={inventoryImage} alt="ZidiFlow inventory management screen" />
+              <div>
+                <Package size={18} />
+                <h3>Inventory</h3>
+                <p>Stock status, products, and availability without hunting through menus.</p>
+              </div>
+            </article>
+
+            <article className="zf-screen-card" data-zf-reveal>
+              <img src={historyImage} alt="ZidiFlow transaction history screen" />
+              <div>
+                <ShieldCheck size={18} />
+                <h3>History</h3>
+                <p>Payment records and status trails for daily reconciliation.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="zf-access-section" id="zf-access">
+        <div className="zf-section-inner zf-access-grid">
+          <div className="zf-auth-art" data-zf-reveal>
+            <img className="zf-auth-primary" src={signInImage} alt="ZidiFlow sign in screen" />
+            <img className="zf-auth-secondary" src={registerImage} alt="ZidiFlow register screen" />
+            <img className="zf-auth-tertiary" src={adminOperatorImage} alt="ZidiFlow admin and operator selection screen" />
+          </div>
+
+          <div className="zf-access-copy" data-zf-reveal>
+            <p className="zf-section-label">Access</p>
+            <h2>Different roles should not share the same doorway.</h2>
+            <p>
+              Admin and operator entry points stay separate, which makes the first product decision
+              clear before anyone reaches the POS.
+            </p>
+            <div className="zf-access-list">
+              <span><Users size={17} /> Admin and operator paths</span>
+              <span><LockKeyhole size={17} /> Protected account access</span>
+              <span><ShieldCheck size={17} /> Cleaner permissions story</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="zf-workflow-section">
+        <div className="zf-section-inner">
+          <div className="zf-section-heading" data-zf-reveal>
+            <p className="zf-section-label">Operating model</p>
+            <h2>A short path from setup to sale.</h2>
+          </div>
+          <div className="zf-workflow-grid">
+            {workflow.map((item, index) => (
+              <article className="zf-workflow-item" key={item.title} data-zf-reveal>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="zf-final-cta">
-        <div className="zf-section-inner zf-final-layout" data-zf-reveal>
+      <section className="zf-final-section">
+        <div className="zf-section-inner zf-final-grid" data-zf-reveal>
           <div>
-            <p className="zf-section-eyebrow">Ready when the doors open</p>
-            <h2>Bring the premium ZidiFlow experience into the POS.</h2>
+            <p className="zf-section-label">ZidiFlow POS</p>
+            <h2>Open the product experience.</h2>
           </div>
-          <button className="zf-primary-button" type="button" onClick={onEnterApp}>
-            Enter ZidiFlow POS
+          <button className="zf-button zf-button-primary" type="button" onClick={onEnterApp}>
+            Continue to POS
             <ArrowRight size={18} />
           </button>
         </div>
@@ -377,7 +317,7 @@ export default function LandingPage({ onEnterApp }) {
 
       <footer className="zf-footer">
         <span>ZidiFlow POS</span>
-        <span>Designed for modern retail operations</span>
+        <span>Retail operations software</span>
         <span>{year}</span>
       </footer>
     </main>
