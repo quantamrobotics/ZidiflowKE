@@ -49,6 +49,7 @@ import InventoryView from "./views/InventoryView";
 import OperatorsView from "./views/OperatorsView";
 import CheckoutView from "./views/CheckoutView";
 import SettingsView from "./views/SettingsView";
+import LandingPage from "./components/LandingPage";
 
 const backendBaseUrl =
   import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/$/, "");
@@ -58,6 +59,8 @@ const LOW_PRIORITY_TOAST_DURATION_MS = 2500;
 const DEFAULT_HISTORY_LIMIT = 20000;
 const HISTORY_QUERY_DEBOUNCE_MS = 400;
 const RECEIPT_ACTION_STORAGE_KEY = "zidiflow-receipt-actions";
+const HOME_ROUTE = "/Home";
+const APP_ROUTE = "/app";
 const emptyMpesaSettings = {
   businessName: "",
   shortcode: "",
@@ -302,7 +305,13 @@ const sortHistoryRowsByNewest = (rows) =>
     return String(b.time || "").localeCompare(String(a.time || ""));
   });
 
+function getZidiFlowRoute() {
+  if (typeof window === "undefined") return HOME_ROUTE;
+  return window.location.pathname === APP_ROUTE ? APP_ROUTE : HOME_ROUTE;
+}
+
 export default function MpesaDemoLanding() {
+  const [currentRoute, setCurrentRoute] = useState(getZidiFlowRoute);
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
@@ -355,6 +364,23 @@ export default function MpesaDemoLanding() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeView, setActiveView] = useState("");
   const [inventoryAlert, setInventoryAlert] = useState(null); // null | 'low' | 'out'
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (![HOME_ROUTE, APP_ROUTE].includes(window.location.pathname)) {
+      window.history.replaceState({}, "", HOME_ROUTE);
+      setCurrentRoute(HOME_ROUTE);
+    }
+
+    const handlePopState = () => {
+      setCurrentRoute(getZidiFlowRoute());
+      window.scrollTo(0, 0);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -3481,6 +3507,28 @@ export default function MpesaDemoLanding() {
     return { total, totalAmount };
   }, [metricsTransactions]);
 
+  const goToLandingPage = () => {
+    setAuthEntryMode("select");
+    setAuthMessage("");
+    setCurrentRoute(HOME_ROUTE);
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", HOME_ROUTE);
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const goToAppPage = () => {
+    setCurrentRoute(APP_ROUTE);
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", APP_ROUTE);
+      window.scrollTo(0, 0);
+    }
+  };
+
+  if (currentRoute === HOME_ROUTE) {
+    return <LandingPage onEnterApp={goToAppPage} />;
+  }
+
   return (
     <div className="min-h-screen bg-[#050806] text-white selection:bg-emerald-500/30">
       {/* Toast Notification System */}
@@ -3538,6 +3586,14 @@ export default function MpesaDemoLanding() {
       {/* Auth Screen (Overlay) */}
       {!user && (
         <div className="fixed inset-0 z-50 bg-[#050806] overflow-y-auto">
+          <button
+            type="button"
+            onClick={goToLandingPage}
+            className="fixed left-4 top-4 z-[55] flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-black uppercase tracking-widest text-slate-400 shadow-2xl shadow-black/30 backdrop-blur-xl transition-all hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300 sm:left-6 sm:top-6"
+          >
+            <ArrowLeft size={15} />
+            Back to Home
+          </button>
           <div className="min-h-full w-full flex flex-col items-center justify-center px-4 py-12 sm:py-0">
             {!authReady ? (
             <div className="flex flex-col items-center gap-6 animate-pulse">
