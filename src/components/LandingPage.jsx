@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import "./LandingPage.css";
 import adminOperatorImage from "../Landing_Page/Admin_Operator-removebg.png";
-import devicesImage from "../Landing_Page/Devices.png";
+import heroVideo from "../Landing_Page/HERO.mp4";
 import historyImage from "../Landing_Page/History.png";
 import inventoryImage from "../Landing_Page/Inventory.png";
 import checkoutImage from "../Landing_Page/Ipad_with_keyboard_showing_checkout-removebg.png";
@@ -75,6 +75,42 @@ export default function LandingPage({ onEnterApp }) {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const heroSection = document.querySelector(".zf-hero");
+    const video = heroSection?.querySelector("video");
+    if (!heroSection || !video) return undefined;
+
+    let hasPlayedThisView = false;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+
+        if (!entry.isIntersecting) {
+          hasPlayedThisView = false;
+          video.pause();
+          return;
+        }
+
+        if (hasPlayedThisView) return;
+
+        hasPlayedThisView = true;
+        video.currentTime = 0;
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            hasPlayedThisView = false;
+          });
+        }
+      },
+      { threshold: 0.35 },
+    );
+
+    observer.observe(heroSection);
+    return () => observer.disconnect();
   }, []);
 
   const jumpTo = (target) => {
@@ -142,7 +178,14 @@ export default function LandingPage({ onEnterApp }) {
       )}
 
       <section className="zf-hero" aria-labelledby="zf-hero-title">
-        <img className="zf-hero-image" src={devicesImage} alt="" aria-hidden="true" />
+        <video
+          className="zf-hero-media"
+          src={heroVideo}
+          aria-hidden="true"
+          muted
+          playsInline
+          preload="auto"
+        />
         <div className="zf-hero-overlay" aria-hidden="true" />
 
         <div className="zf-hero-inner">
