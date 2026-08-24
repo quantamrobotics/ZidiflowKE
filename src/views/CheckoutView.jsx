@@ -655,7 +655,7 @@ export default function CheckoutView({
       {/* ══════════════════════════════════════════════
           MAIN POS LAYOUT (FULL SCREEN ORDER PANEL)
       ══════════════════════════════════════════════ */}
-      <div className="flex flex-col h-[calc(100vh-11rem)] gap-4 select-none">
+      <div className="flex flex-col h-[calc(100dvh-12rem)] md:h-[calc(100vh-11rem)] gap-4 select-none min-h-0 w-full overflow-hidden">
         
         {/* Top Header */}
         <div className="flex items-center justify-between px-1 flex-shrink-0">
@@ -775,12 +775,12 @@ export default function CheckoutView({
 
         {/* Full Screen Order Panel / Cart view */}
         <div 
-          className="flex-1 flex flex-col md:flex-row gap-5 min-h-0"
+          className="flex-1 flex flex-col md:flex-row gap-0 md:gap-5 min-h-0"
         >
           {/* Order Items List */}
           <div 
-            className="flex-1 flex flex-col min-h-0 rounded-[2rem]"
-            style={{ background: "rgba(255,255,255,0.016)", border: "1px solid rgba(255,255,255,0.05)" }}
+            className="flex-1 flex flex-col min-h-0 md:rounded-[2rem] relative z-0"
+            style={{ background: "rgba(255,255,255,0.016)", border: "1px solid rgba(255,255,255,0.05)", borderBottom: "none" }}
           >
             <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
               <span className="text-xs font-black text-white uppercase tracking-wider">Order Item List</span>
@@ -806,59 +806,57 @@ export default function CheckoutView({
                 cart.map((item, idx) => (
                   <div 
                     key={item.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl px-5 py-4 bg-white/[0.02] border border-white/[0.04] hover:bg-white/5 transition-all"
+                    className="flex flex-col gap-3 rounded-[1.25rem] p-4 bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all w-full min-w-0 shadow-lg"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 text-[11px] font-bold text-slate-600 font-mono text-center shrink-0">
-                        {(idx + 1).toString().padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 leading-tight">
-                          <p className="text-sm font-bold text-white truncate">{item.name}</p>
+                    {/* Top part: Name & SKU */}
+                    <div className="flex items-start gap-3 w-full min-w-0">
+                      <div className="w-6 h-6 flex items-center justify-center rounded-full bg-slate-800/80 text-[10px] font-bold text-slate-400 shrink-0 mt-0.5 border border-white/5">
+                        {idx + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-sm md:text-base font-bold text-white truncate pr-2">{item.name}</p>
                           {item.onSale && (
-                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                              PROMO
+                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                              SALE
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 font-semibold mt-1">
-                          SKU: {item.sku}
+                        <p className="text-[11px] text-slate-500 font-medium truncate">
+                          SKU: {item.sku} 
                           {item.onSale && item.originalUnitCost ? (
-                            <>
-                              {" · "}
-                              <span className="line-through text-slate-600">KES {Number(item.originalUnitCost).toLocaleString()}</span>
-                              {" → "}
-                              <span className="text-emerald-400">KES {Number(item.unitCost).toLocaleString()}</span>
-                            </>
+                            <> <span className="mx-1.5 opacity-50">•</span> <span className="line-through">KES {Number(item.originalUnitCost).toLocaleString()}</span> → <span className="text-emerald-400 font-bold">KES {Number(item.unitCost).toLocaleString()}</span></>
                           ) : (
-                            ` · KES ${Number(item.unitCost).toLocaleString()} / unit`
+                            <> <span className="mx-1.5 opacity-50">•</span> KES {Number(item.unitCost).toLocaleString()} / unit</>
                           )}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-5">
-                      {/* Qty Adjustment */}
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => updateQty(item.id, -1)}
-                          className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white flex items-center justify-center transition-all active:scale-90">
+                    {/* Bottom part: Controls & Total */}
+                    <div className="flex items-center justify-between pt-3 border-t border-white/5 mt-1">
+                      {/* Qty Controls */}
+                      <div className="flex items-center bg-black/40 rounded-xl border border-white/5 p-1 shadow-inner">
+                        <button onClick={() => updateQty(item.id, -1)} className="w-8 h-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
                           <Minus size={14} />
                         </button>
-                        <span className="w-8 text-center text-sm font-bold text-white font-mono">{item.quantity}</span>
-                        <button onClick={() => updateQty(item.id, 1)}
-                          className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white flex items-center justify-center transition-all active:scale-90">
+                        <span className="w-8 text-center text-sm font-bold text-white tabular-nums">{item.quantity}</span>
+                        <button onClick={() => updateQty(item.id, 1)} className="w-8 h-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
                           <Plus size={14} />
                         </button>
-                        <button onClick={() => updateQty(item.id, -item.quantity)}
-                          className="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center transition-colors ml-1">
+                        <div className="w-px h-5 bg-white/10 mx-1"></div>
+                        <button onClick={() => updateQty(item.id, -item.quantity)} className="w-8 h-8 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-500/20 transition-colors active:scale-95">
                           <Trash2 size={14} />
                         </button>
                       </div>
 
-                      {/* Total */}
-                      <span className="text-base font-black text-white tabular-nums w-24 text-right shrink-0">
-                        KES {(item.quantity * Number(item.unitCost)).toLocaleString()}
-                      </span>
+                      {/* Line Total */}
+                      <div className="text-right">
+                        <span className="block text-[9px] text-slate-500 uppercase tracking-widest mb-0.5">Total</span>
+                        <span className="text-base font-black text-white tabular-nums">
+                          KES {(item.quantity * Number(item.unitCost)).toLocaleString()}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -868,9 +866,13 @@ export default function CheckoutView({
 
           {/* Checkout Totals / Actions Column */}
           <div 
-            className="w-full md:w-[360px] flex-shrink-0 flex flex-col justify-between rounded-[2rem] p-5 space-y-4"
-            style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.05)" }}
+            className="w-full md:w-[360px] flex-shrink-0 flex flex-col justify-between rounded-t-[2.5rem] md:rounded-[2rem] p-5 md:p-6 space-y-4 relative z-10 shadow-[0_-20px_40px_-15px_rgba(0,0,0,0.5)] md:shadow-none"
+            style={{ background: "rgba(10,15,13,0.85)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.08)" }}
           >
+            {/* Quick Mobile Handle */}
+            <div className="flex justify-center md:hidden mb-[-8px]">
+              <div className="w-12 h-1.5 rounded-full bg-white/10"></div>
+            </div>
             {/* Discount Entry */}
             {cart.length > 0 && (
               <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
@@ -941,10 +943,10 @@ export default function CheckoutView({
                   <span className="tabular-nums text-emerald-500/80">- KES {(discountAmount + saleSavings).toLocaleString()}</span>
                 </div>
               )}
-              <div className="border-t border-white/5 pt-3 flex items-end justify-between">
+              <div className="border-t border-white/10 pt-3 md:pt-4 flex items-end justify-between">
                 <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-1">Total Due</span>
                 <div className="text-right">
-                  <span className="text-4xl font-black text-white tabular-nums">
+                  <span className="text-3xl md:text-4xl font-black text-white tabular-nums tracking-tight">
                     {cartTotal.toLocaleString()}
                   </span>
                   <span className="text-sm font-bold text-slate-400 ml-1.5">KES</span>
@@ -956,7 +958,7 @@ export default function CheckoutView({
             <button
               onClick={() => setShowPaymentModal(true)}
               disabled={cart.length === 0}
-              className="w-full rounded-2xl py-4.5 text-sm font-black uppercase tracking-widest transition-all duration-200 active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full rounded-[1.25rem] py-4 md:py-4.5 text-sm font-black uppercase tracking-widest transition-all duration-200 active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
               style={{
                 background: cart.length > 0
                   ? "linear-gradient(135deg,#10b981,#059669)"

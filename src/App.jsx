@@ -2826,11 +2826,11 @@ export default function MpesaDemoLanding() {
     const isCash = receipt.paymentMethod === "Cash" || receipt.paymentMethod === "CASH";
     const items = receipt.items || [];
     const itemRows = items.map(it => `
-      <tr class="item-row">
-        <td class="item-name">${escapeReceiptHtml(String(it.name))}</td>
-        <td class="item-qty">${escapeReceiptHtml(String(it.quantity))}</td>
-        <td class="item-price">${(Number(it.quantity) * Number(it.unitCost)).toLocaleString()}</td>
-      </tr>`).join("");
+      <div class="item-row">
+        <div class="item-name">${escapeReceiptHtml(String(it.name))}</div>
+        <div class="item-qty">${escapeReceiptHtml(String(it.quantity))}</div>
+        <div class="item-price">${(Number(it.quantity) * Number(it.unitCost)).toLocaleString()}</div>
+      </div>`).join("");
 
     return `<!doctype html>
 <html lang="en">
@@ -2947,14 +2947,18 @@ export default function MpesaDemoLanding() {
       border-bottom: 1px solid rgba(255,255,255,0.04);
       margin-bottom: 4px;
     }
-    table { width: 100%; border-collapse: collapse; }
-    .item-row td {
+    .items-list { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 28px 72px;
+      gap: 8px;
+      align-items: start;
       padding: 5px 0;
       font-size: 11px;
       line-height: 1.4;
     }
-    .item-name { color: #c9d5ce; width: 100%; }
-    .item-qty  { color: #6b7280; text-align: center; white-space: nowrap; padding: 0 6px; }
+    .item-name { color: #c9d5ce; word-wrap: break-word; }
+    .item-qty  { color: #6b7280; text-align: center; white-space: nowrap; }
     .item-price { color: #e2e8e4; text-align: right; font-weight: 700; white-space: nowrap; }
     .total-row {
       display: flex;
@@ -3089,9 +3093,7 @@ export default function MpesaDemoLanding() {
       <div class="items-header">
         <span>Item</span><span style="text-align:center">Qty</span><span style="text-align:right">Amount</span>
       </div>
-      <table>
-        <tbody>${itemRows}</tbody>
-      </table>
+      <div class="items-list">${itemRows}</div>
       ${receipt.discount && Number(receipt.discount) > 0 ? `
       <div class="total-row" style="margin-top: 4px; padding-top: 4px; border-top: none; font-size: 10px; opacity: 0.85;">
         <span class="total-label" style="font-weight: normal; color: #6b7280; letter-spacing: 0.5px;">Subtotal</span>
