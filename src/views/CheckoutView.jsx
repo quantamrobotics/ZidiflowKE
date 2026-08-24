@@ -15,7 +15,9 @@ import {
   Percent,
   Barcode,
   Keyboard,
+  ScanLine,
 } from "lucide-react";
+import BarcodeScanner from "../components/BarcodeScanner";
 
 /* ─────────────────────────────────────────
    Small inline clock for the POS header
@@ -73,6 +75,9 @@ export default function CheckoutView({
   // Discount states
   const [discountType, setDiscountType] = useState("percent"); // "percent" or "amount"
   const [discountValue, setDiscountValue] = useState("");
+
+  // Barcode scanner modal
+  const [showScanner, setShowScanner] = useState(false);
 
   const searchRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -312,7 +317,38 @@ export default function CheckoutView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeView, handleKeyDown]);
 
+  // ── Barcode scanner callback ────────────────────────────────────────────
+  const handleBarcodeScan = useCallback((scannedText) => {
+    const query = scannedText.trim();
+    if (!query) return;
+
+    // Try exact SKU match first (most common in retail)
+    const exactSkuMatch = inventory.find(
+      (item) => item.sku?.toLowerCase() === query.toLowerCase()
+    );
+    if (exactSkuMatch) {
+      addToCart(exactSkuMatch);
+      return;
+    }
+
+    // Fallback: partial name / SKU match
+    const partialMatch = inventory.find(
+      (item) =>
+        item.sku?.toLowerCase().includes(query.toLowerCase()) ||
+        item.name?.toLowerCase().includes(query.toLowerCase())
+    );
+    if (partialMatch) {
+      addToCart(partialMatch);
+      return;
+    }
+
+    // No match found – show in the search bar so staff can handle manually
+    setSearch(query);
+    setShowDropdown(true);
+  }, [inventory, addToCart]);
+
   // ── Cash payment ───────────────────────────────────
+
   const handleCashPayment = async () => {
     const tendered = Number(tenderedAmount);
     if (cartTotal <= 0 || tendered < cartTotal) return;
@@ -653,6 +689,16 @@ export default function CheckoutView({
       )}
 
       {/* ══════════════════════════════════════════════
+          BARCODE SCANNER MODAL
+      ══════════════════════════════════════════════ */}
+      <BarcodeScanner
+        isOpen={showScanner}
+        onClose={() => setShowScanner(false)}
+        onScan={handleBarcodeScan}
+        inventory={inventory}
+      />
+
+      {/* ══════════════════════════════════════════════
           MAIN POS LAYOUT (FULL SCREEN ORDER PANEL)
       ══════════════════════════════════════════════ */}
       <div className="flex flex-col h-[calc(100dvh-12rem)] md:h-[calc(100vh-11rem)] gap-4 select-none min-h-0 w-full overflow-hidden">
@@ -670,14 +716,27 @@ export default function CheckoutView({
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5">
             <LiveClock />
+            {/* ── Camera Scan Button ─────────────────────────────── */}
+            <button
+              onClick={() => setShowScanner(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-200 active:scale-95"
+              style={{
+                background: "linear-gradient(135deg,rgba(16,185,129,0.15),rgba(16,185,129,0.06))",
+                border: "1px solid rgba(16,185,129,0.25)",
+                color: "#34d399",
+              }}
+            >
+              <ScanLine size={14} />
+              <span className="hidden sm:inline">Scan</span>
+            </button>
             {cart.length > 0 && (
               <button 
                 onClick={clearCart}
                 className="text-[11px] font-bold text-slate-600 hover:text-red-400 transition-colors uppercase tracking-wider"
               >
-                Clear Cart
+                Clear
               </button>
             )}
           </div>
@@ -698,16 +757,31 @@ export default function CheckoutView({
               onFocus={() => setShowDropdown(true)}
               onKeyDown={handleSearchKeyDown}
               placeholder="Scan barcode SKU or search product name..."
-              className="w-full bg-white/5 border border-white/5 rounded-2xl px-5 py-4 pl-12 text-base font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-500/50 focus:bg-white/10 transition shadow-inner"
+              className="w-full bg-white/5 border border-white/5 rounded-2xl px-5 py-4 pl-12 pr-24 text-base font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-500/50 focus:bg-white/10 transition shadow-inner"
             />
-            {search && (
-              <button 
-                onClick={() => setSearch("")}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
+            {/* Right side actions inside the search bar */}
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+              {search && (
+                <button
+                  onClick={() => setSearch("")}
+                  className="text-slate-500 hover:text-white transition-colors p-1"
+                >
+                  <X size={16} />
+                </button>
+              )}
+              {/* Camera scan trigger – always visible in search bar */}
+              <button
+                onClick={() => setShowScanner(true)}
+                title="Open barcode scanner"
+                className="flex items-center justify-center w-8 h-8 rounded-xl transition-all duration-200 active:scale-90"
+                style={{
+                  background: "rgba(16,185,129,0.12)",
+                  border: "1px solid rgba(16,185,129,0.25)",
+                }}
               >
-                <X size={18} />
+                <ScanLine size={15} className="text-emerald-400" />
               </button>
-            )}
+            </div>
           </div>
 
           {/* Google Search Style Instant suggestions */}

@@ -29,8 +29,10 @@ import {
   Upload,
   X,
   XCircle,
+  ScanLine,
 } from "lucide-react";
 import { loadFirebaseClient } from "../firebaseClient";
+import BarcodeScanner from "../components/BarcodeScanner";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const LOW_STOCK_THRESHOLD = 10;
@@ -194,11 +196,19 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
     saleEnd: item?.saleEnd ?? "",
   });
   const [errors, setErrors] = useState({});
+  const [showSkuScanner, setShowSkuScanner] = useState(false);
 
   const update = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: "" }));
   };
+
+  /* Called by BarcodeScanner when a barcode is scanned in Add-Item mode */
+  const handleSkuScan = (rawText) => {
+    update("sku", rawText.trim());
+    // autoClose handles closing the modal — no need to do it here
+  };
+
 
   const validate = () => {
     const e = {};
@@ -262,6 +272,14 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
           </button>
         </div>
 
+        {/* ── SKU Barcode Scanner (auto-close mode) ─────────────────────── */}
+        <BarcodeScanner
+          isOpen={showSkuScanner}
+          onClose={() => setShowSkuScanner(false)}
+          onScan={handleSkuScan}
+          autoClose
+        />
+
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="p-8 space-y-6 overflow-y-auto flex-1 scrollbar-thin">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -278,8 +296,21 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
                   value={form.sku}
                   onChange={(e) => update("sku", e.target.value)}
                   placeholder="e.g. PRD-001"
-                  className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pl-12 text-sm font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pl-12 pr-12 text-sm font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
                 />
+                {/* Camera scan button inside the SKU field */}
+                <button
+                  type="button"
+                  onClick={() => setShowSkuScanner(true)}
+                  title="Scan barcode to fill SKU"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg transition-all active:scale-90"
+                  style={{
+                    background: "rgba(16,185,129,0.12)",
+                    border: "1px solid rgba(16,185,129,0.22)",
+                  }}
+                >
+                  <ScanLine size={14} className="text-emerald-400" />
+                </button>
               </div>
             </div>
 
