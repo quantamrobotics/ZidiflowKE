@@ -684,41 +684,30 @@ export default function CheckoutView({
         </div>
 
         {/* Global Smart Search & Google-like Suggestions */}
-        <div className="relative z-20 flex-shrink-0">
-          <div className="flex gap-3">
-            <div className="relative flex-1">
-              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input
-                ref={searchRef}
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setShowDropdown(true);
-                }}
-                onFocus={() => setShowDropdown(true)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Scan barcode SKU or search product name..."
-                className="w-full bg-white/5 border border-white/5 rounded-2xl px-5 py-4 pl-12 text-base font-bold text-white placeholder-slate-600 outline-none focus:border-emerald-500/30 focus:bg-white/10 transition"
-              />
-              {search && (
-                <button 
-                  onClick={() => setSearch("")}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowCustomItemModal(true)}
-              className="flex items-center gap-2 px-5 py-4 rounded-2xl border border-dashed border-white/15 text-sm text-slate-300 hover:text-white hover:border-emerald-500/50 bg-white/5 transition-all font-black uppercase tracking-wider"
-            >
-              <PlusCircle size={17} className="text-emerald-400" />
-              <span className="hidden sm:inline">Custom Item</span>
-            </button>
+        <div className="relative z-20 flex-shrink-0 mt-1 md:mt-0">
+          <div className="relative flex-1">
+            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setShowDropdown(true);
+              }}
+              onFocus={() => setShowDropdown(true)}
+              onKeyDown={handleSearchKeyDown}
+              placeholder="Scan barcode SKU or search product name..."
+              className="w-full bg-white/5 border border-white/5 rounded-2xl px-5 py-4 pl-12 text-base font-bold text-white placeholder-slate-500 outline-none focus:border-emerald-500/50 focus:bg-white/10 transition shadow-inner"
+            />
+            {search && (
+              <button 
+                onClick={() => setSearch("")}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
 
           {/* Google Search Style Instant suggestions */}
@@ -775,182 +764,198 @@ export default function CheckoutView({
 
         {/* Full Screen Order Panel / Cart view */}
         <div 
-          className="flex-1 flex flex-col md:flex-row gap-0 md:gap-5 min-h-0"
+          className="flex-1 flex flex-col md:flex-row gap-0 md:gap-5 min-h-0 relative"
         >
-          {/* Order Items List */}
+          {/* Middle Section: Order Items List */}
           <div 
-            className="flex-1 flex flex-col min-h-0 md:rounded-[2rem] relative z-0"
-            style={{ background: "rgba(255,255,255,0.016)", border: "1px solid rgba(255,255,255,0.05)", borderBottom: "none" }}
+            className="flex-1 flex flex-col min-h-0 bg-white/[0.016] md:rounded-[2rem] shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] md:shadow-none pb-32 md:pb-0 z-0 overflow-hidden"
+            style={{ border: "1px solid rgba(255,255,255,0.05)", borderBottom: "none" }}
           >
-            <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
-              <span className="text-xs font-black text-white uppercase tracking-wider">Order Item List</span>
+            <div className="px-5 py-3.5 border-b border-white/5 flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
+              <span className="text-xs font-black text-white uppercase tracking-wider">Cart Items</span>
               <span className="text-xs font-black text-slate-400 bg-white/5 px-3 py-1 rounded-full">
                 {cartCount} {cartCount === 1 ? "Item" : "Items"}
               </span>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            <div className="flex-1 overflow-y-auto p-2 sm:p-4 space-y-1 scrollbar-thin scrollbar-thumb-white/10">
               {cart.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-700 text-center px-6">
-                  <div className="w-16 h-16 rounded-full bg-white/[0.02] flex items-center justify-center">
-                    <ShoppingCart size={32} className="opacity-20" />
+                <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-500 text-center px-6 pb-20">
+                  <div className="w-16 h-16 rounded-full bg-white/[0.02] flex items-center justify-center text-slate-400 opacity-50">
+                    <ShoppingCart size={32} />
                   </div>
                   <div>
-                    <p className="text-base font-bold text-slate-500">Order list is empty</p>
-                    <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
-                      Scan a barcode or use the smart search bar above to build the transaction order.
+                    <p className="text-base font-bold text-slate-400">Order list is empty</p>
+                    <p className="text-xs text-slate-500 mt-1 max-w-[250px] mx-auto leading-relaxed">
+                      Scan a barcode or use the search bar above to add products.
                     </p>
                   </div>
                 </div>
               ) : (
-                cart.map((item, idx) => (
-                  <div 
-                    key={item.id}
-                    className="flex flex-col gap-3 rounded-[1.25rem] p-4 bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all w-full min-w-0 shadow-lg"
-                  >
-                    {/* Top part: Name & SKU */}
-                    <div className="flex items-start gap-3 w-full min-w-0">
-                      <div className="w-6 h-6 flex items-center justify-center rounded-full bg-slate-800/80 text-[10px] font-bold text-slate-400 shrink-0 mt-0.5 border border-white/5">
-                        {idx + 1}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <p className="text-sm md:text-base font-bold text-white truncate pr-2">{item.name}</p>
-                          {item.onSale && (
-                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                              SALE
+                <>
+                  <div className="flex flex-col px-2">
+                    {cart.map((item, idx) => (
+                      <div 
+                        key={item.id}
+                        className="flex flex-col py-3.5 border-b border-dashed border-white/10 w-full min-w-0"
+                      >
+                        <div className="flex items-start justify-between gap-3 w-full min-w-0">
+                          <div className="flex-1 min-w-0 pr-2">
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="text-sm md:text-base font-black text-white truncate max-w-full tracking-tight">{item.name}</p>
+                              {item.onSale && (
+                                <span className="shrink-0 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                  SALE
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-400 font-medium truncate">
+                              SKU: {item.sku} 
+                              {item.onSale && item.originalUnitCost ? (
+                                <> <span className="mx-1.5 opacity-30">•</span> <span className="line-through">KES {Number(item.originalUnitCost).toLocaleString()}</span> → <span className="text-emerald-400 font-bold">KES {Number(item.unitCost).toLocaleString()}</span></>
+                              ) : (
+                                <> <span className="mx-1.5 opacity-30">•</span> KES {Number(item.unitCost).toLocaleString()} / unit</>
+                              )}
+                            </p>
+                          </div>
+                          
+                          {/* Line Total */}
+                          <div className="text-right shrink-0">
+                            <span className="text-sm sm:text-base font-black text-white tabular-nums tracking-tight">
+                              KES {(item.quantity * Number(item.unitCost)).toLocaleString()}
                             </span>
-                          )}
+                          </div>
                         </div>
-                        <p className="text-[11px] text-slate-500 font-medium truncate">
-                          SKU: {item.sku} 
-                          {item.onSale && item.originalUnitCost ? (
-                            <> <span className="mx-1.5 opacity-50">•</span> <span className="line-through">KES {Number(item.originalUnitCost).toLocaleString()}</span> → <span className="text-emerald-400 font-bold">KES {Number(item.unitCost).toLocaleString()}</span></>
-                          ) : (
-                            <> <span className="mx-1.5 opacity-50">•</span> KES {Number(item.unitCost).toLocaleString()} / unit</>
-                          )}
-                        </p>
-                      </div>
-                    </div>
 
-                    {/* Bottom part: Controls & Total */}
-                    <div className="flex items-center justify-between pt-3 border-t border-white/5 mt-1">
-                      {/* Qty Controls */}
-                      <div className="flex items-center bg-black/40 rounded-xl border border-white/5 p-1 shadow-inner">
-                        <button onClick={() => updateQty(item.id, -1)} className="w-8 h-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
-                          <Minus size={14} />
-                        </button>
-                        <span className="w-8 text-center text-sm font-bold text-white tabular-nums">{item.quantity}</span>
-                        <button onClick={() => updateQty(item.id, 1)} className="w-8 h-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
-                          <Plus size={14} />
-                        </button>
-                        <div className="w-px h-5 bg-white/10 mx-1"></div>
-                        <button onClick={() => updateQty(item.id, -item.quantity)} className="w-8 h-8 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-500/20 transition-colors active:scale-95">
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                        {/* Controls */}
+                        <div className="flex items-center justify-between mt-3">
+                          <div className="flex items-center bg-black/40 rounded-full md:rounded-xl border border-white/5 p-1 shadow-inner">
+                            <button onClick={() => updateQty(item.id, -1)} className="w-8 h-8 flex items-center justify-center rounded-full md:rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
+                              <Minus size={15} strokeWidth={2.5} />
+                            </button>
+                            <span className="w-8 text-center text-sm font-black text-white tabular-nums">{item.quantity}</span>
+                            <button onClick={() => updateQty(item.id, 1)} className="w-8 h-8 flex items-center justify-center rounded-full md:rounded-lg text-white hover:bg-white/10 transition-colors active:scale-95">
+                              <Plus size={15} strokeWidth={2.5} />
+                            </button>
+                          </div>
 
-                      {/* Line Total */}
-                      <div className="text-right">
-                        <span className="block text-[9px] text-slate-500 uppercase tracking-widest mb-0.5">Total</span>
-                        <span className="text-base font-black text-white tabular-nums">
-                          KES {(item.quantity * Number(item.unitCost)).toLocaleString()}
-                        </span>
+                          <button onClick={() => updateQty(item.id, -item.quantity)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-red-400 hover:bg-red-500/20 transition-colors active:scale-95 text-[10px] font-bold uppercase tracking-widest">
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                ))
+
+                  <div className="px-2 pt-4 pb-8">
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomItemModal(true)}
+                      className="w-full py-4 rounded-[1.25rem] border-2 border-dashed border-white/15 bg-white/5 text-emerald-400 font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 transition-colors hover:bg-white/10 active:scale-[0.98]"
+                    >
+                      <PlusCircle size={18} /> Add Custom Item
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
 
-          {/* Checkout Totals / Actions Column */}
+          {/* Bottom Section: Sticky Checkout Footer */}
           <div 
-            className="w-full md:w-[360px] flex-shrink-0 flex flex-col justify-between rounded-t-[2.5rem] md:rounded-[2rem] p-5 md:p-6 space-y-4 relative z-10 shadow-[0_-20px_40px_-15px_rgba(0,0,0,0.5)] md:shadow-none"
-            style={{ background: "rgba(10,15,13,0.85)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.08)" }}
+            className="absolute md:relative bottom-0 left-0 right-0 w-full md:w-[360px] flex-shrink-0 flex flex-col justify-between p-5 md:p-6 space-y-4 z-20 shadow-[0_-20px_40px_-15px_rgba(0,0,0,0.5)] md:shadow-none bg-black/60 md:bg-white/[0.02] border-t md:border border-white/10 md:rounded-[2rem]"
+            style={{ backdropFilter: "blur(20px)" }}
           >
             {/* Quick Mobile Handle */}
             <div className="flex justify-center md:hidden mb-[-8px]">
               <div className="w-12 h-1.5 rounded-full bg-white/10"></div>
             </div>
-            {/* Discount Entry */}
-            {cart.length > 0 && (
-              <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                    <Percent size={12} className="text-emerald-400" /> Apply Discount
-                  </span>
-                  <div className="flex gap-1 bg-white/5 rounded-lg p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setDiscountType("percent")}
-                      className={`px-2.5 py-0.5 text-[10px] font-bold rounded ${discountType === "percent" ? "bg-emerald-500 text-black" : "text-slate-400"}`}
-                    >
-                      %
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDiscountType("amount")}
-                      className={`px-2.5 py-0.5 text-[10px] font-bold rounded ${discountType === "amount" ? "bg-emerald-500 text-black" : "text-slate-400"}`}
-                    >
-                      KES
-                    </button>
+
+            {/* Discount Entry - Hidden on Mobile */}
+            <div className="hidden md:block">
+              {cart.length > 0 && (
+                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1">
+                      <Percent size={12} className="text-emerald-400" /> Apply Discount
+                    </span>
+                    <div className="flex gap-1 bg-white/5 rounded-lg p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setDiscountType("percent")}
+                        className={`px-2.5 py-0.5 text-[10px] font-bold rounded ${discountType === "percent" ? "bg-emerald-500 text-black" : "text-slate-400"}`}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDiscountType("amount")}
+                        className={`px-2.5 py-0.5 text-[10px] font-bold rounded ${discountType === "amount" ? "bg-emerald-500 text-black" : "text-slate-400"}`}
+                      >
+                        KES
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <div className="relative">
+                    <input
+                      type="number"
+                      placeholder={discountType === "percent" ? "e.g. 10" : "e.g. 150"}
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(e.target.value)}
+                      className="w-full bg-white/5 border border-white/5 rounded-xl px-3 py-2.5 text-xs font-semibold text-white outline-none focus:border-emerald-500/30"
+                      min="0"
+                    />
+                    {discountValue && (
+                      <button 
+                        onClick={() => setDiscountValue("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
-                
-                <div className="relative">
-                  <input
-                    type="number"
-                    placeholder={discountType === "percent" ? "e.g. 10" : "e.g. 150"}
-                    value={discountValue}
-                    onChange={(e) => setDiscountValue(e.target.value)}
-                    className="w-full bg-white/5 border border-white/5 rounded-xl px-3 py-2.5 text-xs font-semibold text-white outline-none focus:border-emerald-500/30"
-                    min="0"
-                  />
-                  {discountValue && (
-                    <button 
-                      onClick={() => setDiscountValue("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* Totals Summary */}
-            <div className="space-y-3 pt-2">
-              <div className="flex justify-between text-sm text-slate-400 font-semibold">
-                <span>Subtotal</span>
-                <span className="tabular-nums">KES {cartSubtotal.toLocaleString()}</span>
+              {/* Totals Summary (Desktop detailed view) */}
+              <div className="space-y-3 pt-2">
+                <div className="flex justify-between text-sm text-slate-400 font-semibold">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">KES {cartSubtotal.toLocaleString()}</span>
+                </div>
+                {saleSavings > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-400 font-semibold">
+                    <span className="flex items-center gap-1"><span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/25">PROMO</span> Savings</span>
+                    <span className="tabular-nums">- KES {saleSavings.toLocaleString()}</span>
+                  </div>
+                )}
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-400 font-semibold">
+                    <span>Manual Discount</span>
+                    <span className="tabular-nums">- KES {discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
+                {(discountAmount > 0 || saleSavings > 0) && (
+                  <div className="flex justify-between text-xs text-slate-600 font-bold">
+                    <span>Total Savings</span>
+                    <span className="tabular-nums text-emerald-500/80">- KES {(discountAmount + saleSavings).toLocaleString()}</span>
+                  </div>
+                )}
               </div>
-              {saleSavings > 0 && (
-                <div className="flex justify-between text-sm text-emerald-400 font-semibold">
-                  <span className="flex items-center gap-1"><span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/25">PROMO</span> Savings</span>
-                  <span className="tabular-nums">- KES {saleSavings.toLocaleString()}</span>
-                </div>
-              )}
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-sm text-emerald-400 font-semibold">
-                  <span>Manual Discount</span>
-                  <span className="tabular-nums">- KES {discountAmount.toLocaleString()}</span>
-                </div>
-              )}
-              {(discountAmount > 0 || saleSavings > 0) && (
-                <div className="flex justify-between text-xs text-slate-600 font-bold">
-                  <span>Total Savings</span>
-                  <span className="tabular-nums text-emerald-500/80">- KES {(discountAmount + saleSavings).toLocaleString()}</span>
-                </div>
-              )}
-              <div className="border-t border-white/10 pt-3 md:pt-4 flex items-end justify-between">
-                <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-1">Total Due</span>
-                <div className="text-right">
-                  <span className="text-3xl md:text-4xl font-black text-white tabular-nums tracking-tight">
-                    {cartTotal.toLocaleString()}
-                  </span>
-                  <span className="text-sm font-bold text-slate-400 ml-1.5">KES</span>
-                </div>
+            </div>
+
+            {/* Mobile-Optimized Clean Total */}
+            <div className="md:border-t md:border-white/10 md:pt-4 flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">Total Amount</span>
+                <span className="text-xs font-bold text-slate-500">{cartCount} {cartCount === 1 ? 'Item' : 'Items'}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-sm font-bold text-slate-400 mr-1.5">KES</span>
+                <span className="text-3xl md:text-4xl font-black text-white tabular-nums tracking-tighter">
+                  {cartTotal.toLocaleString()}
+                </span>
               </div>
             </div>
 
@@ -958,16 +963,15 @@ export default function CheckoutView({
             <button
               onClick={() => setShowPaymentModal(true)}
               disabled={cart.length === 0}
-              className="w-full rounded-[1.25rem] py-4 md:py-4.5 text-sm font-black uppercase tracking-widest transition-all duration-200 active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
+              className="w-full rounded-[1.25rem] py-4.5 text-sm md:text-base font-black uppercase tracking-widest transition-all duration-200 active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
               style={{
                 background: cart.length > 0
                   ? "linear-gradient(135deg,#10b981,#059669)"
                   : "rgba(255,255,255,0.05)",
-                color: cart.length > 0 ? "#000" : "#475569",
-                boxShadow: cart.length > 0 ? "0 8px 32px -8px rgba(16,185,129,0.5)" : "none",
+                color: cart.length > 0 ? "#000" : "#64748b",
               }}
             >
-              <CheckCircle2 size={18} />
+              <CheckCircle2 size={18} strokeWidth={2.5} />
               Process Order
             </button>
           </div>
