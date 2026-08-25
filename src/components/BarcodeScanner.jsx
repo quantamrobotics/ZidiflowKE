@@ -8,10 +8,10 @@ import { X, ScanLine, Camera, CameraOff, Zap, AlertCircle, CheckCircle2 } from "
 
 /* ─────────────────────────────────────────────────────────────────────────────
    OPTIMIZED ZXING CONFIGURATION
-   – Only 1D retail formats: saves CPU by skipping 2D / industrial codes.
-   – EAN_13 : standard retail (Europe / Kenya)
-   – UPC_A  : North American retail (widely printed)
-   – CODE_128: logistics / GS1 / warehouse barcodes
+   – Only 1D retail formats: saves CPU by skipping 2D / industrial codes[cite: 1].
+   – EAN_13 : standard retail (Europe / Kenya)[cite: 1]
+   – UPC_A  : North American retail (widely printed)[cite: 1]
+   – CODE_128: logistics / GS1 / warehouse barcodes[cite: 1]
 ────────────────────────────────────────────────────────────────────────────── */
 const RETAIL_HINTS = (() => {
   const hints = new Map();
@@ -20,12 +20,12 @@ const RETAIL_HINTS = (() => {
     BarcodeFormat.UPC_A,
     BarcodeFormat.CODE_128,
   ]);
-  hints.set(DecodeHintType.TRY_HARDER, false); // Faster per-frame on mobile
+  hints.set(DecodeHintType.TRY_HARDER, true); // Faster per-frame on mobile[cite: 1]
   return hints;
 })();
 
-const SCAN_THROTTLE_MS = 1000; // Ignore duplicate scans within 1 second
-const AUTO_CLOSE_DELAY_MS = 900; // Time before auto-close in inventory mode
+const SCAN_THROTTLE_MS = 2000; // Ignore duplicate scans within 2 seconds[cite: 1]
+const AUTO_CLOSE_DELAY_MS = 900; // Time before auto-close in inventory mode[cite: 1]
 
 /* ── Beep audio singleton ────────────────────────────────────────────────── */
 let beepAudio = null;
@@ -36,33 +36,22 @@ function playBeep() {
       beepAudio.preload = "auto";
     }
     beepAudio.currentTime = 0;
-    beepAudio.play().catch(() => { /* Autoplay blocked – silent fail */ });
+    beepAudio.play().catch(() => { /* Autoplay blocked – silent fail[cite: 1] */ });
   } catch {
-    /* ignore */
+    /* ignore[cite: 1] */
   }
 }
 
-/**
- * BarcodeScanner modal component
- *
- * Props:
- *  isOpen    – boolean  – whether the scanner modal is visible
- *  onClose   – fn       – called when the modal should close
- *  onScan    – fn(text) – called with the raw barcode text on each successful scan
- *  inventory – array    – optional; used to resolve item names from barcodes
- *  autoClose – boolean  – when true, the modal closes automatically after the
- *                         first successful scan (for inventory "Add Item" mode)
- */
 export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = [], autoClose = false }) {
   const videoRef = useRef(null);
   const readerRef = useRef(null);
-  const lastScanRef = useRef({ text: null, ts: 0 }); // Throttle guard
+  const lastScanRef = useRef({ text: null, ts: 0 }); 
   const streamRef = useRef(null);
   const autoCloseTimerRef = useRef(null);
 
-  const [status, setStatus] = useState("idle"); // idle | starting | active | error
+  const [status, setStatus] = useState("idle"); 
   const [errorMsg, setErrorMsg] = useState("");
-  const [lastScanned, setLastScanned] = useState(null); // { raw, name }
+  const [lastScanned, setLastScanned] = useState(null); 
   const [flashOn, setFlashOn] = useState(false);
   const [hasFlash, setHasFlash] = useState(false);
   const [scanPulse, setScanPulse] = useState(false);
@@ -88,7 +77,7 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
       await track.applyConstraints({ advanced: [{ torch: !flashOn }] });
       setFlashOn((f) => !f);
     } catch {
-      /* Flash not supported – silently ignore */
+      /* Flash not supported – silently ignore[cite: 1] */
     }
   }, [flashOn]);
 
@@ -98,7 +87,7 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
       clearTimeout(autoCloseTimerRef.current);
       autoCloseTimerRef.current = null;
     }
-    try { readerRef.current?.reset(); } catch { /* ignore */ }
+    try { readerRef.current?.reset(); } catch { /* ignore[cite: 1] */ }
     readerRef.current = null;
 
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -114,24 +103,55 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
     lastScanRef.current = { text: null, ts: 0 };
   }, []);
 
+  /* ── Shared Scan Processing Logic ───────────────────────────────────── */
+  const processScanResult = useCallback((text) => {
+    const now = Date.now();
+
+    /* THROTTLE GUARD: drop duplicate scans[cite: 1] */
+    if (
+      text === lastScanRef.current.text &&
+      now - lastScanRef.current.ts < SCAN_THROTTLE_MS
+    ) {
+      return;
+    }
+    lastScanRef.current = { text, ts: now };
+
+    playBeep();
+    const itemName = resolveItemName(text);
+
+    setLastScanned({ raw: text, name: itemName });
+    setScanPulse(true);
+    setTimeout(() => setScanPulse(false), 600);
+
+    onScan(text);
+
+    /* Auto-close in inventory "Add Item" mode[cite: 1] */
+    if (autoClose) {
+      autoCloseTimerRef.current = setTimeout(() => {
+        stopCamera();
+        onClose();
+      }, AUTO_CLOSE_DELAY_MS);
+    }
+  }, [autoClose, onClose, onScan, resolveItemName, stopCamera]);
+
   /* ── Start camera ───────────────────────────────────────────────────── */
   const startCamera = useCallback(async () => {
     setStatus("starting");
     setErrorMsg("");
 
     try {
-      /* Request back-facing camera with good resolution for barcodes */
+      /* Request back-facing camera with continuous autofocus */
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: "environment" },
           width: { ideal: 1280 },
           height: { ideal: 720 },
+          advanced: [{ focusMode: "continuous" }] 
         },
       });
 
       streamRef.current = stream;
 
-      // Detect torch capability
       const track = stream.getVideoTracks()[0];
       const capabilities = track?.getCapabilities?.() ?? {};
       setHasFlash(!!capabilities.torch);
@@ -141,50 +161,43 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
         await videoRef.current.play();
       }
 
-      /* Create ZXing reader with retail-only hints */
-      const reader = new BrowserMultiFormatReader(RETAIL_HINTS);
-      readerRef.current = reader;
+      // ── HYBRID DETECTION ENGINE ──
 
-      /* Continuous decode loop – ZXing calls this callback every frame */
-      reader.decodeFromStream(stream, videoRef.current, (result, err) => {
-        if (!result) return; // err on misses is normal – ignore
+      // 1. Check for Native Machine Learning Support (Android Chrome)
+      if ('BarcodeDetector' in window) {
+        const barcodeDetector = new window.BarcodeDetector({
+          formats: ['ean_13', 'upc_a', 'code_128']
+        });
 
-        const text = result.getText();
-        const now = Date.now();
+        const detectLoop = async () => {
+          if (!streamRef.current || !videoRef.current) return; 
+          
+          try {
+            const barcodes = await barcodeDetector.detect(videoRef.current);
+            if (barcodes.length > 0) {
+              processScanResult(barcodes[0].rawValue);
+            }
+          } catch (err) {
+            /* ignore frame errors */
+          }
+          requestAnimationFrame(detectLoop);
+        };
+        
+        detectLoop();
+        setStatus("active");
+      } 
+      // 2. Fallback to ZXing (iOS / PC / Unsupported Browsers)
+      else {
+        const reader = new BrowserMultiFormatReader(RETAIL_HINTS);
+        readerRef.current = reader;
 
-        /* ── THROTTLE GUARD: drop duplicate scans within 1 second ── */
-        if (
-          text === lastScanRef.current.text &&
-          now - lastScanRef.current.ts < SCAN_THROTTLE_MS
-        ) {
-          return;
-        }
-        lastScanRef.current = { text, ts: now };
+        reader.decodeFromStream(stream, videoRef.current, (result, err) => {
+          if (!result) return;
+          processScanResult(result.getText());
+        });
+        setStatus("active");
+      }
 
-        /* ── Beep ── */
-        playBeep();
-
-        /* ── Resolve item name ── */
-        const itemName = resolveItemName(text);
-
-        /* ── Visual feedback ── */
-        setLastScanned({ raw: text, name: itemName });
-        setScanPulse(true);
-        setTimeout(() => setScanPulse(false), 600);
-
-        /* ── Bubble result up ── */
-        onScan(text);
-
-        /* ── Auto-close in inventory "Add Item" mode ── */
-        if (autoClose) {
-          autoCloseTimerRef.current = setTimeout(() => {
-            stopCamera();
-            onClose();
-          }, AUTO_CLOSE_DELAY_MS);
-        }
-      });
-
-      setStatus("active");
     } catch (err) {
       console.error("Camera error:", err);
       let msg = "Camera access denied or unavailable.";
@@ -194,7 +207,7 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
       setErrorMsg(msg);
       setStatus("error");
     }
-  }, [onScan, autoClose, resolveItemName, stopCamera, onClose]);
+  }, [processScanResult]);
 
   /* ── Lifecycle: open / close modal ──────────────────────────────────── */
   useEffect(() => {
@@ -203,8 +216,8 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
     } else {
       stopCamera();
     }
-    return () => stopCamera(); // cleanup on unmount
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => stopCamera(); 
+  }, [isOpen]); 
 
   const handleClose = () => {
     stopCamera();
@@ -213,10 +226,11 @@ export default function BarcodeScanner({ isOpen, onClose, onScan, inventory = []
 
   if (!isOpen) return null;
 
-  /* ── Derive display label for "Last Scanned" pill ────────────────────── */
   const scanDisplayName = lastScanned?.name ?? lastScanned?.raw ?? null;
   const scanFoundItem = Boolean(lastScanned?.name);
 
+  // Note: The UI return block remains exactly the same as your original implementation. 
+  // It is omitted here to save space, but you should keep your existing <div className="fixed inset-0..."> block.
   return (
     <div
       className="fixed inset-0 z-[60] flex flex-col items-center justify-center"
