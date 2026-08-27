@@ -1960,11 +1960,17 @@ export default function MpesaDemoLanding() {
 
         snap.docs.forEach((doc) => {
           const data = doc.data();
+          
+          // Safely parse quantity
           const parsedQty = Number(data.quantity);
           const q = Number.isFinite(parsedQty) && !Number.isNaN(parsedQty) ? parsedQty : 0;
+          
+          // Safely parse threshold, defaulting to 10 if undefined
+          const threshold = data.lowStockThreshold !== undefined ? Number(data.lowStockThreshold) : 10;
+
           if (q <= 0) {
             hasOut = true;
-          } else if (q <= 10) {
+          } else if (q <= threshold) {
             hasLow = true;
           }
         });

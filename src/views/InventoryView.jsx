@@ -35,7 +35,7 @@ import { loadFirebaseClient } from "../firebaseClient";
 import BarcodeScanner from "../components/BarcodeScanner";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const LOW_STOCK_THRESHOLD = 10;
+const DEFAULT_LOW_STOCK_THRESHOLD = 10;
 
 const EXPECTED_COLUMNS = {
   sku: ["sku", "id", "item id", "item_id", "product id", "product_id", "code", "barcode"],
@@ -54,10 +54,12 @@ function detectColumn(headers, aliases) {
   return null;
 }
 
-function getStockStatus(qty) {
-  const q = Number(qty) || 0;
+function getStockStatus(item) {
+  const q = Number(item.quantity) || 0;
+  const threshold = item.lowStockThreshold !== undefined ? Number(item.lowStockThreshold) : DEFAULT_LOW_STOCK_THRESHOLD;
+  
   if (q <= 0) return "out";
-  if (q <= LOW_STOCK_THRESHOLD) return "low";
+  if (q <= threshold) return "low";
   return "in";
 }
 
@@ -191,6 +193,7 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
     category: item?.category || "",
     quantity: item?.quantity ?? "",
     unitCost: item?.unitCost ?? "",
+    lowStockThreshold: item?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
     salePrice: item?.salePrice ?? "",
     saleStart: item?.saleStart ?? "",
     saleEnd: item?.saleEnd ?? "",
@@ -206,15 +209,17 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
   /* Called by BarcodeScanner when a barcode is scanned in Add-Item mode */
   const handleSkuScan = (rawText) => {
     update("sku", rawText.trim());
-    // autoClose handles closing the modal — no need to do it here
+    // autoClose handles closing the modal
   };
-
 
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Item name is required.";
     if (form.quantity === "" || isNaN(Number(form.quantity))) e.quantity = "Enter a valid quantity.";
     if (form.unitCost === "" || isNaN(Number(form.unitCost))) e.unitCost = "Enter a valid unit cost.";
+    if (form.lowStockThreshold === "" || isNaN(Number(form.lowStockThreshold)) || Number(form.lowStockThreshold) < 0) {
+      e.lowStockThreshold = "Enter a valid threshold.";
+    }
     
     if (form.salePrice !== "") {
       const sp = Number(form.salePrice);
@@ -241,6 +246,7 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
       ...form,
       quantity: Number(form.quantity),
       unitCost: Number(form.unitCost),
+      lowStockThreshold: Number(form.lowStockThreshold),
       salePrice: form.salePrice !== "" ? Number(form.salePrice) : null,
       saleStart: form.saleStart || null,
       saleEnd: form.saleEnd || null,
@@ -298,7 +304,6 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
                   placeholder="e.g. PRD-001"
                   className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pl-12 pr-12 text-sm font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
                 />
-                {/* Camera scan button inside the SKU field */}
                 <button
                   type="button"
                   onClick={() => setShowSkuScanner(true)}
@@ -355,10 +360,10 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
             {errors.name && <p className="px-1 mt-1 text-[11px] text-red-400">{errors.name}</p>}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                <Archive size={10} /> Quantity <span className="text-red-400">*</span>
+                <Archive size={10} /> Qty <span className="text-red-400">*</span>
               </label>
               <div className="relative group">
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors">
@@ -381,7 +386,30 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
 
             <div className="space-y-2">
               <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                <Package size={10} /> Regular Price (KES) <span className="text-red-400">*</span>
+                <AlertTriangle size={10} /> Low Stock At <span className="text-red-400">*</span>
+              </label>
+              <div className="relative group">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors">
+                  <AlertTriangle size={16} />
+                </div>
+                <input
+                  type="number"
+                  value={form.lowStockThreshold}
+                  onChange={(e) => update("lowStockThreshold", e.target.value)}
+                  placeholder="e.g. 10"
+                  min="0"
+                  required
+                  className={`w-full rounded-2xl border bg-white/5 px-4 py-3.5 pl-12 text-sm font-medium text-white outline-none transition focus:bg-white/[0.07] ${
+                    errors.lowStockThreshold ? "border-red-500/40 focus:border-red-500/60" : "border-white/5 focus:border-emerald-500/40"
+                  }`}
+                />
+              </div>
+              {errors.lowStockThreshold && <p className="px-1 mt-1 text-[11px] text-red-400">{errors.lowStockThreshold}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <label className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <Package size={10} /> Price (KES) <span className="text-red-400">*</span>
               </label>
               <div className="relative group">
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-500 transition-colors">
@@ -773,6 +801,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
             category: String(map.category ? row[map.category] ?? "" : "").trim(),
             quantity: Number(row[map.quantity]) || 0,
             unitCost: Number(row[map.unitCost]) || 0,
+            lowStockThreshold: DEFAULT_LOW_STOCK_THRESHOLD,
             createdAt: now,
             updatedAt: now,
           });
@@ -865,9 +894,10 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
           Name: item.name || "",
           Category: item.category || "",
           Quantity: item.quantity ?? 0,
+          "Low Stock Threshold": item.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
           "Unit Cost (KES)": item.unitCost ?? 0,
           "Total Value (KES)": ((item.quantity ?? 0) * (item.unitCost ?? 0)).toFixed(2),
-          Status: getStockStatus(item.quantity) === "in" ? "In Stock" : getStockStatus(item.quantity) === "low" ? "Low Stock" : "Out of Stock",
+          Status: getStockStatus(item) === "in" ? "In Stock" : getStockStatus(item) === "low" ? "Low Stock" : "Out of Stock",
           "Last Updated": item.updatedAt ? new Date(item.updatedAt).toLocaleString("en-KE") : "",
         }))
       );
@@ -893,9 +923,9 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
 
   const stats = useMemo(() => {
     const totalItems = items.length;
-    const inStock = items.filter((i) => getStockStatus(i.quantity) === "in").length;
-    const lowStock = items.filter((i) => getStockStatus(i.quantity) === "low").length;
-    const outOfStock = items.filter((i) => getStockStatus(i.quantity) === "out").length;
+    const inStock = items.filter((i) => getStockStatus(i) === "in").length;
+    const lowStock = items.filter((i) => getStockStatus(i) === "low").length;
+    const outOfStock = items.filter((i) => getStockStatus(i) === "out").length;
     const totalValue = items.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unitCost) || 0), 0);
     return { totalItems, inStock, lowStock, outOfStock, totalValue };
   }, [items]);
@@ -914,7 +944,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
     }
 
     if (statusFilter !== "all") {
-      result = result.filter((i) => getStockStatus(i.quantity) === statusFilter);
+      result = result.filter((i) => getStockStatus(i) === statusFilter);
     }
 
     if (categoryFilter !== "all") {
@@ -1157,7 +1187,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
               icon={PackageCheck}
               label="In Stock"
               value={formatNumber(stats.inStock)}
-              sub={`> ${LOW_STOCK_THRESHOLD} units`}
+              sub="Above threshold"
               colorClass="text-emerald-400"
               bgClass="bg-emerald-500/[0.04]"
               borderClass="border-emerald-500/20"
@@ -1166,7 +1196,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
               icon={TrendingDown}
               label="Low Stock"
               value={formatNumber(stats.lowStock)}
-              sub={`≤ ${LOW_STOCK_THRESHOLD} units`}
+              sub="At or below threshold"
               colorClass="text-amber-400"
               bgClass="bg-amber-500/[0.04]"
               borderClass="border-amber-500/20"
@@ -1197,7 +1227,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 <div className="flex items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/5 px-5 py-3">
                   <AlertTriangle size={16} className="text-amber-400 shrink-0" />
                   <p className="text-sm font-semibold text-slate-300">
-                    <span className="font-black text-amber-400">{stats.lowStock} item{stats.lowStock > 1 ? "s" : ""}</span> running low (≤ {LOW_STOCK_THRESHOLD} units).
+                    <span className="font-black text-amber-400">{stats.lowStock} item{stats.lowStock > 1 ? "s" : ""}</span> running low (at or below threshold).
                   </p>
                 </div>
               )}
@@ -1289,7 +1319,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {filteredItems.map((item) => {
-                    const status = getStockStatus(item.quantity);
+                    const status = getStockStatus(item);
                     const activeSale = isItemOnSale(item);
                     const unitPrice = activeSale ? Number(item.salePrice) : Number(item.unitCost);
                     const totalVal = (Number(item.quantity) || 0) * (unitPrice || 0);
@@ -1351,7 +1381,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
 
             <div className="lg:hidden space-y-3 p-4">
               {filteredItems.map((item) => {
-                const status = getStockStatus(item.quantity);
+                const status = getStockStatus(item);
                 const activeSale = isItemOnSale(item);
                 const unitPrice = activeSale ? Number(item.salePrice) : Number(item.unitCost);
                 const totalVal = (Number(item.quantity) || 0) * (unitPrice || 0);
