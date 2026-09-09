@@ -492,19 +492,22 @@ app.post("/auth/check-session", async (req, res) => {
                 const snap = await docRef.get();
 
                 if (!snap.exists) {
-                    // Only allow users who signed up with a password or already have a profile
-                    const hasPasswordProvider = userRecord.providerData.some(
-                        (info) => info.providerId === "password",
+                    // Allow any user who exists in Firebase Auth (password or Google/OAuth).
+                    // claimSessionLock will create the Firestore doc on first login.
+                    const hasKnownProvider = userRecord.providerData.some(
+                        (info) =>
+                            info.providerId === "password" ||
+                            info.providerId === "google.com",
                     );
 
-                    if (!hasPasswordProvider) {
+                    if (!hasKnownProvider) {
                         return res.status(200).json({
                             exists: false,
                             blocked: false,
                         });
                     }
 
-                    // User exists in Firebase Auth (with password) but hasn't logged in to create a Firestore doc yet
+                    // User exists in Firebase Auth but hasn't created a Firestore doc yet
                     return res.status(200).json({
                         exists: true,
                         blocked: false,
