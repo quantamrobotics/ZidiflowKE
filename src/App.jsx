@@ -1200,12 +1200,41 @@ export default function MpesaDemoLanding() {
         prompt: "select_account",
       });
 
-      // Use redirect for all devices — avoids popup-blocking on any browser.
-      // The result is picked up by getRedirectResult() when the app reloads.
-      await authModule.signInWithRedirect(auth, provider);
-      return;
+      const userCredential = await authModule.signInWithPopup(auth, provider);
+
+      try {
+        const normalizedEmail = await verifyRegisteredSession(
+          userCredential.user.email,
+        );
+
+        if (!userCredential.user.emailVerified) {
+          await authModule.signOut(auth);
+          throw new Error("Please verify your Google email before logging in.");
+        }
+
+        await claimSessionLock(userCredential.user);
+        await loadUserProfile(userCredential.user);
+        await loadMpesaSettings(userCredential.user);
+        setEmail(normalizedEmail);
+        setPassword("");
+        setConfirmPassword("");
+        setShowPassword(false);
+        showToast("Logged in successfully with Google.", "success");
+      } catch (sessionError) {
+        if (sessionError.message?.includes("No ZidiFlow account exists")) {
+          await userCredential.user.delete().catch(() => {});
+        }
+        await authModule.signOut(auth);
+        localStorage.removeItem("deviceSessionId");
+        throw sessionError;
+      }
     } catch (error) {
-      const messageText = error.message || getFriendlyFirebaseError(error, "login");
+      const messageText =
+        error?.code === "auth/popup-closed-by-user"
+          ? "Google sign in was cancelled."
+          : error?.code === "auth/popup-blocked"
+            ? "Please allow popups to sign in with Google."
+            : error.message || getFriendlyFirebaseError(error, "login");
       setAuthMessage(messageText);
       setAuthMessageType("error");
       showToast(messageText, "error");
@@ -1342,55 +1371,6 @@ export default function MpesaDemoLanding() {
 
         if (!active) {
           return;
-        }
-
-        // Handle the result of signInWithRedirect (mobile Google sign-in).
-        // This runs every time the app loads; it's a no-op when there's no pending redirect.
-        try {
-          const redirectResult = await authModule.getRedirectResult(auth);
-          if (redirectResult?.user) {
-            setAuthLoading(true);
-            setVerifyingIdentity(true);
-            try {
-              const normalizedEmail = await verifyRegisteredSession(
-                redirectResult.user.email,
-              );
-
-              if (!redirectResult.user.emailVerified) {
-                await authModule.signOut(auth);
-                throw new Error("Please verify your Google email before logging in.");
-              }
-
-              await claimSessionLock(redirectResult.user);
-              await loadUserProfile(redirectResult.user);
-              await loadMpesaSettings(redirectResult.user);
-              setEmail(normalizedEmail);
-              setPassword("");
-              setConfirmPassword("");
-              setShowPassword(false);
-              showToast("Logged in successfully with Google.", "success");
-            } catch (sessionError) {
-              if (sessionError.message.includes("No ZidiFlow account exists")) {
-                await redirectResult.user.delete().catch(() => {});
-              }
-              await authModule.signOut(auth);
-              localStorage.removeItem("deviceSessionId");
-              setAuthMessage(sessionError.message);
-              setAuthMessageType("error");
-              showToast(sessionError.message, "error");
-            } finally {
-              setAuthLoading(false);
-              setVerifyingIdentity(false);
-            }
-          }
-        } catch (redirectError) {
-          // Ignore "no redirect" case; only surface real errors
-          if (redirectError?.code !== "auth/null-user") {
-            const msg = redirectError.message || "Google sign-in failed. Please try again.";
-            setAuthMessage(msg);
-            setAuthMessageType("error");
-            showToast(msg, "error");
-          }
         }
 
         unsubscribe = authModule.onAuthStateChanged(auth, (currentUser) => {
