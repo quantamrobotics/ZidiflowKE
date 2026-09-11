@@ -80,6 +80,22 @@ function formatNumber(value) {
   return new Intl.NumberFormat("en-KE").format(Number(value) || 0);
 }
 
+function normalizeSku(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function skuIndexId(skuKey) {
+  return `sku_${encodeURIComponent(skuKey)}`;
+}
+
+function duplicateSkuError(sku) {
+  return `An item with SKU/barcode "${sku}" already exists.`;
+}
+
+function isDuplicateSkuError(error) {
+  return error?.message?.startsWith("An item with SKU/barcode");
+}
+
 function StatusBadge({ status }) {
   if (status === "out") {
     return (
@@ -185,7 +201,7 @@ function ColumnMapperModal({ headers, initialMap, onConfirm, onCancel }) {
 }
 
 // ─── Add / Edit Item Modal ─────────────────────────────────────────────────────
-function ItemFormModal({ item, onSave, onCancel, saving }) {
+function ItemFormModal({ item, onSave, onCancel, saving, skuError, onSkuChange }) {
   const isEdit = Boolean(item?.id);
   const [form, setForm] = useState({
     sku: item?.sku || "",
@@ -204,6 +220,7 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
   const update = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: "" }));
+    if (field === "sku") onSkuChange();
   };
 
   /* Called by BarcodeScanner when a barcode is scanned in Add-Item mode */
@@ -302,7 +319,9 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
                   value={form.sku}
                   onChange={(e) => update("sku", e.target.value)}
                   placeholder="e.g. PRD-001"
-                  className="w-full rounded-2xl border border-white/5 bg-white/5 px-4 py-3.5 pl-12 pr-12 text-sm font-medium text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/[0.07]"
+                  className={`w-full rounded-2xl border bg-white/5 px-4 py-3.5 pl-12 pr-12 text-sm font-medium text-white outline-none transition focus:bg-white/[0.07] ${
+                    skuError ? "border-red-500/40 focus:border-red-500/60" : "border-white/5 focus:border-emerald-500/40"
+                  }`}
                 />
                 <button
                   type="button"
@@ -317,6 +336,7 @@ function ItemFormModal({ item, onSave, onCancel, saving }) {
                   <ScanLine size={14} className="text-emerald-400" />
                 </button>
               </div>
+              {skuError && <p className="px-1 mt-1 text-[11px] text-red-400">{skuError}</p>}
             </div>
 
             <div className="space-y-2">
@@ -645,6 +665,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   const [items, setItems] = useState([]);
   const [loadingItems, setLoadingItems] = useState(true);
   const [savingItem, setSavingItem] = useState(false);
+  const [skuSaveError, setSkuSaveError] = useState("");
   const [deletingItem, setDeletingItem] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -672,7 +693,12 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
     const { db, firestoreModule } = await getFirebaseClient();
     const uid = user?.uid;
     if (!uid) throw new Error("Not authenticated.");
-    return { db, firestoreModule, col: firestoreModule.collection(db, "inventory", uid, "items") };
+    return {
+      db,
+      firestoreModule,
+      col: firestoreModule.collection(db, "inventory", uid, "items"),
+      skuIndexCol: firestoreModule.collection(db, "inventory", uid, "skuIndex"),
+    };
   };
 
   // ── Load items from Firestore ──────────────────────────────────────────────
@@ -785,28 +811,64 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   const commitImport = async (rows, map) => {
     setImporting(true);
     try {
-      const { db, firestoreModule, col } = await getInventoryCollection();
+      const { db, firestoreModule, col, skuIndexCol } = await getInventoryCollection();
       const now = new Date().toISOString();
 
-      // Use batched writes (max 500/batch)
-      const chunkSize = 400;
+      const importedSkuKeys = new Set();
+      for (const row of rows) {
+        const sku = String(map.sku ? row[map.sku] ?? "" : "").trim();
+        const skuKey = normalizeSku(sku);
+        if (!skuKey) continue;
+        if (importedSkuKeys.has(skuKey)) throw new Error(duplicateSkuError(sku));
+        importedSkuKeys.add(skuKey);
+      }
+
+      const existingInventorySnapshot = await firestoreModule.getDocs(col);
+      const existingSkuKeys = new Set(
+        existingInventorySnapshot.docs.map((doc) => normalizeSku(doc.data().sku)).filter(Boolean),
+      );
+      const duplicateSku = rows
+        .map((row) => String(map.sku ? row[map.sku] ?? "" : "").trim())
+        .find((sku) => sku && existingSkuKeys.has(normalizeSku(sku)));
+      if (duplicateSku) throw new Error(duplicateSkuError(duplicateSku));
+
+      // Transactions make each import chunk check current inventory before writing.
+      const chunkSize = 200;
       for (let i = 0; i < rows.length; i += chunkSize) {
-        const batch = firestoreModule.writeBatch(db);
         const chunk = rows.slice(i, i + chunkSize);
-        chunk.forEach((row) => {
-          const ref = firestoreModule.doc(col);
-          batch.set(ref, {
-            sku: String(map.sku ? row[map.sku] ?? "" : "").trim(),
-            name: String(map.name ? row[map.name] ?? "" : "Unnamed").trim(),
-            category: String(map.category ? row[map.category] ?? "" : "").trim(),
-            quantity: Number(row[map.quantity]) || 0,
-            unitCost: Number(row[map.unitCost]) || 0,
-            lowStockThreshold: DEFAULT_LOW_STOCK_THRESHOLD,
-            createdAt: now,
-            updatedAt: now,
+        const importEntries = chunk.map((row) => ({
+          sku: String(map.sku ? row[map.sku] ?? "" : "").trim(),
+          row,
+        }));
+        await firestoreModule.runTransaction(db, async (transaction) => {
+          const indexedEntries = importEntries.filter(({ sku }) => normalizeSku(sku));
+          const indexSnapshots = await Promise.all(indexedEntries.map(({ sku }) => (
+            transaction.get(firestoreModule.doc(skuIndexCol, skuIndexId(normalizeSku(sku))))
+          )));
+          const conflictIndex = indexSnapshots.findIndex((snapshot) => snapshot.exists());
+          if (conflictIndex !== -1) {
+            throw new Error(duplicateSkuError(indexedEntries[conflictIndex].sku));
+          }
+
+          importEntries.forEach(({ sku, row }) => {
+            const ref = firestoreModule.doc(col);
+            transaction.set(ref, {
+              sku,
+              skuKey: normalizeSku(sku),
+              name: String(map.name ? row[map.name] ?? "" : "Unnamed").trim(),
+              category: String(map.category ? row[map.category] ?? "" : "").trim(),
+              quantity: Number(row[map.quantity]) || 0,
+              unitCost: Number(row[map.unitCost]) || 0,
+              lowStockThreshold: DEFAULT_LOW_STOCK_THRESHOLD,
+              createdAt: now,
+              updatedAt: now,
+            });
+            if (normalizeSku(sku)) {
+              const indexRef = firestoreModule.doc(skuIndexCol, skuIndexId(normalizeSku(sku)));
+              transaction.set(indexRef, { itemId: ref.id, skuKey: normalizeSku(sku), createdAt: now });
+            }
           });
         });
-        await batch.commit();
       }
 
       setUploadPreview(null);
@@ -821,23 +883,65 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   // ── Save single item (add/edit) ────────────────────────────────────────────
   const handleSaveItem = async (formData) => {
     setSavingItem(true);
+    setSkuSaveError("");
     try {
-      const { db, firestoreModule, col } = await getInventoryCollection();
+      const { db, firestoreModule, col, skuIndexCol } = await getInventoryCollection();
       const now = new Date().toISOString();
-      if (editingItem?.id) {
-        // Edit
-        const ref = firestoreModule.doc(db, "inventory", user.uid, "items", editingItem.id);
-        await firestoreModule.updateDoc(ref, { ...formData, updatedAt: now });
-        showToast("Item updated successfully.", "success");
-      } else {
-        // Add new
-        const ref = firestoreModule.doc(col);
-        await firestoreModule.setDoc(ref, { ...formData, createdAt: now, updatedAt: now });
-        showToast("Item added successfully.", "success");
-      }
+      const sku = String(formData.sku || "").trim();
+      const skuKey = normalizeSku(sku);
+      const itemId = editingItem?.id;
+      const previousSkuKey = normalizeSku(editingItem?.sku);
+      const inventorySnapshot = await firestoreModule.getDocs(col);
+      const hasExistingDuplicate = skuKey && inventorySnapshot.docs.some((doc) => (
+        doc.id !== itemId && normalizeSku(doc.data().sku) === skuKey
+      ));
+      if (hasExistingDuplicate) throw new Error(duplicateSkuError(sku));
+
+      const itemRef = itemId
+        ? firestoreModule.doc(db, "inventory", user.uid, "items", itemId)
+        : firestoreModule.doc(col);
+      const indexRef = skuKey
+        ? firestoreModule.doc(skuIndexCol, skuIndexId(skuKey))
+        : null;
+      const previousIndexRef = previousSkuKey && previousSkuKey !== skuKey
+        ? firestoreModule.doc(skuIndexCol, skuIndexId(previousSkuKey))
+        : null;
+
+      await firestoreModule.runTransaction(db, async (transaction) => {
+        const [indexSnapshot, previousIndexSnapshot] = await Promise.all([
+          indexRef ? transaction.get(indexRef) : Promise.resolve(null),
+          previousIndexRef ? transaction.get(previousIndexRef) : Promise.resolve(null),
+        ]);
+        if (indexSnapshot?.exists() && indexSnapshot.data().itemId !== itemRef.id) {
+          const indexedItemRef = firestoreModule.doc(db, "inventory", user.uid, "items", indexSnapshot.data().itemId);
+          const indexedItemSnapshot = await transaction.get(indexedItemRef);
+          if (indexedItemSnapshot.exists()) {
+            throw new Error(duplicateSkuError(sku));
+          }
+        }
+
+        if (itemId) {
+          transaction.update(itemRef, { ...formData, sku, skuKey, updatedAt: now });
+        } else {
+          transaction.set(itemRef, { ...formData, sku, skuKey, createdAt: now, updatedAt: now });
+        }
+        if (indexRef) {
+          transaction.set(indexRef, { itemId: itemRef.id, skuKey, createdAt: now });
+        }
+        if (previousIndexRef && previousIndexSnapshot?.data().itemId === itemRef.id) {
+          transaction.delete(previousIndexRef);
+        }
+      });
+
+      showToast(itemId ? "Item updated successfully." : "Item added successfully.", "success");
       setEditingItem(null);
     } catch (err) {
-      showToast(err.message || "Unable to save item.", "error");
+      if (isDuplicateSkuError(err)) {
+        setSkuSaveError(err.message);
+        showToast("Cannot save item: this SKU/barcode already exists.", "error");
+      } else {
+        showToast(err.message || "Unable to save item.", "error");
+      }
     } finally {
       setSavingItem(false);
     }
@@ -848,9 +952,20 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
     if (!deletingItemData) return;
     setDeletingItem(true);
     try {
-      const { db, firestoreModule } = await getInventoryCollection();
+      const { db, firestoreModule, skuIndexCol } = await getInventoryCollection();
       const ref = firestoreModule.doc(db, "inventory", user.uid, "items", deletingItemData.id);
-      await firestoreModule.deleteDoc(ref);
+      const skuKey = normalizeSku(deletingItemData.sku);
+      const indexRef = skuKey
+        ? firestoreModule.doc(skuIndexCol, skuIndexId(skuKey))
+        : null;
+
+      await firestoreModule.runTransaction(db, async (transaction) => {
+        const indexSnapshot = indexRef ? await transaction.get(indexRef) : null;
+        transaction.delete(ref);
+        if (indexRef && indexSnapshot?.data().itemId === deletingItemData.id) {
+          transaction.delete(indexRef);
+        }
+      });
       showToast("Item deleted.", "success");
       setDeletingItemData(null);
     } catch (err) {
@@ -864,10 +979,13 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   const handleClearAll = async () => {
     setClearingAll(true);
     try {
-      const { db, firestoreModule, col } = await getInventoryCollection();
-      const snap = await firestoreModule.getDocs(col);
+      const { db, firestoreModule, col, skuIndexCol } = await getInventoryCollection();
+      const [itemsSnap, skuIndexSnap] = await Promise.all([
+        firestoreModule.getDocs(col),
+        firestoreModule.getDocs(skuIndexCol),
+      ]);
       const chunkSize = 400;
-      const docs = snap.docs;
+      const docs = [...itemsSnap.docs, ...skuIndexSnap.docs];
       for (let i = 0; i < docs.length; i += chunkSize) {
         const batch = firestoreModule.writeBatch(db);
         docs.slice(i, i + chunkSize).forEach((d) => batch.delete(d.ref));
@@ -1078,8 +1196,13 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
         <ItemFormModal
           item={editingItem}
           onSave={handleSaveItem}
-          onCancel={() => setEditingItem(null)}
+          onCancel={() => {
+            setSkuSaveError("");
+            setEditingItem(null);
+          }}
           saving={savingItem}
+          skuError={skuSaveError}
+          onSkuChange={() => setSkuSaveError("")}
         />,
         document.body
       )}

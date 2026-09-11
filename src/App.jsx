@@ -3547,7 +3547,7 @@ export default function MpesaDemoLanding() {
       {/* Toast Notification System */}
       <div
         className={`pointer-events-none fixed left-1/2 top-5 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:top-6 ${
-          toast.visible ? "z-[100] translate-y-0 opacity-100" : "z-[-1] -translate-y-4 opacity-0"
+          toast.visible ? "z-[9999] translate-y-0 opacity-100" : "z-[-1] -translate-y-4 opacity-0"
         }`}
         role="status"
         aria-live="polite"
