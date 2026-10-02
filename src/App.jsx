@@ -369,7 +369,8 @@ export default function MpesaDemoLanding() {
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [activeView, setActiveView] = useState("");
-  const [inventoryAlert, setInventoryAlert] = useState(null); // null | 'low' | 'out'
+  const [inventory, setInventory] = useState([]);
+  const [loadingInventory, setLoadingInventory] = useState(true);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1943,62 +1944,59 @@ export default function MpesaDemoLanding() {
     };
   }, [authReady, user, userRole]);
 
+  // ── Single shared inventory listener ──────────────────────────────────────
+  // This one listener serves InventoryView, CheckoutView, AND the low-stock
+  // alert badge — eliminating 3 separate identical Firestore subscriptions.
   useEffect(() => {
-    if (!authReady || !user?.uid || userRole !== "admin") {
-      setInventoryAlert(null);
+    if (!authReady || !user?.uid) {
+      setInventory([]);
+      setLoadingInventory(false);
       return undefined;
     }
 
     let unsubscribe = () => {};
     let active = true;
+    setLoadingInventory(true);
 
-    const watchInventoryAlert = async () => {
+    const watchInventory = async () => {
       const { db, firestoreModule } = await getFirebaseClient();
       if (!active) return;
 
       const col = firestoreModule.collection(db, "inventory", user.uid, "items");
-      unsubscribe = firestoreModule.onSnapshot(col, (snap) => {
+      const q = firestoreModule.query(col, firestoreModule.orderBy("name", "asc"));
+      unsubscribe = firestoreModule.onSnapshot(q, (snap) => {
         if (!active) return;
-        
-        let hasOut = false;
-        let hasLow = false;
-
-        snap.docs.forEach((doc) => {
-          const data = doc.data();
-          
-          // Safely parse quantity
-          const parsedQty = Number(data.quantity);
-          const q = Number.isFinite(parsedQty) && !Number.isNaN(parsedQty) ? parsedQty : 0;
-          
-          // Safely parse threshold, defaulting to 10 if undefined
-          const threshold = data.lowStockThreshold !== undefined ? Number(data.lowStockThreshold) : 10;
-
-          if (q <= 0) {
-            hasOut = true;
-          } else if (q <= threshold) {
-            hasLow = true;
-          }
-        });
-
-        if (hasOut) {
-          setInventoryAlert("out");
-        } else if (hasLow) {
-          setInventoryAlert("low");
-        } else {
-          setInventoryAlert(null);
-        }
+        setInventory(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setLoadingInventory(false);
       }, (error) => {
-        console.error("Inventory alert sync error:", error);
+        console.error("Inventory sync error:", error);
+        if (active) setLoadingInventory(false);
       });
     };
 
-    watchInventoryAlert().catch(() => {});
+    watchInventory().catch(() => { if (active) setLoadingInventory(false); });
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user, userRole]);
+  }, [authReady, user]);
+
+  // Derive inventory alert status from the shared inventory — zero extra reads.
+  const inventoryAlert = useMemo(() => {
+    if (!inventory.length) return null;
+    let hasOut = false;
+    let hasLow = false;
+    inventory.forEach((item) => {
+      const q = Number.isFinite(Number(item.quantity)) ? Number(item.quantity) : 0;
+      const threshold = item.lowStockThreshold !== undefined ? Number(item.lowStockThreshold) : 10;
+      if (q <= 0) hasOut = true;
+      else if (q <= threshold) hasLow = true;
+    });
+    if (hasOut) return "out";
+    if (hasLow) return "low";
+    return null;
+  }, [inventory]);
 
   useEffect(() => {
     successAudioRef.current = new Audio(successSoundPath);
@@ -3990,6 +3988,7 @@ export default function MpesaDemoLanding() {
                       latestReceiptTransaction={latestReceiptTransaction}
                       onCartSnapshot={setPendingCartSnapshot}
                       onCashPaymentStart={unlockSuccessAudio}
+                      inventory={inventory}
                       onTransactionComplete={(transaction) => {
                         syncCompletedTransaction(transaction);
                         showSuccessToast(transaction);
@@ -4042,6 +4041,8 @@ export default function MpesaDemoLanding() {
                     user={user}
                     showToast={showToast}
                     getFirebaseClient={getFirebaseClient}
+                    inventory={inventory}
+                    loadingInventory={loadingInventory}
                   />
 
                   <SettingsView

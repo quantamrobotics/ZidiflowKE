@@ -55,8 +55,8 @@ export default function CheckoutView({
   onCartSnapshot,
   onCashPaymentStart,
   onTransactionComplete,
+  inventory,
 }) {
-  const [inventory, setInventory] = useState([]);
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
   const [cashLoading, setCashLoading] = useState(false);
@@ -82,28 +82,6 @@ export default function CheckoutView({
   const searchRef = useRef(null);
   const dropdownRef = useRef(null);
 
-  // ── Load inventory ──────────────────────────────────
-  useEffect(() => {
-    if (activeView !== "checkout" || !effectiveUserUid) return;
-    let active = true;
-    let unsub = () => {};
-
-    (async () => {
-      try {
-        const { db, firestoreModule } = await getFirebaseClient();
-        const col = firestoreModule.collection(db, "inventory", effectiveUserUid, "items");
-        const q = firestoreModule.query(col, firestoreModule.orderBy("name", "asc"));
-        unsub = firestoreModule.onSnapshot(q, (snap) => {
-          if (!active) return;
-          setInventory(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        });
-      } catch (err) {
-        console.error("Inventory load error:", err);
-      }
-    })();
-
-    return () => { active = false; unsub(); };
-  }, [activeView, effectiveUserUid, getFirebaseClient]);
 
   // ── Clear cart on successful payment ───────────────
   useEffect(() => {

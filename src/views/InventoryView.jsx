@@ -661,9 +661,9 @@ function InventoryLoadingState() {
 }
 
 // ─── Main View ────────────────────────────────────────────────────────────────
-export default function InventoryView({ activeView, user, showToast, getFirebaseClient }) {
-  const [items, setItems] = useState([]);
-  const [loadingItems, setLoadingItems] = useState(true);
+export default function InventoryView({ activeView, user, showToast, getFirebaseClient, inventory, loadingInventory }) {
+  const items = inventory;
+  const loadingItems = loadingInventory;
   const [savingItem, setSavingItem] = useState(false);
   const [skuSaveError, setSkuSaveError] = useState("");
   const [deletingItem, setDeletingItem] = useState(false);
@@ -700,34 +700,6 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
       skuIndexCol: firestoreModule.collection(db, "inventory", uid, "skuIndex"),
     };
   };
-
-  // ── Load items from Firestore ──────────────────────────────────────────────
-  useEffect(() => {
-    if (activeView !== "inventory" || !user?.uid) return;
-
-    let active = true;
-    let unsubscribe = () => {};
-
-    const listen = async () => {
-      try {
-        const { db, firestoreModule, col } = await getInventoryCollection();
-        const q = firestoreModule.query(col, firestoreModule.orderBy("name", "asc"));
-        unsubscribe = firestoreModule.onSnapshot(q, (snap) => {
-          if (!active) return;
-          setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-          setLoadingItems(false);
-        }, () => {
-          if (active) setLoadingItems(false);
-        });
-      } catch {
-        if (active) setLoadingItems(false);
-      }
-    };
-
-    listen();
-    return () => { active = false; unsubscribe(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeView, user?.uid]);
 
   // ── Parse spreadsheet file ─────────────────────────────────────────────────
   const parseFile = useCallback(async (file) => {
