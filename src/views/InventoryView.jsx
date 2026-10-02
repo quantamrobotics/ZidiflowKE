@@ -914,8 +914,9 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
           indexRef ? transaction.get(indexRef) : Promise.resolve(null),
           previousIndexRef ? transaction.get(previousIndexRef) : Promise.resolve(null),
         ]);
-        if (indexSnapshot?.exists() && indexSnapshot.data().itemId !== itemRef.id) {
-          const indexedItemRef = firestoreModule.doc(db, "inventory", user.uid, "items", indexSnapshot.data().itemId);
+        const indexData = indexSnapshot?.exists() ? indexSnapshot.data() : null;
+        if (indexData && indexData.itemId && indexData.itemId !== itemRef.id) {
+          const indexedItemRef = firestoreModule.doc(db, "inventory", user.uid, "items", indexData.itemId);
           const indexedItemSnapshot = await transaction.get(indexedItemRef);
           if (indexedItemSnapshot.exists()) {
             throw new Error(duplicateSkuError(sku));
@@ -930,7 +931,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
         if (indexRef) {
           transaction.set(indexRef, { itemId: itemRef.id, skuKey, createdAt: now });
         }
-        if (previousIndexRef && previousIndexSnapshot?.data().itemId === itemRef.id) {
+        if (previousIndexRef && previousIndexSnapshot?.exists() && previousIndexSnapshot.data()?.itemId === itemRef.id) {
           transaction.delete(previousIndexRef);
         }
       });
