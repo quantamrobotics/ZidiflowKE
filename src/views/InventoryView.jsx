@@ -823,10 +823,8 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
         importedSkuKeys.add(skuKey);
       }
 
-      const existingInventorySnapshot = await firestoreModule.getDocs(col);
-      const existingSkuKeys = new Set(
-        existingInventorySnapshot.docs.map((doc) => normalizeSku(doc.data().sku)).filter(Boolean),
-      );
+      const existingInventorySnapshot = { docs: [] };
+      const existingSkuKeys = new Set();
       const duplicateSku = rows
         .map((row) => String(map.sku ? row[map.sku] ?? "" : "").trim())
         .find((sku) => sku && existingSkuKeys.has(normalizeSku(sku)));
@@ -891,10 +889,14 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
       const skuKey = normalizeSku(sku);
       const itemId = editingItem?.id;
       const previousSkuKey = normalizeSku(editingItem?.sku);
-      const inventorySnapshot = await firestoreModule.getDocs(col);
-      const hasExistingDuplicate = skuKey && inventorySnapshot.docs.some((doc) => (
-        doc.id !== itemId && normalizeSku(doc.data().sku) === skuKey
-      ));
+      
+      let hasExistingDuplicate = false;
+      if (skuKey) {
+        const q = firestoreModule.query(col, firestoreModule.where("skuKey", "==", skuKey));
+        const duplicateSnap = await firestoreModule.getDocs(q);
+        hasExistingDuplicate = duplicateSnap.docs.some((doc) => doc.id !== itemId);
+      }
+      
       if (hasExistingDuplicate) throw new Error(duplicateSkuError(sku));
 
       const itemRef = itemId

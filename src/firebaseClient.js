@@ -49,7 +49,16 @@ export function loadFirebaseClient() {
       loadFirebaseApp(),
       import("firebase/firestore"),
     ]).then(([authClient, { firebaseApp }, firestoreModule]) => {
-      const db = firestoreModule.getFirestore(firebaseApp);
+      let db;
+      try {
+        db = firestoreModule.initializeFirestore(firebaseApp, {
+          localCache: firestoreModule.persistentLocalCache({
+            tabManager: firestoreModule.persistentMultipleTabManager()
+          })
+        });
+      } catch (e) {
+        db = firestoreModule.getFirestore(firebaseApp);
+      }
 
       return {
         ...authClient,
