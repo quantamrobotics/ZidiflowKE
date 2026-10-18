@@ -661,7 +661,8 @@ function InventoryLoadingState() {
 }
 
 // ─── Main View ────────────────────────────────────────────────────────────────
-export default function InventoryView({ activeView, user, showToast, getFirebaseClient, inventory, loadingInventory }) {
+export default function InventoryView({ activeView, user, effectiveUserUid, showToast, getFirebaseClient, inventory, loadingInventory }) {
+  const currentUid = effectiveUserUid || user?.uid;
   const items = inventory;
   const loadingItems = loadingInventory;
   const [savingItem, setSavingItem] = useState(false);
@@ -691,7 +692,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
   // ── Firestore helpers ──────────────────────────────────────────────────────
   const getInventoryCollection = async () => {
     const { db, firestoreModule } = await getFirebaseClient();
-    const uid = user?.uid;
+    const uid = currentUid;
     if (!uid) throw new Error("Not authenticated.");
     return {
       db,
@@ -872,7 +873,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
       if (hasExistingDuplicate) throw new Error(duplicateSkuError(sku));
 
       const itemRef = itemId
-        ? firestoreModule.doc(db, "inventory", user.uid, "items", itemId)
+        ? firestoreModule.doc(db, "inventory", currentUid, "items", itemId)
         : firestoreModule.doc(col);
       const indexRef = skuKey
         ? firestoreModule.doc(skuIndexCol, skuIndexId(skuKey))
@@ -888,7 +889,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
         ]);
         const indexData = indexSnapshot?.exists() ? indexSnapshot.data() : null;
         if (indexData && indexData.itemId && indexData.itemId !== itemRef.id) {
-          const indexedItemRef = firestoreModule.doc(db, "inventory", user.uid, "items", indexData.itemId);
+          const indexedItemRef = firestoreModule.doc(db, "inventory", currentUid, "items", indexData.itemId);
           const indexedItemSnapshot = await transaction.get(indexedItemRef);
           if (indexedItemSnapshot.exists()) {
             throw new Error(duplicateSkuError(sku));
@@ -928,7 +929,7 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
     setDeletingItem(true);
     try {
       const { db, firestoreModule, skuIndexCol } = await getInventoryCollection();
-      const ref = firestoreModule.doc(db, "inventory", user.uid, "items", deletingItemData.id);
+      const ref = firestoreModule.doc(db, "inventory", currentUid, "items", deletingItemData.id);
       const skuKey = normalizeSku(deletingItemData.sku);
       const indexRef = skuKey
         ? firestoreModule.doc(skuIndexCol, skuIndexId(skuKey))
@@ -937,7 +938,8 @@ export default function InventoryView({ activeView, user, showToast, getFirebase
       await firestoreModule.runTransaction(db, async (transaction) => {
         const indexSnapshot = indexRef ? await transaction.get(indexRef) : null;
         transaction.delete(ref);
-        if (indexRef && indexSnapshot?.data().itemId === deletingItemData.id) {
+        const indexData = indexSnapshot?.exists() ? indexSnapshot.data() : null;
+        if (indexRef && indexData?.itemId === deletingItemData.id) {
           transaction.delete(indexRef);
         }
       });

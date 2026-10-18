@@ -1954,6 +1954,23 @@ export default function MpesaDemoLanding() {
       return undefined;
     }
 
+    const isOperatorUid = user?.uid?.startsWith("operator_");
+    const targetInventoryUid = (isOperator || isOperatorUid)
+      ? userProfile?.adminUid
+      : (effectiveUserUid || user?.uid);
+
+    // If this is an operator account and adminUid is not yet loaded, wait
+    if ((isOperator || isOperatorUid) && !targetInventoryUid) {
+      setLoadingInventory(true);
+      return undefined;
+    }
+
+    if (!targetInventoryUid) {
+      setInventory([]);
+      setLoadingInventory(false);
+      return undefined;
+    }
+
     let unsubscribe = () => {};
     let active = true;
     setLoadingInventory(true);
@@ -1962,7 +1979,7 @@ export default function MpesaDemoLanding() {
       const { db, firestoreModule } = await getFirebaseClient();
       if (!active) return;
 
-      const col = firestoreModule.collection(db, "inventory", user.uid, "items");
+      const col = firestoreModule.collection(db, "inventory", targetInventoryUid, "items");
       const q = firestoreModule.query(col, firestoreModule.orderBy("name", "asc"));
       unsubscribe = firestoreModule.onSnapshot(q, (snap) => {
         if (!active) return;
@@ -1980,7 +1997,7 @@ export default function MpesaDemoLanding() {
       active = false;
       unsubscribe();
     };
-  }, [authReady, user]);
+  }, [authReady, user, isOperator, userProfile?.adminUid, effectiveUserUid]);
 
   // Derive inventory alert status from the shared inventory — zero extra reads.
   const inventoryAlert = useMemo(() => {
@@ -4039,6 +4056,7 @@ export default function MpesaDemoLanding() {
                   <InventoryView
                     activeView={activeView}
                     user={user}
+                    effectiveUserUid={effectiveUserUid}
                     showToast={showToast}
                     getFirebaseClient={getFirebaseClient}
                     inventory={inventory}
