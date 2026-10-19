@@ -16,6 +16,10 @@ import {
   Barcode,
   Keyboard,
   ScanLine,
+  PauseCircle,
+  PlayCircle,
+  Layers,
+  Clock,
 } from "lucide-react";
 import BarcodeScanner from "../components/BarcodeScanner";
 
@@ -56,6 +60,7 @@ export default function CheckoutView({
   onCashPaymentStart,
   onTransactionComplete,
   inventory,
+  showToast,
 }) {
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
@@ -78,6 +83,28 @@ export default function CheckoutView({
 
   // Barcode scanner modal
   const [showScanner, setShowScanner] = useState(false);
+
+  // ── Parked Carts state ──────────────────────────────
+  const PARKED_STORAGE_KEY = `zidiflow_parked_carts_${effectiveUserUid || "shared"}`;
+  const [parkedCarts, setParkedCarts] = useState(() => {
+    try {
+      const stored = localStorage.getItem(`zidiflow_parked_carts_${effectiveUserUid || "shared"}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showParkModal, setShowParkModal] = useState(false);
+  const [showParkedListModal, setShowParkedListModal] = useState(false);
+  const [parkLabel, setParkLabel] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PARKED_STORAGE_KEY, JSON.stringify(parkedCarts));
+    } catch (e) {
+      console.warn("Unable to save parked carts to localStorage:", e);
+    }
+  }, [parkedCarts, PARKED_STORAGE_KEY]);
 
   const searchRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -223,6 +250,71 @@ export default function CheckoutView({
   const clearCart = () => {
     setCart([]);
     setDiscountValue("");
+  };
+
+  // ── Park Current Cart ─────────────────────────────────
+  const handleParkCart = (customLabel) => {
+    if (cart.length === 0) return;
+    const finalLabel = (customLabel || parkLabel || "").trim() || `Customer #${parkedCarts.length + 1}`;
+    const newEntry = {
+      id: "parked_" + Date.now(),
+      createdAt: new Date().toISOString(),
+      timeStr: new Date().toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" }),
+      label: finalLabel,
+      cart: [...cart],
+      discountType,
+      discountValue,
+      phone: phone || "",
+      cartSubtotal,
+      cartTotal,
+      cartCount: cart.reduce((s, i) => s + i.quantity, 0),
+    };
+
+    setParkedCarts((prev) => [newEntry, ...prev]);
+    setCart([]);
+    setPhone("");
+    setDiscountValue("");
+    setAmount("0");
+    setShowParkModal(false);
+    setParkLabel("");
+    showToast?.(`Order for "${finalLabel}" put on hold.`, "success");
+  };
+
+  // ── Resume Parked Cart ────────────────────────────────
+  const handleResumeParkedCart = (entry) => {
+    if (cart.length > 0) {
+      const autoParked = {
+        id: "parked_" + Date.now(),
+        createdAt: new Date().toISOString(),
+        timeStr: new Date().toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" }),
+        label: `Customer #${parkedCarts.length + 1}`,
+        cart: [...cart],
+        discountType,
+        discountValue,
+        phone: phone || "",
+        cartSubtotal,
+        cartTotal,
+        cartCount: cart.reduce((s, i) => s + i.quantity, 0),
+      };
+      setParkedCarts((prev) => [autoParked, ...prev.filter((p) => p.id !== entry.id)]);
+      showToast?.(`Current cart held as "${autoParked.label}". Resumed "${entry.label}".`, "info");
+    } else {
+      setParkedCarts((prev) => prev.filter((p) => p.id !== entry.id));
+      showToast?.(`Resumed order for "${entry.label}".`, "info");
+    }
+
+    setCart(entry.cart || []);
+    setDiscountType(entry.discountType || "percent");
+    setDiscountValue(entry.discountValue || "");
+    if (entry.phone) setPhone(entry.phone);
+    setShowParkedListModal(false);
+  };
+
+  // ── Discard Parked Cart ───────────────────────────────
+  const handleDiscardParkedCart = (id, label, e) => {
+    e?.stopPropagation();
+    setParkedCarts((prev) => prev.filter((p) => p.id !== id));
+    showToast?.(`Discarded order "${label}".`, "info");
   };
 
   // ── Search actions / Barcode Enter keypress ───────────
@@ -498,6 +590,185 @@ export default function CheckoutView({
       )}
 
       {/* ══════════════════════════════════════════════
+          PARK / HOLD CART MODAL
+      ══════════════════════════════════════════════ */}
+      {showParkModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+          onClick={() => setShowParkModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl p-6 shadow-2xl animate-scale-up bg-slate-900 border border-white/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+              <h3 className="text-base font-black text-white flex items-center gap-2">
+                <PauseCircle className="text-amber-400" size={20} />
+                Hold Cart
+              </h3>
+              <button
+                onClick={() => setShowParkModal(false)}
+                className="w-8 h-8 rounded-lg hover:bg-white/5 flex items-center justify-center text-slate-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+              Place this order ({cartCount} {cartCount === 1 ? "item" : "items"} · KES {cartTotal.toLocaleString()}) on hold so you can ring up the next customer.
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleParkCart();
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                  Order Label / Customer Note
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Customer #1, Table 4, Red cap"
+                  value={parkLabel}
+                  onChange={(e) => setParkLabel(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white outline-none focus:border-amber-400/50"
+                  autoFocus
+                />
+              </div>
+
+              {/* Quick Preset Labels */}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[`Customer #${parkedCarts.length + 1}`, "Table 1", "Counter", "Aisle Grab"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setParkLabel(preset)}
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5 transition"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowParkModal(false)}
+                  className="flex-1 py-3 rounded-xl border border-white/10 hover:bg-white/5 text-slate-300 text-xs font-bold uppercase tracking-wider transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black uppercase tracking-wider transition active:scale-95 shadow-lg shadow-amber-500/20"
+                >
+                  Hold Order
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════
+          PARKED / HELD CARTS LIST MODAL
+      ══════════════════════════════════════════════ */}
+      {showParkedListModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+          onClick={() => setShowParkedListModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl p-6 shadow-2xl animate-scale-up bg-slate-900 border border-white/10 max-h-[85vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-white/5 mb-4 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-400">
+                  <Layers size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white">Orders On Hold</h3>
+                  <span className="text-xs text-slate-400">
+                    {parkedCarts.length} {parkedCarts.length === 1 ? "order" : "orders"} waiting to be resumed
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowParkedListModal(false)}
+                className="w-8 h-8 rounded-lg hover:bg-white/5 flex items-center justify-center text-slate-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1 scrollbar-thin scrollbar-thumb-white/10">
+              {parkedCarts.length === 0 ? (
+                <div className="py-12 text-center text-slate-500">
+                  <Layers size={32} className="mx-auto mb-2 opacity-30" />
+                  <p className="text-sm font-bold">No orders on hold</p>
+                  <p className="text-xs mt-1">When you hold a cart, it will appear here.</p>
+                </div>
+              ) : (
+                parkedCarts.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-white/10 transition-all flex flex-col gap-3 group"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-white">{entry.label}</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                            {entry.cartCount} {entry.cartCount === 1 ? "item" : "items"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
+                          <Clock size={12} />
+                          <span>Held at {entry.timeStr}</span>
+                          {entry.phone && <span>· Customer: {entry.phone}</span>}
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="text-base font-black text-emerald-400 tabular-nums">
+                          KES {Number(entry.cartTotal).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Items preview snippet */}
+                    <div className="text-xs text-slate-400 truncate bg-black/30 px-3 py-1.5 rounded-lg border border-white/5">
+                      {entry.cart.map((i) => `${i.quantity}x ${i.name}`).join(", ")}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        onClick={(e) => handleDiscardParkedCart(entry.id, entry.label, e)}
+                        className="text-xs font-bold text-red-400/80 hover:text-red-400 hover:bg-red-500/10 px-3 py-1.5 rounded-lg transition flex items-center gap-1"
+                      >
+                        <Trash2 size={13} /> Discard
+                      </button>
+
+                      <button
+                        onClick={() => handleResumeParkedCart(entry)}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase tracking-wider transition active:scale-95 shadow-md shadow-emerald-500/20"
+                      >
+                        <PlayCircle size={15} /> Resume Order
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════
           PAYMENT MODAL
       ══════════════════════════════════════════════ */}
       {showPaymentModal && (
@@ -709,6 +980,34 @@ export default function CheckoutView({
               <ScanLine size={14} />
               <span className="hidden sm:inline">Scan</span>
             </button>
+
+            {/* ── Hold / Park Cart Button ─────────────────────────── */}
+            {cart.length > 0 && (
+              <button
+                onClick={() => {
+                  setParkLabel(`Customer #${parkedCarts.length + 1}`);
+                  setShowParkModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
+                title="Put current cart on hold to serve next customer"
+              >
+                <PauseCircle size={14} />
+                <span className="hidden sm:inline">Hold Cart</span>
+              </button>
+            )}
+
+            {/* ── View Parked Carts Button ────────────────────────── */}
+            {parkedCarts.length > 0 && (
+              <button
+                onClick={() => setShowParkedListModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-blue-500/15 border border-blue-500/40 text-blue-400 hover:bg-blue-500/25 animate-pulse"
+                title="View parked orders on hold"
+              >
+                <Layers size={14} />
+                <span>On Hold ({parkedCarts.length})</span>
+              </button>
+            )}
+
             {cart.length > 0 && (
               <button 
                 onClick={clearCart}

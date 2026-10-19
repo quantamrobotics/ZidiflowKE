@@ -1270,35 +1270,6 @@ export default function MpesaDemoLanding() {
 
       const deviceSessionId = getOrCreateDeviceSessionId();
 
-      const sessionCheckResponse = await fetch(
-        `${backendBaseUrl}/auth/check-session`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            operatorId,
-            deviceSessionId,
-          }),
-        },
-      );
-
-      const sessionCheckData = await sessionCheckResponse.json();
-
-      if (!sessionCheckResponse.ok) {
-        throw new Error(sessionCheckData?.error || "Unable to verify session.");
-      }
-
-      if (sessionCheckData.blocked) {
-        const messageText =
-          "User is already Logged in into another device, please log out and try again.";
-        setAuthMessage(messageText);
-        setAuthMessageType("error");
-        showToast(messageText, "error");
-        return null;
-      }
-
       const response = await fetch(`${backendBaseUrl}/auth/operator-login`, {
         method: "POST",
         headers: {
@@ -1340,7 +1311,8 @@ export default function MpesaDemoLanding() {
         data.customToken,
       );
 
-      // Session lock is already claimed by the backend for operators
+      // Session lock is claimed by backend for operators; reset mismatch handler for fresh session
+      sessionMismatchHandledRef.current = false;
       await loadUserProfile(userCredential.user);
       setAuthEntryMode("select");
       setActiveView("checkout");
@@ -1447,6 +1419,12 @@ export default function MpesaDemoLanding() {
 
       unsubscribe = firestoreModule.onSnapshot(docRef, (snap) => {
         if (!snap.exists()) return;
+
+        // Ignore local cache snapshots (IndexedDB) which may contain stale session data.
+        // Session conflicts must only be evaluated against authoritative server data.
+        if (snap.metadata?.fromCache) {
+          return;
+        }
 
         const data = snap.data();
         const currentSessionId = localStorage.getItem("deviceSessionId");
@@ -4010,6 +3988,7 @@ export default function MpesaDemoLanding() {
                         syncCompletedTransaction(transaction);
                         showSuccessToast(transaction);
                       }}
+                      showToast={showToast}
                     />
                   )}
 
