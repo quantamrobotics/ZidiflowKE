@@ -20,6 +20,7 @@ import {
   PlayCircle,
   Layers,
   Clock,
+  Split,
 } from "lucide-react";
 import BarcodeScanner from "../components/BarcodeScanner";
 
@@ -68,6 +69,10 @@ export default function CheckoutView({
   const [tenderedAmount, setTenderedAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  // Split payment states
+  const [splitCashAmount, setSplitCashAmount] = useState("");
+  const [splitTenderedAmount, setSplitTenderedAmount] = useState("");
   
   // Custom Items & suggestions states
   const [showCustomItemModal, setShowCustomItemModal] = useState(false);
@@ -116,6 +121,8 @@ export default function CheckoutView({
       setCart([]);
       setPhone("");
       setTenderedAmount("");
+      setSplitCashAmount("");
+      setSplitTenderedAmount("");
       setDiscountValue("");
       setShowPaymentModal(false);
     }
@@ -250,6 +257,8 @@ export default function CheckoutView({
   const clearCart = () => {
     setCart([]);
     setDiscountValue("");
+    setSplitCashAmount("");
+    setSplitTenderedAmount("");
   };
 
   // ── Park Current Cart ─────────────────────────────────
@@ -467,6 +476,30 @@ export default function CheckoutView({
           batch.update(ref, { quantity: inv.quantity - item.quantity });
       }
       await batch.commit();
+
+      // Increment paymentMetrics for cash sales so dailyMetrics stays accurate
+      const cashDate = now.toISOString().split("T")[0];
+      const adminMetricRef = firestoreModule.doc(db, "paymentMetrics", effectiveUserUid, "daily", cashDate);
+      firestoreModule.setDoc(adminMetricRef, {
+        uid: effectiveUserUid,
+        date: cashDate,
+        total: firestoreModule.increment(cartTotal),
+        count: firestoreModule.increment(1),
+        updatedAt: firestoreModule.serverTimestamp(),
+      }, { merge: true }).catch(e => console.error("Cash metrics update failed:", e));
+
+      if (isOperator && operatorProfile?.id) {
+        const opMetricRef = firestoreModule.doc(db, "paymentMetrics", `operator_${operatorProfile.id}`, "daily", cashDate);
+        firestoreModule.setDoc(opMetricRef, {
+          operatorId: operatorProfile.id,
+          adminUid: effectiveUserUid,
+          date: cashDate,
+          total: firestoreModule.increment(cartTotal),
+          count: firestoreModule.increment(1),
+          updatedAt: firestoreModule.serverTimestamp(),
+        }, { merge: true }).catch(e => console.error("Operator cash metrics update failed:", e));
+      }
+
       const completedTransaction = { ...transactionData, id: txRef.id };
       setLatestReceiptTransaction(completedTransaction);
       onTransactionComplete?.(completedTransaction);
@@ -523,6 +556,78 @@ export default function CheckoutView({
     });
 
     return Array.from(options).sort((a, b) => a - b).slice(0, 5);
+  };
+
+  // Split payment calculations & quick chips
+  const numSplitCash = Math.max(0, Number(splitCashAmount) || 0);
+  const validSplitCash = Math.min(cartTotal, numSplitCash);
+  const splitMpesaAmount = Math.max(0, cartTotal - validSplitCash);
+  const numSplitTendered = Number(splitTenderedAmount) || 0;
+  const splitChangeDue = numSplitTendered > validSplitCash ? numSplitTendered - validSplitCash : 0;
+
+  const getQuickSplitCashOptions = () => {
+    if (cartTotal <= 1) return [];
+    const opts = new Set();
+    const half = Math.round(cartTotal / 2);
+    if (half > 0 && half < cartTotal) opts.add(half);
+    [50, 100, 200, 500, 1000, 2000].forEach((amt) => {
+      if (amt < cartTotal) opts.add(amt);
+    });
+    return Array.from(opts).sort((a, b) => a - b).slice(0, 5);
+  };
+
+  const handleSplitSubmit = (e) => {
+    e.preventDefault();
+    if (cartTotal <= 0) return;
+
+    if (validSplitCash <= 0) {
+      showToast?.("Please enter a cash amount greater than 0.", "error");
+      return;
+    }
+
+    if (splitMpesaAmount <= 0) {
+      showToast?.("Cash portion covers the full amount. Switch to Cash tab.", "info");
+      return;
+    }
+
+    const cleanPhone = String(phone || "").trim();
+    if (!cleanPhone) {
+      showToast?.("Enter customer phone number for M-Pesa STK push.", "error");
+      return;
+    }
+
+    const cartSnapshot = {
+      items: cart.map((c) => ({
+        id: c.id,
+        name: c.name,
+        quantity: c.quantity,
+        unitCost: c.unitCost,
+        onSale: c.onSale || false,
+        originalUnitCost: c.originalUnitCost || null,
+      })),
+      subtotal: cartSubtotal,
+      discount: discountAmount,
+      saleSavings,
+      paymentMethod: "SPLIT",
+      totalAmount: cartTotal,
+      splitCash: validSplitCash,
+      splitMpesa: splitMpesaAmount,
+      splitTendered: numSplitTendered > 0 ? numSplitTendered : validSplitCash,
+      splitChange: splitChangeDue,
+    };
+
+    onCartSnapshot?.(cartSnapshot);
+    setAmount(String(splitMpesaAmount));
+    handleSubmit(e, {
+      amount: splitMpesaAmount,
+      totalAmount: cartTotal,
+      paymentMethod: "SPLIT",
+      splitCash: validSplitCash,
+      splitMpesa: splitMpesaAmount,
+      splitTendered: numSplitTendered > 0 ? numSplitTendered : validSplitCash,
+      splitChange: splitChangeDue,
+      cartSnapshot,
+    });
   };
 
   return (
@@ -824,7 +929,7 @@ export default function CheckoutView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 px-7 mt-5">
+            <div className="grid grid-cols-3 gap-2 px-5 sm:px-7 mt-5">
               {[
                 { id: "cash", label: "Cash", Icon: Wallet,
                   active: "bg-white text-black shadow-xl",
@@ -832,11 +937,14 @@ export default function CheckoutView({
                 { id: "mpesa", label: "M-Pesa", Icon: Phone,
                   active: "bg-emerald-500 text-black shadow-xl shadow-emerald-500/25",
                   inactive: "bg-emerald-500/8 text-emerald-400 hover:bg-emerald-500/15 border border-emerald-500/20" },
+                { id: "split", label: "Split", Icon: Split,
+                  active: "bg-cyan-400 text-black shadow-xl shadow-cyan-400/25",
+                  inactive: "bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/15 border border-cyan-500/20" },
               ].map(({ id, label, Icon, active, inactive }) => (
                 <button key={id} type="button"
                   onClick={() => setPaymentMethod(id)}
-                  className={`flex items-center justify-center gap-2.5 py-3.5 rounded-2xl text-sm font-black uppercase tracking-wider transition-all duration-200 ${paymentMethod === id ? active : inactive}`}>
-                  <Icon size={18} />
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-3 rounded-2xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all duration-200 ${paymentMethod === id ? active : inactive}`}>
+                  <Icon size={16} />
                   {label}
                 </button>
               ))}
@@ -933,6 +1041,159 @@ export default function CheckoutView({
                 )}
               </form>
             )}
+
+            {paymentMethod === "split" && (
+              <form onSubmit={handleSplitSubmit} className="px-5 sm:px-7 pt-4 pb-7 space-y-3.5">
+                {/* Visual split balance indicator */}
+                <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-white/[0.03] border border-white/5">
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                      <Wallet size={12} className="text-white" /> Cash Portion
+                    </span>
+                    <p className="text-lg font-black text-white tabular-nums">
+                      <span className="text-xs text-slate-500 mr-1">KES</span>
+                      {validSplitCash.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="space-y-0.5 text-right">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center justify-end gap-1">
+                      <Phone size={12} className="text-emerald-400" /> M-Pesa STK
+                    </span>
+                    <p className="text-lg font-black text-emerald-400 tabular-nums">
+                      <span className="text-xs text-emerald-500/70 mr-1">KES</span>
+                      {splitMpesaAmount.toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 1: Cash Amount */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                      1. Cash Amount Collected
+                    </label>
+                    {validSplitCash >= cartTotal && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("cash")}
+                        className="text-[10px] text-amber-400 font-bold underline"
+                      >
+                        Covers full total (Switch to Cash)
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-bold">KES</span>
+                    <input
+                      type="number"
+                      value={splitCashAmount}
+                      onChange={(e) => setSplitCashAmount(e.target.value)}
+                      placeholder="e.g. 500"
+                      max={cartTotal}
+                      min="0"
+                      className="w-full rounded-2xl border border-white/8 bg-white/5 px-4 py-3.5 pl-14 text-lg font-black text-white outline-none transition focus:border-cyan-400/40 focus:bg-white/8 placeholder-slate-700"
+                      required
+                    />
+                  </div>
+
+                  {/* Quick Preset Cash Chips */}
+                  {getQuickSplitCashOptions().length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {getQuickSplitCashOptions().map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setSplitCashAmount(String(opt))}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-mono transition-all border ${
+                            numSplitCash === opt
+                              ? "bg-cyan-400 text-black border-cyan-400"
+                              : "bg-white/5 text-slate-300 border-white/5 hover:bg-white/10"
+                          }`}
+                        >
+                          KES {opt.toLocaleString()}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Optional: Cash Tendered & Change */}
+                {validSplitCash > 0 && (
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Cash Tendered Note (Optional)
+                      </span>
+                      {splitChangeDue > 0 && (
+                        <span className="text-xs font-black text-emerald-400">
+                          Change: KES {splitChangeDue.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-bold">KES</span>
+                      <input
+                        type="number"
+                        value={splitTenderedAmount}
+                        onChange={(e) => setSplitTenderedAmount(e.target.value)}
+                        placeholder={`e.g. ${validSplitCash} (exact cash)`}
+                        min={validSplitCash}
+                        className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 pl-11 text-xs font-bold text-white outline-none focus:border-white/20 placeholder-slate-600"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2: Customer Phone for M-Pesa remainder */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
+                    2. Customer M-Pesa Number (for KES {splitMpesaAmount.toLocaleString()})
+                  </label>
+                  <div className="relative">
+                    <Phone size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="0712 345 678"
+                      className="w-full rounded-2xl border border-white/8 bg-white/5 px-4 py-3.5 pl-11 text-base font-bold text-white outline-none transition focus:border-emerald-500/40 focus:bg-white/8 placeholder-slate-700"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {paymentFeedbackText && (
+                  <div className={`px-4 py-3 rounded-2xl text-xs font-medium border border-white/5 bg-white/5 ${paymentFeedbackClasses}`}>
+                    {paymentFeedbackText}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    loading ||
+                    !hasPaymentConfig ||
+                    cartTotal === 0 ||
+                    validSplitCash <= 0 ||
+                    splitMpesaAmount <= 0
+                  }
+                  className="w-full rounded-2xl bg-cyan-400 hover:bg-cyan-300 py-4 text-sm font-black uppercase tracking-widest text-black transition-all duration-200 active:scale-95 disabled:opacity-30 disabled:grayscale flex items-center justify-center gap-2 shadow-lg shadow-cyan-400/20"
+                >
+                  {loading ? (
+                    "Sending M-Pesa Prompt…"
+                  ) : (
+                    <>
+                      <Zap size={17} /> Request M-Pesa (KES {splitMpesaAmount.toLocaleString()})
+                    </>
+                  )}
+                </button>
+
+                {!hasPaymentConfig && (
+                  <p className="text-center text-[11px] text-slate-600">M-Pesa not configured in Settings.</p>
+                )}
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -953,29 +1214,34 @@ export default function CheckoutView({
       <div className="flex flex-col h-[calc(100dvh-12rem)] md:h-[calc(100vh-11rem)] gap-4 select-none min-h-0 w-full overflow-hidden">
         
         {/* Top Header */}
-        <div className="flex items-center justify-between px-1 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+        <div className="flex items-center justify-between px-1 flex-shrink-0 gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-shrink">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
               <Barcode size={18} className="text-emerald-400" />
             </div>
-            <div>
-              <span className="text-sm font-black text-white uppercase tracking-wider block">Checkout Desk</span>
-              <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
+            <div className="min-w-0">
+              <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider block truncate">Checkout Desk</span>
+              <span className="text-[10px] font-bold text-slate-500 hidden sm:flex items-center gap-1">
                 <Keyboard size={10} /> Scanner-Ready Input
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <LiveClock />
+
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <div className="hidden md:block">
+              <LiveClock />
+            </div>
+
             {/* ── Camera Scan Button ─────────────────────────────── */}
             <button
               onClick={() => setShowScanner(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-200 active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-200 active:scale-95"
               style={{
                 background: "linear-gradient(135deg,rgba(16,185,129,0.15),rgba(16,185,129,0.06))",
                 border: "1px solid rgba(16,185,129,0.25)",
                 color: "#34d399",
               }}
+              title="Open camera barcode scanner"
             >
               <ScanLine size={14} />
               <span className="hidden sm:inline">Scan</span>
@@ -988,7 +1254,7 @@ export default function CheckoutView({
                   setParkLabel(`Customer #${parkedCarts.length + 1}`);
                   setShowParkModal(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
                 title="Put current cart on hold to serve next customer"
               >
                 <PauseCircle size={14} />
@@ -1000,18 +1266,20 @@ export default function CheckoutView({
             {parkedCarts.length > 0 && (
               <button
                 onClick={() => setShowParkedListModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-blue-500/15 border border-blue-500/40 text-blue-400 hover:bg-blue-500/25 animate-pulse"
+                className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 active:scale-95 bg-blue-500/15 border border-blue-500/40 text-blue-400 hover:bg-blue-500/25 animate-pulse"
                 title="View parked orders on hold"
               >
                 <Layers size={14} />
-                <span>On Hold ({parkedCarts.length})</span>
+                <span className="hidden sm:inline">On Hold ({parkedCarts.length})</span>
+                <span className="sm:hidden font-bold">({parkedCarts.length})</span>
               </button>
             )}
 
             {cart.length > 0 && (
               <button 
                 onClick={clearCart}
-                className="text-[11px] font-bold text-slate-600 hover:text-red-400 transition-colors uppercase tracking-wider"
+                className="text-[11px] font-bold text-slate-500 hover:text-red-400 transition-colors uppercase tracking-wider px-1.5 py-1"
+                title="Clear current cart"
               >
                 Clear
               </button>
@@ -1122,11 +1390,29 @@ export default function CheckoutView({
             className="flex-1 flex flex-col min-h-0 bg-white/[0.016] md:rounded-[2rem] shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.5)] md:shadow-none pb-32 md:pb-0 z-0 overflow-hidden"
             style={{ border: "1px solid rgba(255,255,255,0.05)", borderBottom: "none" }}
           >
-            <div className="px-5 py-3.5 border-b border-white/5 flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
-              <span className="text-xs font-black text-white uppercase tracking-wider">Cart Items</span>
-              <span className="text-xs font-black text-slate-400 bg-white/5 px-3 py-1 rounded-full">
-                {cartCount} {cartCount === 1 ? "Item" : "Items"}
-              </span>
+            <div className="px-4 sm:px-5 py-3 border-b border-white/5 flex items-center justify-between flex-shrink-0 bg-white/[0.01]">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-white uppercase tracking-wider">Cart Items</span>
+                <span className="text-xs font-black text-slate-400 bg-white/5 px-2.5 py-0.5 rounded-full">
+                  {cartCount} {cartCount === 1 ? "Item" : "Items"}
+                </span>
+              </div>
+
+              {/* Mobile-friendly quick action on the cart header */}
+              {cart.length > 0 && (
+                <div className="flex items-center gap-2 sm:hidden">
+                  <button
+                    onClick={() => {
+                      setParkLabel(`Customer #${parkedCarts.length + 1}`);
+                      setShowParkModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/25 active:scale-95 transition"
+                  >
+                    <PauseCircle size={12} />
+                    <span>Hold</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto p-2 sm:p-4 space-y-1 scrollbar-thin scrollbar-thumb-white/10">

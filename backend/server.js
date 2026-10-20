@@ -1041,6 +1041,12 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
         const subtotal = Math.max(0, Number(req.body.subtotal) || 0);
         const discount = Math.max(0, Number(req.body.discount) || 0);
         const saleSavings = Math.max(0, Number(req.body.saleSavings) || 0);
+        const paymentMethod = String(req.body.paymentMethod || "M-PESA").toUpperCase();
+        const totalAmount = req.body.totalAmount ? Math.max(0, Number(req.body.totalAmount) || 0) : parsedAmount;
+        const splitCash = Math.max(0, Number(req.body.splitCash) || 0);
+        const splitMpesa = Math.max(0, Number(req.body.splitMpesa) || 0);
+        const splitTendered = Math.max(0, Number(req.body.splitTendered) || 0);
+        const splitChange = Math.max(0, Number(req.body.splitChange) || 0);
 
         if (!phone || !amount) {
             return res.status(400).json({
@@ -1110,7 +1116,13 @@ app.post("/stkpush", requireActiveAuth, async (req, res) => {
             operatorId: req.authContext.operatorId || null,
             operatorName: req.authContext.operatorName || "",
             status: "Pending",
-            amount: parsedAmount,
+            amount: totalAmount,
+            mpesaAmount: parsedAmount,
+            paymentMethod,
+            splitCash: splitCash > 0 ? splitCash : null,
+            splitMpesa: splitMpesa > 0 ? splitMpesa : null,
+            tenderedAmount: splitTendered > 0 ? splitTendered : null,
+            balance: splitChange > 0 ? splitChange : null,
             phone: formattedPhone,
             mpesaCode: null,
             date: null,
@@ -1185,18 +1197,22 @@ app.post("/callback", async (req, res) => {
                 const existingTransaction = transactionSnap.exists
                     ? transactionSnap.data()
                     : {};
+                const isSplit = existingTransaction.paymentMethod === "SPLIT";
+                const finalAmount = isSplit && existingTransaction.amount ? existingTransaction.amount : amount;
+                const effectiveMetricsAmount = Number(finalAmount) || amountValue;
                 const shouldUpdateMetrics =
                     existingTransaction.uid &&
                     existingTransaction.status !== "Complete" &&
-                    amountValue > 0;
+                    effectiveMetricsAmount > 0;
 
                 firestoreTransaction.set(
                     transactionRef,
                     {
                         ...updateData,
                         status: "Complete",
-                        amount,
-                        phone,
+                        amount: finalAmount,
+                        mpesaAmount: amount,
+                        phone: existingTransaction.phone || phone,
                         mpesaCode,
                         date,
                         time,
@@ -1216,7 +1232,7 @@ app.post("/callback", async (req, res) => {
                         {
                             uid: existingTransaction.uid,
                             date,
-                            total: admin.firestore.FieldValue.increment(amountValue),
+                            total: admin.firestore.FieldValue.increment(effectiveMetricsAmount),
                             count: admin.firestore.FieldValue.increment(1),
                             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                         },
@@ -1236,7 +1252,7 @@ app.post("/callback", async (req, res) => {
                                 operatorId: existingTransaction.operatorId,
                                 adminUid: existingTransaction.uid,
                                 date,
-                                total: admin.firestore.FieldValue.increment(amountValue),
+                                total: admin.firestore.FieldValue.increment(effectiveMetricsAmount),
                                 count: admin.firestore.FieldValue.increment(1),
                                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                             },

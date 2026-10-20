@@ -293,10 +293,24 @@ const filterHistoryRows = (
   return filtered;
 };
 
+const getTransactionTotal = (tx) => {
+  if (!tx) return 0;
+  const isSplit = String(tx.paymentMethod).toUpperCase() === "SPLIT";
+  const cash = Number(tx.splitCash) || 0;
+  const mpesa = Number(tx.splitMpesa || tx.mpesaAmount) || 0;
+  const amt = Number(tx.amount) || 0;
+  if (isSplit && (cash > 0 || mpesa > 0)) return Math.max(amt, cash + mpesa);
+  if (Array.isArray(tx.items) && tx.items.length > 0 && tx.subtotal) {
+    const calcTotal = Math.max(0, (Number(tx.subtotal) || 0) - (Number(tx.discount) || 0));
+    if (calcTotal > amt && (isSplit || amt < calcTotal)) return calcTotal;
+  }
+  return amt;
+};
+
 const getCollectedTotal = (rows) =>
   rows
     .filter((item) => item.status === "Complete")
-    .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    .reduce((sum, item) => sum + getTransactionTotal(item), 0);
 
 const sortHistoryRowsByNewest = (rows) =>
   [...rows].sort((a, b) => {
@@ -2079,6 +2093,29 @@ export default function MpesaDemoLanding() {
     return { total, completed, cancelled };
   }, [transactions]);
 
+  const getTransactionActualTotal = (tx) => {
+    if (!tx) return 0;
+    const isSplit = String(tx.paymentMethod).toUpperCase() === "SPLIT";
+    const cash = Number(tx.splitCash) || 0;
+    const mpesa = Number(tx.splitMpesa || tx.mpesaAmount) || 0;
+    const amt = Number(tx.amount) || 0;
+
+    if (isSplit && (cash > 0 || mpesa > 0)) {
+      return Math.max(amt, cash + mpesa);
+    }
+
+    if (Array.isArray(tx.items) && tx.items.length > 0 && tx.subtotal) {
+      const subtotal = Number(tx.subtotal) || 0;
+      const discount = Number(tx.discount) || 0;
+      const calcTotal = Math.max(0, subtotal - discount);
+      if (calcTotal > amt && (isSplit || amt < calcTotal)) {
+        return calcTotal;
+      }
+    }
+
+    return amt;
+  };
+
   const collectionMetrics = useMemo(() => {
     const now = new Date();
     // Use Kenya time for start of periods to match Safaricom/Backend
@@ -2145,7 +2182,7 @@ export default function MpesaDemoLanding() {
       if (item.status !== "Complete") return;
 
       const metricDate = String(item.date || "").trim();
-      const amountValue = Number(item.amount) || 0;
+      const amountValue = getTransactionActualTotal(item);
 
       if (!metricDate) return;
 
@@ -2413,10 +2450,10 @@ export default function MpesaDemoLanding() {
     const opMap = {};
     data.forEach(item => {
       const d = item.date || "Unknown";
-      dayMap[d] = (dayMap[d] || 0) + (Number(item.amount) || 0);
+      dayMap[d] = (dayMap[d] || 0) + getTransactionTotal(item);
       if (isAdmin) {
         const op = item.operatorName || "Admin";
-        opMap[op] = (opMap[op] || 0) + (Number(item.amount) || 0);
+        opMap[op] = (opMap[op] || 0) + getTransactionTotal(item);
       }
     });
 
@@ -2613,8 +2650,10 @@ export default function MpesaDemoLanding() {
         "ZidiFlow",
       phone: formatPhoneDisplay(transaction.phone),
       paymentMethod: transaction.paymentMethod || (transaction.phone === "CASH" ? "Cash" : "M-Pesa"),
+      splitCash: transaction.splitCash ? formatAmount(transaction.splitCash) : null,
+      splitMpesa: transaction.splitMpesa ? formatAmount(transaction.splitMpesa) : null,
       tenderedAmount: transaction.tenderedAmount ? formatAmount(transaction.tenderedAmount) : null,
-      balance: transaction.balance !== undefined ? formatAmount(transaction.balance) : null,
+      balance: transaction.balance !== undefined && transaction.balance !== null ? formatAmount(transaction.balance) : null,
       subtotal: transaction.subtotal ? formatAmount(transaction.subtotal) : null,
       discount: transaction.discount ? formatAmount(transaction.discount) : null,
       items: transaction.items || []
@@ -2639,6 +2678,7 @@ export default function MpesaDemoLanding() {
     const { jsPDF } = await import("jspdf");
 
     const isCash = receipt.paymentMethod === "Cash" || receipt.paymentMethod === "CASH";
+    const isSplit = String(receipt.paymentMethod).toUpperCase() === "SPLIT";
     const items = receipt.items || [];
 
     // Dynamic height: header ~70mm + items ~6mm each + footer ~40mm
@@ -2678,7 +2718,7 @@ export default function MpesaDemoLanding() {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text(isCash ? "CASH RECEIPT" : "M-PESA RECEIPT", C, 35, { align: "center" });
+    doc.text(isSplit ? "SPLIT RECEIPT" : isCash ? "CASH RECEIPT" : "M-PESA RECEIPT", C, 35, { align: "center" });
 
     // ── Dashed separator ─────────────────────────────────
     doc.setLineDashPattern([1.5, 1.5], 0);
@@ -2779,8 +2819,14 @@ export default function MpesaDemoLanding() {
 
     // ── Detail rows ───────────────────────────────────────
     const rows = [
-      ["METHOD", isCash ? "Cash" : "M-Pesa"],
-      ...(isCash ? [
+      ["METHOD", isSplit ? "Split (Cash + M-Pesa)" : isCash ? "Cash" : "M-Pesa"],
+      ...(isSplit ? [
+        ["CASH PAID", `KES ${receipt.splitCash}`],
+        ["M-PESA PAID", `KES ${receipt.splitMpesa}`],
+        ["M-PESA CODE", receipt.mpesaCode],
+        ["CUSTOMER", receipt.phone],
+        ...(receipt.balance && Number(receipt.balance) > 0 ? [["CASH CHANGE", `KES ${receipt.balance}`]] : []),
+      ] : isCash ? [
         receipt.tenderedAmount ? ["TENDERED", `KES ${receipt.tenderedAmount}`] : null,
         receipt.balance !== null && receipt.balance !== undefined ? ["CHANGE", `KES ${receipt.balance}`] : null,
       ] : [
@@ -2828,6 +2874,7 @@ export default function MpesaDemoLanding() {
 
   const getReceiptPrintHtml = (receipt) => {
     const isCash = receipt.paymentMethod === "Cash" || receipt.paymentMethod === "CASH";
+    const isSplit = String(receipt.paymentMethod).toUpperCase() === "SPLIT";
     const items = receipt.items || [];
     const itemRows = items.map(it => `
       <div class="item-row">
@@ -3084,7 +3131,7 @@ export default function MpesaDemoLanding() {
     <div class="top-strip">
       <div class="brand-circle">ZF</div>
       <div class="biz-name">${escapeReceiptHtml(receipt.businessName)}</div>
-      <div class="receipt-type">${isCash ? "Cash Receipt" : "M-Pesa Receipt"}</div>
+      <div class="receipt-type">${isSplit ? "Split Receipt" : isCash ? "Cash Receipt" : "M-Pesa Receipt"}</div>
     </div>
 
     <div class="amount-block">
@@ -3117,7 +3164,7 @@ export default function MpesaDemoLanding() {
     <div class="details">
       <div class="detail-row">
         <span class="detail-label">Method</span>
-        <span class="detail-value highlight">${escapeReceiptHtml(receipt.paymentMethod)}</span>
+        <span class="detail-value highlight">${escapeReceiptHtml(isSplit ? "Split (Cash + M-Pesa)" : receipt.paymentMethod)}</span>
       </div>
       ${!isCash ? `
       <div class="detail-row">
@@ -3138,7 +3185,22 @@ export default function MpesaDemoLanding() {
       </div>
     </div>
 
-    ${isCash && receipt.tenderedAmount ? `
+    ${isSplit ? `
+    <div class="cash-summary" style="flex-direction: column; gap: 6px; align-items: stretch; margin: 0 20px 14px; padding: 12px 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="cs-label">Cash Component</span>
+        <span class="cs-val" style="font-size: 13px;">KES ${escapeReceiptHtml(String(receipt.splitCash))}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="cs-label">M-Pesa STK</span>
+        <span class="cs-val" style="font-size: 13px; color: #10b981;">KES ${escapeReceiptHtml(String(receipt.splitMpesa))}</span>
+      </div>
+      ${receipt.balance && Number(receipt.balance) > 0 ? `
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed rgba(16,185,129,0.2); padding-top: 6px; margin-top: 2px;">
+        <span class="cs-label">Cash Change</span>
+        <span class="cs-val" style="font-size: 13px;">KES ${escapeReceiptHtml(String(receipt.balance))}</span>
+      </div>` : ""}
+    </div>` : isCash && receipt.tenderedAmount ? `
     <div class="cash-summary">
       <div>
         <div class="cs-label">Tendered</div>
@@ -3394,6 +3456,12 @@ export default function MpesaDemoLanding() {
           subtotal: paymentRequest.cartSnapshot?.subtotal ?? parsedAmount,
           discount: paymentRequest.cartSnapshot?.discount ?? 0,
           saleSavings: paymentRequest.cartSnapshot?.saleSavings ?? 0,
+          paymentMethod: paymentRequest.paymentMethod || "M-PESA",
+          totalAmount: paymentRequest.totalAmount ?? parsedAmount,
+          splitCash: paymentRequest.splitCash || 0,
+          splitMpesa: paymentRequest.splitMpesa || 0,
+          splitTendered: paymentRequest.splitTendered || 0,
+          splitChange: paymentRequest.splitChange || 0,
         }),
       });
 
@@ -3450,16 +3518,42 @@ export default function MpesaDemoLanding() {
             setMessage(
               `Payment complete. Receipt: ${statusData.mpesaCode || "N/A"}`,
             );
-            // Merge pending cart snapshot (items, discount) into receipt data
+            // Merge pending cart snapshot (items, discount, split info) into receipt data
             const cartSnap = paymentRequest.cartSnapshot || pendingCartSnapshot || {};
+            const isSplit = cartSnap.paymentMethod === "SPLIT" || statusData.paymentMethod === "SPLIT";
             const completedTransaction = {
               ...statusData,
               checkoutRequestID,
+              paymentMethod: isSplit ? "SPLIT" : (statusData.paymentMethod || "M-PESA"),
+              amount: isSplit ? (cartSnap.totalAmount || statusData.amount) : statusData.amount,
+              splitCash: cartSnap.splitCash ?? statusData.splitCash ?? 0,
+              splitMpesa: cartSnap.splitMpesa ?? statusData.splitMpesa ?? statusData.amount,
+              tenderedAmount: cartSnap.splitTendered ?? statusData.splitTendered ?? null,
+              balance: cartSnap.splitChange ?? statusData.splitChange ?? null,
               items: cartSnap.items || statusData.items || [],
               subtotal: cartSnap.subtotal ?? statusData.subtotal ?? statusData.amount,
               discount: cartSnap.discount ?? statusData.discount ?? 0,
               saleSavings: cartSnap.saleSavings ?? statusData.saleSavings ?? 0,
             };
+
+            // Deduct inventory items for this sale
+            if (effectiveUserUid && Array.isArray(completedTransaction.items) && completedTransaction.items.length > 0) {
+              getFirebaseClient().then(({ db, firestoreModule }) => {
+                const batch = firestoreModule.writeBatch(db);
+                for (const item of completedTransaction.items) {
+                  if (item.sku === "CUSTOM") continue;
+                  const ref = firestoreModule.doc(db, "inventory", effectiveUserUid, "items", item.id);
+                  const inv = inventory.find((i) => i.id === item.id);
+                  if (inv && inv.quantity >= item.quantity) {
+                    batch.update(ref, { quantity: inv.quantity - item.quantity });
+                  }
+                }
+                return batch.commit();
+              }).catch((invErr) => {
+                console.error("Failed to decrement inventory on payment completion:", invErr);
+              });
+            }
+
             setLatestReceiptTransaction(completedTransaction);
             syncCompletedTransaction(completedTransaction);
             setPendingCartSnapshot(null);
@@ -3509,7 +3603,7 @@ export default function MpesaDemoLanding() {
     const total = visible.length;
     const totalAmount = visible
       .filter((item) => item.status === "Complete")
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      .reduce((sum, item) => sum + getTransactionActualTotal(item), 0);
     return { total, totalAmount };
   }, [metricsTransactions]);
 
@@ -4219,9 +4313,33 @@ export default function MpesaDemoLanding() {
                     </div>
                   )}
 
+                  {/* Split Payment Details */}
+                  {String(receiptData.paymentMethod).toUpperCase() === "SPLIT" && (
+                    <div className="border-b border-dashed border-slate-400/70 pb-3 text-[11px] space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        <span>Payment Breakdown</span>
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 font-bold text-[9px]">SPLIT</span>
+                      </div>
+                      <div className="flex justify-between text-slate-900 font-medium">
+                        <span className="text-slate-600">Cash Paid</span>
+                        <span className="font-bold">KES {receiptData.splitCash}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-900 font-medium">
+                        <span className="text-slate-600">M-Pesa STK</span>
+                        <span className="font-bold text-emerald-700">KES {receiptData.splitMpesa}</span>
+                      </div>
+                      {receiptData.balance !== null && Number(receiptData.balance) > 0 && (
+                        <div className="flex justify-between text-slate-900 pt-1 border-t border-dashed border-slate-200">
+                          <span className="text-slate-500">Cash Change</span>
+                          <span className="font-bold text-emerald-700">KES {receiptData.balance}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="space-y-2 text-[11px]">
                     {[
-                      ["Payment Method", receiptData.paymentMethod],
+                      ["Payment Method", String(receiptData.paymentMethod).toUpperCase() === "SPLIT" ? "Split (Cash + M-Pesa)" : receiptData.paymentMethod],
                       ...(receiptData.paymentMethod !== "Cash" && receiptData.paymentMethod !== "CASH" 
                         ? [["M-Pesa Code", receiptData.mpesaCode]] 
                         : []

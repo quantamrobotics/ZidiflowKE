@@ -246,7 +246,19 @@ export default function HistoryView({
                       <div className="mt-0.5 text-[10px] text-slate-500">{item.time}</div>
                     </td>
                     <td className="px-6 py-4 text-xs font-medium text-slate-300">
-                      {formatPhoneDisplay(item.phone)}
+                      <div className="flex items-center gap-1.5">
+                        {String(item.paymentMethod).toUpperCase() === "SPLIT" && (
+                          <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                            SPLIT
+                          </span>
+                        )}
+                        <span>{item.phone === "CASH" ? "Cash Sale" : formatPhoneDisplay(item.phone)}</span>
+                      </div>
+                      {String(item.paymentMethod).toUpperCase() === "SPLIT" && (
+                        <div className="text-[10px] text-slate-500 mt-0.5 font-medium">
+                          Cash: KES {formatAmount(item.splitCash)} · M-Pesa: KES {formatAmount(item.splitMpesa || (Number(item.amount) - (Number(item.splitCash) || 0)))}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <span className="font-mono-tabular text-xs font-bold text-emerald-400">
@@ -298,17 +310,29 @@ export default function HistoryView({
                            <p className="text-[10px] font-bold text-slate-500">{item.time}</p>
                         </div>
                      </div>
-                     <span className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${statusClasses(item.status)}`}>
-                        {item.status}
-                     </span>
+                     <div className="flex items-center gap-1.5">
+                        {String(item.paymentMethod).toUpperCase() === "SPLIT" && (
+                          <span className="rounded-full border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-cyan-400">
+                            SPLIT
+                          </span>
+                        )}
+                        <span className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${statusClasses(item.status)}`}>
+                           {item.status}
+                        </span>
+                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 rounded-2xl bg-white/[0.02] p-4 border border-white/5">
                      <div className="space-y-1">
                         <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Reference</p>
-                        <p className="text-xs font-bold text-white">{formatPhoneDisplay(item.phone)}</p>
+                        <p className="text-xs font-bold text-white">{item.phone === "CASH" ? "Cash Sale" : formatPhoneDisplay(item.phone)}</p>
+                        {String(item.paymentMethod).toUpperCase() === "SPLIT" && (
+                          <p className="text-[10px] text-slate-400 font-medium pt-0.5">
+                            Cash: {formatAmount(item.splitCash)} · STK: {formatAmount(item.splitMpesa || (Number(item.amount) - (Number(item.splitCash) || 0)))}
+                          </p>
+                        )}
                      </div>
-                     <div className="space-y-1">
+                     <div className="space-y-1 text-right sm:text-left">
                         <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Amount</p>
                         <p className="text-xs font-black text-emerald-400">KES {formatAmount(item.amount)}</p>
                      </div>

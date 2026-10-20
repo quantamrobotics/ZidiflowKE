@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper to get the effective Admin UID (works for both Admins and Operators)
+    function getAdminUid() {
+      return request.auth.uid.matches('^operator_\\d{6}$') ? request.auth.token.adminUid : request.auth.uid;
+    }
+
+    match /operators/{operatorId} {
+      // Allow admins to sync their own operators in real-time
+      allow read, update: if request.auth != null
+          && resource.data.adminUid == request.auth.uid;
+    }
+
+    match /transactions/{docId} {
+      // Allow creation if the transaction's uid matches the effective admin UID
+      allow create: if request.auth != null
+                    && request.resource.data.uid == getAdminUid();
+
+      // Allow reading if the transaction belongs to the effective admin
+      allow read: if request.auth != null
+                  && resource.data.uid == getAdminUid();
+
+      // Allow soft-delete (only the specific update to deleted/deletedAt fields)
+      allow update: if request.auth != null
+                    && resource.data.uid == getAdminUid()
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.diff(resource.data).changedKeys()
+                      .hasOnly(["deleted", "deletedAt"])
+                    && request.resource.data.deleted == true;
+
+      allow delete: if false;
+    }
+
+    match /paymentMetrics/{userId}/daily/{date} {
+      // Allow reading metrics if the user is the admin or an operator for this admin
+      allow read: if request.auth != null
+                  && getAdminUid() == userId;
+
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      // Admins manage their own session lock and profile
+      allow read, create, update: if request.auth != null
+                                  && request.auth.uid == userId;
+
+      allow delete: if false;
+    }
+
+match /inventory/{adminUid}/items/{itemId} {
+  allow read, write: if request.auth != null
+                      && getAdminUid() == adminUid;
+}
+
+match /inventory/{adminUid}/skuIndex/{skuId} {
+  allow read, write: if request.auth != null
+                      && getAdminUid() == adminUid;
+}
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

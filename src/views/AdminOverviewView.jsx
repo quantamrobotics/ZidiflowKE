@@ -57,7 +57,12 @@ export default function AdminOverviewView({
         if (!transactionDailyMap[dateKey]) {
           transactionDailyMap[dateKey] = { total: 0, count: 0 };
         }
-        transactionDailyMap[dateKey].total += Number(tx.amount) || 0;
+        const isSplit = String(tx.paymentMethod).toUpperCase() === "SPLIT";
+        const cash = Number(tx.splitCash) || 0;
+        const mpesa = Number(tx.splitMpesa || tx.mpesaAmount) || 0;
+        const amt = Number(tx.amount) || 0;
+        const txActualTotal = (isSplit && (cash > 0 || mpesa > 0)) ? Math.max(amt, cash + mpesa) : amt;
+        transactionDailyMap[dateKey].total += txActualTotal;
         transactionDailyMap[dateKey].count += 1;
       });
     }
